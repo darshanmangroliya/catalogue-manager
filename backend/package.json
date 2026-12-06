@@ -1,7 +1,7 @@
 {
   "name": "catalogue-manager-backend",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.4.0",
   "type": "module",
   "description": "Express + MongoDB API for Catalogue Manager",
   "main": "src/server.js",

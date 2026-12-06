@@ -17,13 +17,22 @@ const imageUpload = multer({
   },
 })
 
+function csvFilter(_req, file, cb) {
+  if (/\.csv$/i.test(file.originalname) || /csv|text\/plain|vnd\.ms-excel/.test(file.mimetype)) return cb(null, true)
+  cb(ApiError.badRequest('Choose a .csv file. In Excel use File → Save As → "CSV UTF-8 (Comma delimited)".'))
+}
+
 const csvUpload = multer({
   storage: memory,
   limits: { fileSize: 2 * 1024 * 1024, files: 1, fields: 10 },
-  fileFilter: (_req, file, cb) => {
-    if (/\.csv$/i.test(file.originalname) || /csv|text\/plain|vnd\.ms-excel/.test(file.mimetype)) return cb(null, true)
-    cb(ApiError.badRequest('Choose a .csv file. In Excel use File → Save As → "CSV UTF-8 (Comma delimited)".'))
-  },
+  fileFilter: csvFilter,
+})
+
+// Listing exports from the seller panels can be large (thousands of rows), so they get a higher limit.
+const listingsCsvUpload = multer({
+  storage: memory,
+  limits: { fileSize: 10 * 1024 * 1024, files: 1, fields: 10 },
+  fileFilter: csvFilter,
 })
 
 // Turns Multer's own errors (too large, too many files) into friendly 400 messages.
@@ -47,5 +56,9 @@ function wrap(handler, overrides = {}) {
 export const uploadImages = wrap(imageUpload.array('images', MAX_IMAGES))
 export const uploadCsv = wrap(csvUpload.single('file'), {
   LIMIT_FILE_SIZE: 'The CSV file is larger than 2 MB. Split it into smaller files.',
+  LIMIT_FILE_COUNT: 'Choose one CSV file.',
+})
+export const uploadListingsCsv = wrap(listingsCsvUpload.single('file'), {
+  LIMIT_FILE_SIZE: 'The CSV file is larger than 10 MB. Split it into smaller files.',
   LIMIT_FILE_COUNT: 'Choose one CSV file.',
 })

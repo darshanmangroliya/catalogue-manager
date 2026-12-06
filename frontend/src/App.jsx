@@ -10,6 +10,7 @@ import CreateCatalogue from './pages/CreateCatalogue.jsx'
 import Catalogues from './pages/Catalogues.jsx'
 import BulkUpload from './pages/BulkUpload.jsx'
 import DuplicateDetection from './pages/DuplicateDetection.jsx'
+import ExistingListings from './pages/ExistingListings.jsx'
 import UploadHistory from './pages/UploadHistory.jsx'
 import Settings from './pages/Settings.jsx'
 import NotFound from './pages/NotFound.jsx'
@@ -40,6 +41,7 @@ export default function App() {
         <Route path="/catalogues" element={<Catalogues />} />
         <Route path="/bulk-upload" element={<BulkUpload />} />
         <Route path="/duplicates" element={<DuplicateDetection />} />
+        <Route path="/listings" element={<ExistingListings />} />
         <Route path="/history" element={<UploadHistory />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="*" element={<NotFound />} />

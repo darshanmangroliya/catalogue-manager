@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
   LayoutDashboard, Store, Package, PlusSquare, Layers, UploadCloud, ScanSearch, History, Settings,
-  Menu, X, Bell, LogOut, ChevronDown, Search, FlaskConical,
+  Menu, X, Bell, LogOut, ChevronDown, Search, FlaskConical, ListChecks,
 } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
@@ -21,6 +21,7 @@ const nav = [
     section: 'Marketplaces',
     items: [
       { to: '/accounts', label: 'Seller Accounts', icon: Store },
+      { to: '/listings', label: 'Existing Listings', icon: ListChecks },
       { to: '/bulk-upload', label: 'Bulk Upload', icon: UploadCloud },
       { to: '/duplicates', label: 'Duplicate Detection', icon: ScanSearch },
       { to: '/history', label: 'Upload History', icon: History },
@@ -72,8 +73,8 @@ function Sidebar({ onNavigate }) {
   )
 }
 
-// Pages that still run on in-memory sample data. They move to the database in Phases 4 to 6.
-const SAMPLE_DATA_PAGES = ['/dashboard', '/bulk-upload', '/duplicates', '/history']
+// Pages that still run on in-memory sample data. They move to the database in Phases 5 and 6.
+const SAMPLE_DATA_PAGES = ['/dashboard', '/history']
 
 const notifications = [
   { text: 'Flipkart Account 3: catalogue file rejected (CAT-2008)', time: '2h ago', tone: 'bg-red-500' },
@@ -193,7 +194,7 @@ export default function AdminLayout() {
           {sampleData && (
             <div className="mb-4 flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
               <FlaskConical className="h-4 w-4 shrink-0" />
-              This page still shows sample data. Duplicate checks, uploads and dashboard numbers move to your database in Phases 4 to 6. Seller accounts, products and catalogues are real.
+              This page still shows sample data. Uploads and dashboard numbers move to your database in Phases 5 and 6. Seller accounts, products, catalogues, listings and duplicate checks are real.
             </div>
           )}
           <Outlet />
