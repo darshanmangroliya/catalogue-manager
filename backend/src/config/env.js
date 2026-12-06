@@ -17,6 +17,10 @@ const schema = z.object({
     .string()
     .regex(/^[0-9a-fA-F]{64}$/, 'CREDENTIALS_KEY must be exactly 64 hex characters (32 bytes)'),
   CLIENT_ORIGIN: z.string().default('http://localhost:5173'),
+  // Where product images are saved. Relative paths are inside the backend folder.
+  UPLOADS_DIR: z.string().default('uploads'),
+  // Largest photo you can upload, in MB. Images are compressed after upload, so they take far less space on disk.
+  MAX_IMAGE_MB: z.coerce.number().positive().max(50).default(10),
 })
 
 const parsed = schema.safeParse(process.env)
@@ -36,4 +40,8 @@ if (env.NODE_ENV !== 'test' && /^0+$/.test(env.CREDENTIALS_KEY)) {
 }
 
 export default env
-export const paths = { backendRoot, frontendDist: path.resolve(backendRoot, '..', 'frontend', 'dist') }
+export const paths = {
+  backendRoot,
+  frontendDist: path.resolve(backendRoot, '..', 'frontend', 'dist'),
+  uploads: path.resolve(backendRoot, env.UPLOADS_DIR),
+}

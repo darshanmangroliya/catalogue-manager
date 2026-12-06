@@ -1,8 +1,10 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Plus, Download, Trash2, Eye, Pencil, Package } from 'lucide-react'
+import { Plus, Download, Trash2, Eye, Pencil, Package, RefreshCw } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import { useToast } from '../context/ToastContext.jsx'
+import { productsApi } from '../api/products.js'
+import { apiError } from '../api/client.js'
 import PageHeader from '../components/ui/PageHeader.jsx'
 import Select from '../components/ui/Select.jsx'
 import SearchInput from '../components/ui/SearchInput.jsx'
@@ -13,42 +15,83 @@ import Modal from '../components/ui/Modal.jsx'
 import ConfirmDialog from '../components/ui/ConfirmDialog.jsx'
 import SkeletonRows from '../components/ui/SkeletonRows.jsx'
 import EmptyState from '../components/ui/EmptyState.jsx'
-import useFakeLoading from '../utils/useFakeLoading.js'
+import Pagination from '../components/ui/Pagination.jsx'
+import useDebounced from '../utils/useDebounced.js'
 import { discountPct, formatDate, formatINR, shortLabel } from '../utils/format.js'
-import { downloadCsv, productToRow } from '../utils/csvExport.js'
+import { downloadCsv, apiProductToRow } from '../utils/csvExport.js'
+
+const SORTS = [
+  { value: 'newest', label: 'Newest first' },
+  { value: 'oldest', label: 'Oldest first' },
+  { value: 'name', label: 'Name A–Z' },
+  { value: 'price-low', label: 'Price: low to high' },
+  { value: 'price-high', label: 'Price: high to low' },
+]
+const LIMIT = 25
+const dash = (v, unit = '') => (v === null || v === undefined || v === '' ? '—' : `${v}${unit}`)
 
 export default function Products() {
-  const { products, catalogues, accounts, accountById, deleteProducts } = useApp()
+  const { accounts, accountById } = useApp()
   const toast = useToast()
   const navigate = useNavigate()
-  const loading = useFakeLoading()
   const [q, setQ] = useState('')
   const [fabric, setFabric] = useState('')
   const [listed, setListed] = useState('')
-  const [selected, setSelected] = useState([])
+  const [sort, setSort] = useState('newest')
+  const [page, setPage] = useState(1)
+  const [data, setData] = useState({ products: [], total: 0, fabrics: [] })
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
+  const [selected, setSelected] = useState([]) // product objects, so selection survives paging
   const [viewing, setViewing] = useState(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const search = useDebounced(q)
 
-  const fabrics = [...new Set(products.map((p) => p.fabric))].sort()
-  const catFor = (pid) => catalogues.find((c) => c.productId === pid)
+  const load = useCallback(async () => {
+    setLoading(true)
+    setError(null)
+    try {
+      setData(await productsApi.list({ q: search || undefined, fabric: fabric || undefined, listed: listed || undefined, sort, page, limit: LIMIT }))
+    } catch (err) {
+      setError(apiError(err).message)
+    } finally {
+      setLoading(false)
+    }
+  }, [search, fabric, listed, sort, page])
 
-  const list = useMemo(
-    () =>
-      products
-        .filter((p) => (p.name + ' ' + p.sku + ' ' + p.colour).toLowerCase().includes(q.toLowerCase()))
-        .filter((p) => !fabric || p.fabric === fabric)
-        .filter((p) => {
-          if (!listed) return true
-          const n = catFor(p.id)?.listings.filter((l) => l.status === 'Uploaded').length || 0
-          return listed === 'yes' ? n > 0 : n === 0
-        }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [products, catalogues, q, fabric, listed],
-  )
+  useEffect(() => {
+    load()
+  }, [load])
+  // Any filter change starts again from page 1.
+  const reset = (fn) => (v) => {
+    fn(v)
+    setPage(1)
+  }
 
-  const allChecked = list.length > 0 && list.every((p) => selected.includes(p.id))
-  const toggleAll = () => setSelected(allChecked ? [] : list.map((p) => p.id))
-  const toggle = (id) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]))
+  const list = data.products
+  const selectedIds = selected.map((p) => p.id)
+  const allChecked = list.length > 0 && list.every((p) => selectedIds.includes(p.id))
+  const toggleAll = () =>
+    setSelected((s) => (allChecked ? s.filter((x) => !list.some((p) => p.id === x.id)) : [...s, ...list.filter((p) => !selectedIds.includes(p.id))]))
+  const toggle = (p) => setSelected((s) => (s.some((x) => x.id === p.id) ? s.filter((x) => x.id !== p.id) : [...s, p]))
+  const live = (p) => p.listings.filter((l) => l.status === 'Uploaded')
+
+  const runDelete = async () => {
+    setDeleting(true)
+    try {
+      const res = await productsApi.bulk('delete', selectedIds)
+      if (res.done) toast(`${res.done} product(s) deleted.`, 'warning')
+      if (res.failed) toast(res.results.filter((r) => !r.ok).map((r) => r.message).join(' · '), 'error', `${res.failed} not deleted`)
+      setSelected((s) => s.filter((p) => !res.results.some((r) => r.ok && r.id === p.id)))
+      setConfirmDelete(false)
+      load()
+    } catch (err) {
+      toast(apiError(err).message, 'error')
+    } finally {
+      setDeleting(false)
+    }
+  }
 
   return (
     <>
@@ -59,24 +102,25 @@ export default function Products() {
       />
 
       <div className="card overflow-hidden">
-        <div className="flex flex-col gap-3 border-b border-slate-200 p-4 lg:flex-row lg:items-center">
-          <SearchInput value={q} onChange={setQ} placeholder="Search by name, SKU or colour…" className="lg:w-80" />
-          <Select className="lg:w-48" value={fabric} onChange={setFabric} options={fabrics} placeholder="All fabrics" isClearable />
+        <div className="flex flex-col gap-3 border-b border-slate-200 p-4 lg:flex-row lg:flex-wrap lg:items-center">
+          <SearchInput value={q} onChange={reset(setQ)} placeholder="Search by name, SKU, code or colour…" className="lg:w-72" />
+          <Select className="lg:w-44" value={fabric} onChange={reset(setFabric)} options={data.fabrics} placeholder="All fabrics" isClearable />
           <Select
-            className="lg:w-64"
+            className="lg:w-60"
             value={listed}
-            onChange={setListed}
+            onChange={reset(setListed)}
             options={[{ value: 'yes', label: 'Live in at least one account' }, { value: 'no', label: 'Not live anywhere' }]}
             placeholder="Listed anywhere or not"
             isClearable
           />
+          <Select className="lg:w-48" value={sort} onChange={reset(setSort)} options={SORTS} />
           {selected.length > 0 && (
             <div className="flex items-center gap-2 lg:ml-auto">
               <span className="text-sm text-slate-600">{selected.length} selected</span>
               <button
                 className="btn-secondary"
                 onClick={() => {
-                  downloadCsv('products.csv', products.filter((p) => selected.includes(p.id)).map((p) => productToRow(p)))
+                  downloadCsv('products.csv', selected.map(apiProductToRow))
                   toast(`Exported ${selected.length} products to CSV.`)
                 }}
               >
@@ -95,96 +139,123 @@ export default function Products() {
                 <th className="th">Product</th>
                 <th className="th">Fabric / Colour</th>
                 <th className="th">Price</th>
+                <th className="th">Catalogue</th>
                 <th className="th">Live in accounts</th>
                 <th className="th">Created</th>
                 <th className="th text-right">Actions</th>
               </tr>
             </thead>
             <tbody>
-              {loading ? (
-                <SkeletonRows rows={7} cols={7} />
+              {loading && list.length === 0 ? (
+                <SkeletonRows rows={7} cols={8} />
+              ) : error ? (
+                <tr><td colSpan={8}><EmptyState icon={Package} title="Could not load products" message={error} action={<button className="btn-secondary" onClick={load}><RefreshCw className="h-4 w-4" /> Try again</button>} /></td></tr>
               ) : list.length === 0 ? (
-                <tr><td colSpan={7}><EmptyState icon={Package} title="No products match" message="Change the search or filters." /></td></tr>
+                <tr>
+                  <td colSpan={8}>
+                    {data.total === 0 && !search && !fabric && !listed ? (
+                      <EmptyState icon={Package} title="No products yet" message="Create your first catalogue, or add many at once from a CSV file on the Catalogues page." action={<Link to="/catalogues/new" className="btn-primary"><Plus className="h-4 w-4" /> Add product</Link>} />
+                    ) : (
+                      <EmptyState icon={Package} title="No products match" message="Change the search or filters." />
+                    )}
+                  </td>
+                </tr>
               ) : (
-                list.map((p) => {
-                  const cat = catFor(p.id)
-                  const live = cat?.listings.filter((l) => l.status === 'Uploaded') || []
-                  return (
-                    <tr key={p.id} className={`border-t border-slate-100 hover:bg-slate-50 ${selected.includes(p.id) ? 'bg-indigo-50/40' : ''}`}>
-                      <td className="td"><input type="checkbox" checked={selected.includes(p.id)} onChange={() => toggle(p.id)} className="rounded border-slate-300" /></td>
-                      <td className="td">
-                        <div className="flex items-center gap-3">
-                          <ProductThumb product={p} />
-                          <div className="min-w-0">
-                            <p className="max-w-xs truncate font-medium text-slate-900">{p.name}</p>
-                            <p className="font-mono text-xs text-slate-500">{p.id} · {p.sku}</p>
-                          </div>
+                list.map((p) => (
+                  <tr key={p.id} className={`border-t border-slate-100 hover:bg-slate-50 ${selectedIds.includes(p.id) ? 'bg-indigo-50/40' : ''} ${loading ? 'opacity-60' : ''}`}>
+                    <td className="td"><input type="checkbox" checked={selectedIds.includes(p.id)} onChange={() => toggle(p)} className="rounded border-slate-300" /></td>
+                    <td className="td">
+                      <div className="flex items-center gap-3">
+                        <ProductThumb product={{ hex: p.colourHex }} src={p.catalogue?.coverThumbUrl} />
+                        <div className="min-w-0">
+                          <p className="max-w-xs truncate font-medium text-slate-900">{p.name}</p>
+                          <p className="font-mono text-xs text-slate-500">{p.productCode} · {p.sku}</p>
                         </div>
-                      </td>
-                      <td className="td">
-                        <p>{p.fabric}</p>
+                      </div>
+                    </td>
+                    <td className="td">
+                      <p>{dash(p.fabric)}</p>
+                      {p.colour && (
                         <p className="flex items-center gap-1.5 text-xs text-slate-500">
-                          <span className="h-3 w-3 rounded-full ring-1 ring-black/10" style={{ background: p.hex }} /> {p.colour}
+                          <span className="h-3 w-3 rounded-full ring-1 ring-black/10" style={{ background: p.colourHex || '#cbd5e1' }} /> {p.colour}
                         </p>
-                      </td>
-                      <td className="td">
-                        <p className="font-medium text-slate-900">{formatINR(p.price)}</p>
-                        <p className="text-xs text-slate-500"><s>{formatINR(p.mrp)}</s> · {discountPct(p.price, p.mrp)}% off</p>
-                      </td>
-                      <td className="td">
-                        <div className="flex flex-wrap gap-1">
-                          {live.length === 0 && <span className="text-xs text-slate-400">Not live yet</span>}
-                          {live.map((l) => {
-                            const a = accountById(l.accountId)
-                            return (
-                              <span key={l.accountId} title={a.label} className={`rounded px-1.5 py-0.5 text-[11px] font-semibold ${a.marketplace === 'Flipkart' ? 'bg-blue-50 text-blue-700' : 'bg-fuchsia-50 text-fuchsia-700'}`}>
-                                {shortLabel(a)}
-                              </span>
-                            )
-                          })}
+                      )}
+                    </td>
+                    <td className="td">
+                      {p.price ? (
+                        <>
+                          <p className="font-medium text-slate-900">{formatINR(p.price)}</p>
+                          {p.mrp && <p className="text-xs text-slate-500"><s>{formatINR(p.mrp)}</s> · {discountPct(p.price, p.mrp)}% off</p>}
+                        </>
+                      ) : <span className="text-xs text-slate-400">Not set</span>}
+                    </td>
+                    <td className="td">
+                      {p.catalogue ? (
+                        <div>
+                          <Badge status={p.catalogue.status} />
+                          <p className="mt-0.5 font-mono text-[11px] text-slate-500">{p.catalogue.catalogueCode} · {p.catalogue.imageCount} img</p>
                         </div>
-                      </td>
-                      <td className="td text-slate-500">{formatDate(p.createdAt)}</td>
-                      <td className="td">
-                        <div className="flex justify-end gap-1">
-                          <button className="btn-ghost px-2" title="View" onClick={() => setViewing(p)}><Eye className="h-4 w-4" /></button>
-                          <button className="btn-ghost px-2" title="Edit" onClick={() => cat && navigate(`/catalogues/${cat.id}/edit`)}><Pencil className="h-4 w-4" /></button>
-                        </div>
-                      </td>
-                    </tr>
-                  )
-                })
+                      ) : '—'}
+                    </td>
+                    <td className="td">
+                      <div className="flex flex-wrap gap-1">
+                        {live(p).length === 0 && <span className="text-xs text-slate-400">Not live yet</span>}
+                        {live(p).map((l) => {
+                          const a = accountById(l.accountId)
+                          return a && (
+                            <span key={l.id} title={a.label} className={`rounded px-1.5 py-0.5 text-[11px] font-semibold ${a.marketplace === 'Flipkart' ? 'bg-blue-50 text-blue-700' : 'bg-fuchsia-50 text-fuchsia-700'}`}>
+                              {shortLabel(a)}
+                            </span>
+                          )
+                        })}
+                      </div>
+                    </td>
+                    <td className="td text-slate-500">{formatDate(p.createdAt)}</td>
+                    <td className="td">
+                      <div className="flex justify-end gap-1">
+                        <button className="btn-ghost px-2" title="View" onClick={() => setViewing(p)}><Eye className="h-4 w-4" /></button>
+                        <button className="btn-ghost px-2" title="Edit" disabled={!p.catalogue} onClick={() => navigate(`/catalogues/${p.catalogue.id}/edit`)}><Pencil className="h-4 w-4" /></button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
               )}
             </tbody>
           </table>
         </div>
-        {!loading && <div className="border-t border-slate-200 px-4 py-3 text-sm text-slate-500">Showing {list.length} of {products.length} products</div>}
+        {!error && (
+          <div className="flex items-center justify-end border-t border-slate-200 px-4 py-3 text-sm text-slate-500">
+            <Pagination page={page} limit={LIMIT} total={data.total} onPage={setPage} />
+          </div>
+        )}
       </div>
 
-      <Modal open={!!viewing} onClose={() => setViewing(null)} title={viewing?.name} subtitle={`${viewing?.id} · ${viewing?.sku}`} size="lg">
+      <Modal open={!!viewing} onClose={() => setViewing(null)} title={viewing?.name} subtitle={`${viewing?.productCode} · ${viewing?.sku}`} size="lg">
         {viewing && (
           <div className="grid gap-5 sm:grid-cols-[180px_1fr]">
             <div className="space-y-2">
-              <ProductThumb product={viewing} size="xl" />
-              <p className="text-center text-xs text-slate-500">{viewing.images} images</p>
+              <ProductThumb product={{ hex: viewing.colourHex }} size="xl" src={viewing.catalogue?.coverThumbUrl} />
+              <p className="text-center text-xs text-slate-500">{viewing.catalogue?.imageCount || 0} images</p>
             </div>
             <div className="space-y-4">
               <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
                 {[
-                  ['Fabric', viewing.fabric], ['Colour', viewing.colour], ['Pattern', viewing.pattern], ['Length', `${viewing.length} m`],
-                  ['Blouse piece', viewing.blouse], ['Selling price', formatINR(viewing.price)], ['MRP', formatINR(viewing.mrp)],
-                  ['HSN / GST', `${viewing.hsn} · ${viewing.gst}%`], ['Weight', `${viewing.weight} g`],
-                  ['Package', `${viewing.dims.l} × ${viewing.dims.w} × ${viewing.dims.h} cm`],
+                  ['Fabric', dash(viewing.fabric)], ['Colour', dash(viewing.colour)], ['Pattern', dash(viewing.pattern)], ['Length', dash(viewing.sareeLength, ' m')],
+                  ['Blouse piece', viewing.blouse?.piece ? [viewing.blouse.piece, viewing.blouse.length && `${viewing.blouse.length} m`, viewing.blouse.details].filter(Boolean).join(', ') : '—'],
+                  ['Selling price', viewing.price ? formatINR(viewing.price) : '—'], ['MRP', viewing.mrp ? formatINR(viewing.mrp) : '—'],
+                  ['HSN / GST', `${dash(viewing.hsn)} · ${dash(viewing.gst, '%')}`], ['Weight', dash(viewing.weight, ' g')],
+                  ['Package', viewing.dimensions?.l ? `${viewing.dimensions.l} × ${viewing.dimensions.w} × ${viewing.dimensions.h} cm` : '—'],
                 ].map(([k, v]) => (
                   <div key={k}><dt className="text-xs text-slate-500">{k}</dt><dd className="text-slate-800">{v}</dd></div>
                 ))}
               </dl>
-              <p className="text-sm text-slate-600">{viewing.description}</p>
+              {viewing.description && <p className="text-sm whitespace-pre-line text-slate-600">{viewing.description}</p>}
               <div>
                 <p className="mb-2 text-sm font-medium text-slate-700">Listing in each account</p>
                 <div className="divide-y divide-slate-100 rounded-lg border border-slate-200">
+                  {accounts.length === 0 && <p className="px-3 py-2 text-sm text-slate-500">No seller accounts added yet.</p>}
                   {accounts.map((a) => {
-                    const l = catFor(viewing.id)?.listings.find((x) => x.accountId === a.id)
+                    const l = viewing.listings.find((x) => x.accountId === a.id)
                     return (
                       <div key={a.id} className="flex items-center justify-between px-3 py-2 text-sm">
                         <span className="flex items-center gap-2"><MarketplaceTag marketplace={a.marketplace} short /> {a.label}</span>
@@ -203,15 +274,11 @@ export default function Products() {
         open={confirmDelete}
         onClose={() => setConfirmDelete(false)}
         title={`Delete ${selected.length} product(s)?`}
-        message="This removes the central product and its catalogue from this app. Listings already live on Flipkart or Meesho are not touched."
+        message="This removes the product, its catalogue and its images from this app. Products already listed in a seller account are kept. Listings on Flipkart or Meesho are never touched."
         confirmLabel="Delete"
         danger
-        onConfirm={() => {
-          deleteProducts(selected)
-          toast(`${selected.length} product(s) deleted.`, 'warning')
-          setSelected([])
-          setConfirmDelete(false)
-        }}
+        loading={deleting}
+        onConfirm={runDelete}
       />
     </>
   )

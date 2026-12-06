@@ -72,8 +72,8 @@ function Sidebar({ onNavigate }) {
   )
 }
 
-// Pages that still run on in-memory sample data. They move to the database in Phase 3 and later.
-const SAMPLE_DATA_PAGES = ['/dashboard', '/products', '/catalogues', '/bulk-upload', '/duplicates', '/history']
+// Pages that still run on in-memory sample data. They move to the database in Phases 4 to 6.
+const SAMPLE_DATA_PAGES = ['/dashboard', '/bulk-upload', '/duplicates', '/history']
 
 const notifications = [
   { text: 'Flipkart Account 3: catalogue file rejected (CAT-2008)', time: '2h ago', tone: 'bg-red-500' },
@@ -193,7 +193,7 @@ export default function AdminLayout() {
           {sampleData && (
             <div className="mb-4 flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
               <FlaskConical className="h-4 w-4 shrink-0" />
-              Products, catalogues and upload history on this page are still sample data. They move to your database in the next phase. Seller accounts are real.
+              This page still shows sample data. Duplicate checks, uploads and dashboard numbers move to your database in Phases 4 to 6. Seller accounts, products and catalogues are real.
             </div>
           )}
           <Outlet />

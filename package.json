@@ -1,7 +1,7 @@
 {
   "name": "catalogue-manager",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Create saree catalogues once and manage them across multiple Flipkart and Meesho seller accounts. Runs locally, free.",
   "workspaces": [
     "backend",
@@ -14,7 +14,8 @@
     "start": "npm run build && npm start -w backend",
     "test": "npm test -w backend",
     "reset-password": "npm run reset-password -w backend",
-    "seed:demo-accounts": "npm run seed:demo-accounts -w backend"
+    "seed:demo-accounts": "npm run seed:demo-accounts -w backend",
+    "seed:demo-catalogues": "npm run seed:demo-catalogues -w backend"
   },
   "devDependencies": {
     "concurrently": "^10.1.0"

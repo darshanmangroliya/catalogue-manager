@@ -70,6 +70,18 @@ npm run seed:demo-accounts
 
 You can edit them into your real accounts later, or start with an empty list and add your own.
 
+### Optional: add sample catalogues
+To try the Products and Catalogues pages with the 12 sample sarees from the mockup (each gets 3 placeholder images):
+
+```bat
+npm run seed:demo-catalogues
+```
+
+They are saved as drafts. Delete them later on the Catalogues page (tick them, then **Delete drafts**).
+
+### Where images are stored
+Product photos are saved in `backend\uploads\` (resized and compressed, usually 100–400 KB each). Back up this folder together with your database. You can change the folder with `UPLOADS_DIR` in `backend\.env`.
+
 ### Everyday use on one port
 `npm start` builds the website and serves everything from http://localhost:4000. Use this if you don't need live code reloading.
 

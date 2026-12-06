@@ -11,7 +11,8 @@ JavaScript only (no TypeScript). Everything runs on your own Windows computer wi
 |---|---|---|
 | 1 | Visual mockup (frontend only, sample data) | Done, in [`mockup/`](mockup) |
 | 2 | Project architecture: React frontend, Express backend, local MongoDB, login, seller accounts | Done, in [`frontend/`](frontend) and [`backend/`](backend) |
-| 3–7 | Catalogues and images, duplicate detection, marketplace uploads, dashboard, testing | Not started |
+| 3 | Products and catalogues (drafts, duplicate, delete, search, filters, bulk actions, CSV bulk create), images with Sharp | Done |
+| 4–7 | Duplicate detection, marketplace uploads, dashboard, testing | Not started |
 
 ## Run the app on Windows
 
