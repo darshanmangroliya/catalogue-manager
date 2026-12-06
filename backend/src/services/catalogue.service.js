@@ -83,7 +83,8 @@ export async function createProductWithCatalogue({ product: data, marketplaceAtt
       notes: notes ?? null,
       createdBy: user?._id,
     })
-    cat.product = product
+    // Assigning the product document to `cat.product` only keeps its ID, so load it properly.
+    await cat.populate('product')
     return cat
   } catch (err) {
     await Product.deleteOne({ _id: product._id })
