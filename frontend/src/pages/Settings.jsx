@@ -48,46 +48,53 @@ export default function Settings() {
   const [errors, setErrors] = useState({})
   const set = (k) => (v) => setS({ ...s, [k]: v?.target ? v.target.value : v })
 
+  const [savingPw, setSavingPw] = useState(false)
+
+  // Name and email save on their own. The password fields are ignored here, even if the browser auto-filled them.
   const saveProfile = async () => {
     const e = {}
-    const changingPassword = s.current || s.next || s.confirm
     if (!s.name.trim()) e.name = 'Name is required'
-    if (!/^\S+@\S+\.\S+$/.test(s.email)) e.email = 'Enter a valid email'
-    if (changingPassword) {
-      if (!s.current) e.current = 'Enter your current password'
-      if (s.next.length < 8) e.next = 'At least 8 characters'
-      if (s.next !== s.confirm) e.confirm = 'Passwords do not match'
-    }
+    if (!/^\S+@\S+\.\S+$/.test(s.email.trim())) e.email = 'Enter a valid email'
     setErrors(e)
     if (Object.keys(e).length) return toast('Fix the highlighted fields.', 'error')
+    if (s.name.trim() === user.name && s.email.trim().toLowerCase() === user.email) return toast('Nothing to save.', 'info')
     setSaving(true)
     try {
-      if (s.name.trim() !== user.name || s.email.trim().toLowerCase() !== user.email) {
-        await updateProfile({ name: s.name, email: s.email })
-      }
-      if (changingPassword) {
-        try {
-          await changePassword({ currentPassword: s.current, newPassword: s.next })
-        } catch (err) {
-          const { fields = {} } = apiError(err)
-          setErrors({ current: fields.currentPassword, next: fields.newPassword })
-          throw err
-        }
-        setS((x) => ({ ...x, current: '', next: '', confirm: '' }))
-        toast('Password changed. Other browsers have been signed out.')
-      } else {
-        toast('Profile saved.')
-      }
+      await updateProfile({ name: s.name, email: s.email })
+      toast('Profile saved.')
     } catch (err) {
-      toast(apiError(err).message, 'error', 'Not saved')
+      const { message, fields = {} } = apiError(err)
+      setErrors({ name: fields.name, email: fields.email })
+      toast(message, 'error', 'Not saved')
     } finally {
       setSaving(false)
     }
   }
 
+  // Changing the password is a separate action with its own button.
+  const savePassword = async () => {
+    const e = {}
+    if (!s.current) e.current = 'Enter your current password'
+    if (s.next.length < 8) e.next = 'At least 8 characters'
+    if (s.next !== s.confirm) e.confirm = 'Passwords do not match'
+    setErrors(e)
+    if (Object.keys(e).length) return toast('Fix the highlighted fields.', 'error')
+    setSavingPw(true)
+    try {
+      await changePassword({ currentPassword: s.current, newPassword: s.next })
+      setS((x) => ({ ...x, current: '', next: '', confirm: '' }))
+      toast('Password changed. Other browsers have been signed out.')
+    } catch (err) {
+      const { message, fields = {} } = apiError(err)
+      setErrors({ current: fields.currentPassword, next: fields.newPassword })
+      toast(message, 'error', 'Password not changed')
+    } finally {
+      setSavingPw(false)
+    }
+  }
+
   // The other tabs are still preview-only; their settings are stored in later phases.
   const save = async () => {
-    if (tab === 'profile') return saveProfile()
     setSaving(true)
     await sleep(500)
     setSaving(false)
@@ -122,17 +129,28 @@ export default function Settings() {
                   {errors.email && <p className="mt-1 text-xs text-red-600">{errors.email}</p>}
                 </div>
               </div>
+              <div className="mt-4 flex justify-end">
+                <button className="btn-primary" onClick={saveProfile} disabled={saving}>
+                  {saving ? <Spinner className="h-4 w-4 text-white" /> : <Save className="h-4 w-4" />} Save profile
+                </button>
+              </div>
               <h2 className="mt-8 font-semibold text-slate-900">Change password</h2>
+              <p className="mt-1 text-sm text-slate-500">Optional. Leave these empty if you only want to change your name or email.</p>
               <div className="mt-4 grid gap-4 sm:grid-cols-3">
-                {[['current', 'Current password'], ['next', 'New password'], ['confirm', 'Confirm new password']].map(([k, l]) => (
+                {[['current', 'Current password', 'current-password'], ['next', 'New password', 'new-password'], ['confirm', 'Confirm new password', 'new-password']].map(([k, l, ac]) => (
                   <div key={k}>
                     <label className="label">{l}</label>
-                    <input type="password" className={`input ${errors[k] ? 'input-error' : ''}`} value={s[k]} onChange={set(k)} />
+                    <input type="password" autoComplete={ac} className={`input ${errors[k] ? 'input-error' : ''}`} value={s[k]} onChange={set(k)} />
                     {errors[k] && <p className="mt-1 text-xs text-red-600">{errors[k]}</p>}
                   </div>
                 ))}
               </div>
-              <Row title="Stay signed in for" desc="After this you need to sign in again">
+              <div className="mt-4 flex justify-end">
+                <button className="btn-secondary" onClick={savePassword} disabled={savingPw}>
+                  {savingPw && <Spinner className="h-4 w-4" />} Change password
+                </button>
+              </div>
+              <Row title="Stay signed in for" desc="Preview only for now. Sign-in lasts 8 hours, or 7 days with Remember me.">
                 <Select
                   className="w-40"
                   value={s.sessionHours}
@@ -214,7 +232,7 @@ export default function Settings() {
             </>
           )}
 
-          {tab !== 'data' && tab !== 'integrations' && (
+          {tab !== 'data' && tab !== 'integrations' && tab !== 'profile' && (
             <div className="mt-6 flex justify-end border-t border-slate-100 pt-4">
               <button className="btn-primary" onClick={save} disabled={saving}>{saving ? <Spinner className="h-4 w-4 text-white" /> : <Save className="h-4 w-4" />} Save changes</button>
             </div>
