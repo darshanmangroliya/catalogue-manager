@@ -10,31 +10,44 @@ JavaScript only (no TypeScript). Everything runs on your own Windows computer wi
 | Phase | What | Status |
 |---|---|---|
 | 1 | Visual mockup (frontend only, sample data) | Done, in [`mockup/`](mockup) |
-| 2 | Project architecture: React frontend, Express backend, local MongoDB, login, seller accounts | Waiting for approval |
+| 2 | Project architecture: React frontend, Express backend, local MongoDB, login, seller accounts | Done, in [`frontend/`](frontend) and [`backend/`](backend) |
 | 3–7 | Catalogues and images, duplicate detection, marketplace uploads, dashboard, testing | Not started |
 
-## Run the mockup on Windows
+## Run the app on Windows
 
-You need Node.js 20.19+ or 22 LTS (free, from https://nodejs.org).
+You need Node.js (LTS, 22 or newer), Git and MongoDB Community Server. All are free.
+The full step-by-step guide, including installing MongoDB, is in **[docs/WINDOWS_SETUP.md](docs/WINDOWS_SETUP.md)**.
 
 ```bat
 git clone https://github.com/darshanmangroliya/catalogue-manager.git
-cd catalogue-manager\mockup
+cd catalogue-manager
 npm install
+npm run setup
 npm run dev
 ```
 
-The browser opens at http://localhost:5173. On the login page, click **Fill demo credentials** and then **Sign in**.
-Press `Ctrl + C` in the terminal to stop it.
+The browser opens at http://localhost:5173. The first time, create your owner account. Press `Ctrl + C` to stop.
 
-If you already downloaded the zip, you can run that folder the same way instead (`npm install`, then `npm run dev`).
-
-See [`mockup/README.md`](mockup/README.md) for what each of the 10 pages does and how the code is organised.
+| Command (run in the project folder) | What it does |
+|---|---|
+| `npm run dev` | Starts the backend (port 4000) and the website (port 5173) together |
+| `npm run setup` | Creates `backend\.env` with random secrets (one time) |
+| `npm start` | Builds the website and serves everything from http://localhost:4000 |
+| `npm test` | Runs the backend tests against a temporary database |
+| `npm run reset-password` | Sets a new password if you forget it |
+| `npm run seed:demo-accounts` | Adds the six sample seller accounts (optional) |
 
 ## Repository layout
 
 ```
-mockup/     Phase 1 clickable prototype (React + Vite + Tailwind + React Router + react-select, mock JSON data)
+frontend/   React app (Vite, Tailwind, React Router, react-select, Axios)
+backend/    Express API with Mongoose (local MongoDB), JWT login, seller accounts
+docs/       Windows setup guide and architecture notes
+mockup/     Phase 1 clickable prototype, kept for reference
 ```
 
-The real app's `frontend/` and `backend/` folders will be added in Phase 2.
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the folder structure, API routes, security design and the free-tier notes for every library.
+
+## Run the Phase 1 mockup
+
+The original mockup still runs on its own with sample data: `cd mockup`, `npm install`, `npm run dev`.
