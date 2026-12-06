@@ -167,3 +167,9 @@ export async function importCsv(req, res) {
   const result = await importListings(req.file.buffer, account, { dryRun })
   res.json(result)
 }
+
+// GET /api/listings/summary  → listing count per account and status (for the dashboard)
+export async function summary(_req, res) {
+  const rows = await AccountCatalogue.aggregate([{ $group: { _id: { account: '$account', status: '$status' }, count: { $sum: 1 } } }])
+  res.json({ summary: rows.map((r) => ({ accountId: String(r._id.account), status: r._id.status, count: r.count })) })
+}

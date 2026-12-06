@@ -17,6 +17,7 @@ router.param('id', (_req, _res, next, id) => {
 
 router.get('/', validate({ query: listingListQuerySchema }), listings.list)
 router.post('/', validate({ body: createListingSchema }), listings.create)
+router.get('/summary', listings.summary)
 router.get('/import/template', listings.template)
 router.post('/import', uploadListingsCsv, listings.importCsv)
 router.patch('/:id', validate({ body: updateListingSchema }), listings.update)

@@ -38,6 +38,7 @@ The browser opens at http://localhost:5173. The first time, create your owner ac
 | `npm test` | Runs the backend tests against a temporary database |
 | `npm run reset-password` | Sets a new password if you forget it |
 | `npm run seed:demo-accounts` | Adds the six sample seller accounts (optional) |
+| `npm run clear:demo-data` | Deletes only the sample accounts and sarees added by the seed commands (asks first) |
 
 ## Repository layout
 

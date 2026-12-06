@@ -2,6 +2,8 @@ import api from './client.js'
 
 export const listingsApi = {
   // { listings, total, page, limit }
+  // [{ accountId, status, count }]
+  summary: () => api.get('/listings/summary').then((r) => r.data.summary),
   list: (params) => api.get('/listings', { params }).then((r) => r.data),
   create: (data) => api.post('/listings', data).then((r) => r.data.listing),
   update: (id, data) => api.patch(`/listings/${id}`, data).then((r) => r.data.listing),

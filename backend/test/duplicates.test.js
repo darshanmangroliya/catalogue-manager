@@ -297,6 +297,11 @@ test('listings: add, edit, link, unlink and delete; app listings are protected',
   assert.equal(res.body.total, 1)
   res = await agent.get('/api/listings').query({ account: fk1.id, q: 'old-2' })
   assert.equal(res.body.total, 1)
+  res = await agent.get('/api/listings/summary')
+  assert.deepEqual(res.body.summary.sort((a, b) => a.status.localeCompare(b.status)), [
+    { accountId: fk1.id, status: 'Rejected', count: 1 },
+    { accountId: fk1.id, status: 'Uploaded', count: 1 },
+  ])
 
   // A linked listing keeps its catalogue from being deleted.
   assert.equal((await agent.delete(`/api/catalogues/${cat.id}`)).status, 409)

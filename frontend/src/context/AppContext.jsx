@@ -1,15 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
-import sampleAccounts from '../data/accounts.json'
 import { accountsApi } from '../api/accounts.js'
 import { useAuth } from './AuthContext.jsx'
-import productsData from '../data/products.json'
-import cataloguesData from '../data/catalogues.json'
-import historyData from '../data/uploadHistory.json'
 
-// Seller accounts come from the backend (MongoDB) since Phase 2. Products and catalogues are loaded
-// by their own pages from the API since Phase 3 (see src/api/products.js and catalogues.js).
-// The sample products, catalogues and upload history below only feed the pages that are still
-// mockups (Dashboard, Upload History) until Phases 5 and 6. Duplicate checks use the API since Phase 4.
+// Shared app data: the seller accounts (from MongoDB). Every other page loads its own data from the API
+// (src/api/*). There is no sample data in the app any more.
 const AppContext = createContext(null)
 
 export function AppProvider({ children }) {
@@ -18,9 +12,6 @@ export function AppProvider({ children }) {
   const [accounts, setAccounts] = useState([])
   const [accountsLoading, setAccountsLoading] = useState(false)
   const [accountsError, setAccountsError] = useState(null)
-  const [products] = useState(productsData)
-  const [catalogues, setCatalogues] = useState(cataloguesData)
-  const [history, setHistory] = useState(historyData)
 
   const reloadAccounts = useCallback(async () => {
     setAccountsLoading(true)
@@ -83,32 +74,18 @@ export function AppProvider({ children }) {
       },
       reloadAccounts,
 
-      updateHistory: (id, data) => {
-        setHistory((h) => h.map((x) => (x.id === id ? { ...x, ...data } : x)))
-      },
-      syncListing: (catalogueId, accountId, data) =>
-        setCatalogues((list) =>
-          list.map((c) =>
-            c.id === catalogueId
-              ? { ...c, listings: c.listings.map((l) => (l.accountId === accountId ? { ...l, ...data } : l)) }
-              : c,
-          ),
-        ),
     }
   })()
 
   const helpers = useMemo(
     () => ({
-      productById: (id) => products.find((p) => p.id === id),
-      // Sample upload history still points at the mockup's sample account IDs, so fall back to those.
-      accountById: (id) => accounts.find((a) => a.id === id) || sampleAccounts.find((a) => a.id === id),
-      catalogueById: (id) => catalogues.find((c) => c.id === id),
+      accountById: (id) => accounts.find((a) => a.id === id),
     }),
-    [products, accounts, catalogues],
+    [accounts],
   )
 
   return (
-    <AppContext.Provider value={{ accounts, accountsLoading, accountsError, products, catalogues, history, ...api, ...helpers }}>
+    <AppContext.Provider value={{ accounts, accountsLoading, accountsError, ...api, ...helpers }}>
       {children}
     </AppContext.Provider>
   )

@@ -32,7 +32,6 @@ catalogue-manager/
         ├── layouts/        AdminLayout (sidebar + header)
         ├── pages/          One file per screen
         ├── components/ui/  Shared UI pieces (Select = react-select wrapper, Modal, Badge, …)
-        ├── data/           Sample JSON still used by pages that move to the database in Phase 3+
         └── utils/
 ```
 
@@ -217,6 +216,10 @@ Every dependency is free and open source (MIT, ISC, BSD or Apache-2.0). None has
 
 MongoDB Community Server (free, local) is the only program to install besides Node.js and Git.
 
-## What is still sample data
+## Sample data
 
-The Dashboard and Upload History pages still use the mockup's in-memory sample data. A yellow banner marks them. They move to MongoDB in Phase 5 (uploads) and Phase 6 (dashboard). Seller accounts, products, catalogues, images, existing listings and duplicate checks are real. On Bulk Upload, steps 1 to 4 (including the duplicate check) are real; the final Upload step arrives in Phase 5.
+The app shows only your own data. The Dashboard numbers come from your database; Upload History and the dashboard's recent activity stay empty until uploads are built in Phase 5.
+
+To try the app with examples, `npm run seed:demo-accounts` adds six sample seller accounts and `npm run seed:demo-catalogues` adds twelve sample sarees with placeholder photos (their data lives in `backend/src/scripts/demo-data/`). `npm run clear:demo-data` lists exactly those records and, after you type `yes`, deletes them with their photos, listing records and duplicate answers. It recognises demo accounts by their made-up seller IDs and demo sarees by their sample SKU plus placeholder photos, so anything you entered yourself stays.
+
+The `mockup/` folder is the Phase 1 prototype, kept for reference; the app never reads it.
