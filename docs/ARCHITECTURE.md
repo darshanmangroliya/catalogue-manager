@@ -1,4 +1,4 @@
-# Architecture (Phase 2)
+# Architecture (Phase 3)
 
 ## Folder structure
 
@@ -15,14 +15,15 @@ catalogue-manager/
 │   │   ├── server.js       Connects to MongoDB and starts the HTTP server
 │   │   ├── app.js          Express app: security headers, JSON, cookies, routes, error handler
 │   │   ├── config/         env.js (validated settings), db.js (MongoDB connection)
-│   │   ├── models/         Mongoose schemas: User, SellerAccount
+│   │   ├── models/         Mongoose schemas: User, SellerAccount, Product, Catalogue, CatalogueImage, AccountCatalogue, Counter
 │   │   ├── validators/     Zod schemas for every request body / query
 │   │   ├── middleware/     auth (JWT check), validate (Zod), errorHandler
 │   │   ├── controllers/    Request handlers, one file per resource
 │   │   ├── routes/         URL → middleware → controller wiring
-│   │   ├── services/       crypto.service.js (AES-256-GCM for credentials)
+│   │   ├── services/       crypto (credentials), image (Sharp + pHash + local files), catalogue, bulkCreate (CSV)
 │   │   ├── utils/          ApiError
-│   │   └── scripts/        setup-env, reset-password, seed-demo-accounts
+│   │   └── scripts/        setup-env, reset-password, seed-demo-accounts, seed-demo-catalogues
+│   ├── uploads/            Product images (created on first upload, never committed)
 │   └── test/               node:test + supertest + in-memory MongoDB
 └── frontend/               React app (Vite, Tailwind, React Router, react-select, Axios)
     └── src/
@@ -76,6 +77,46 @@ The same seller ID can't be added twice on one marketplace (case-insensitive che
 - The API accepts credentials (`PUT /api/accounts/:id/credentials`) but never sends them back. Later phases decrypt them on the server only when an official integration actually needs them.
 - Credentials are optional. Uploads use the marketplaces' Excel/CSV templates unless official API access is confirmed.
 
+## Products, catalogues and images (Phase 3)
+
+**One central product, one catalogue, many account listings.**
+
+| Collection | What it holds | Indexes and rules |
+|---|---|---|
+| `products` | The saree itself: name, internal SKU, fabric, colour, pattern, length, blouse piece, description, price, MRP, HSN, GST, weight, package size. Readable code `PRD-1001` | `sku` unique (stored in capitals, so case never matters), `productCode` unique, `{fabric, createdAt}`, `createdAt` |
+| `catalogues` | The product prepared for upload: status, marketplace attributes, notes, image count, cover image. Code `CAT-2001` | `product` unique (one catalogue per product), `catalogueCode` unique, `{status, updatedAt}` |
+| `catalogueimages` | One processed photo: position (0 = main), file paths, size, width/height, `sha256` (exact copy) and `phash` (looks the same) | `{catalogue, sha256}` unique (same photo can't be added twice), `{catalogue, position}`, `phash`, `sha256` |
+| `accountcatalogues` | One record per catalogue per seller account: seller SKU, marketplace listing ID, listing status, source (app / imported) | `{account, catalogue}` unique, `{account, sellerSkuKey}` unique (case-insensitive), `{account, listingId}` unique when set. The same product can be in many accounts but never twice in one |
+| `counters` | Running numbers for the readable codes (atomic, so two saves never get the same number) | |
+
+`accountcatalogues` is only defined and read in Phase 3. Phase 4 (duplicate detection) and Phase 5 (uploads) write to it.
+
+**Statuses.** All eight from the brief exist. In Phase 3 you move a catalogue between **Draft** and **Ready** only; the upload statuses are set by the upload process later.
+- A **draft** needs only a product name and SKU. Everything else can be filled in later.
+- **Ready** needs fabric, colour, pattern, length (4–9 m), a 30+ character description, price ≤ MRP, HSN, GST, weight, package size and **at least 3 images**. The server checks this; the form checks it first for instant feedback.
+- Editing a Ready catalogue so that something required is missing (or deleting images below 3) moves it back to Draft, and the app tells you.
+
+**Rules that protect your data**
+- Only drafts can be deleted from the Catalogues page. A product (with its catalogue and images) can be deleted from the Products page while it is Draft or Ready.
+- Once a product has any seller account listing, its SKU can't change and it can't be deleted, because the SKU is how the app recognises that listing.
+- **Duplicate** copies a catalogue into a new Draft with a new product, a `-COPY` SKU (then `-COPY2`, …), its attributes and its own copies of the image files.
+- Bulk actions (Mark Ready, Back to Draft, Duplicate, Delete drafts) handle each catalogue on its own and report the ones that couldn't be changed.
+- Your local MongoDB is a single server without transactions, so a catalogue and its product are saved one after the other; if the second step fails the first is undone.
+
+**Marketplace-specific attributes** are stored as a flexible flat object per marketplace (`{ flipkart: { Brand: "Generic" }, meesho: { … } }`, up to 60 fields, short text / number / yes-no values). They get mapped to the official Flipkart and Meesho saree templates in Phase 5.
+
+**Images (Multer + Sharp, all on your computer)**
+1. Multer receives up to 8 files per request into memory, max `MAX_IMAGE_MB` (default 10 MB) each, JPG/PNG/WEBP only.
+2. Sharp decodes each file to make sure it really is an image, and refuses anything under 500 × 500 px.
+3. It rotates the photo upright using its EXIF data and removes metadata (including GPS location).
+4. It resizes to fit 2000 × 2000 (never enlarges), flattens transparency onto white and saves a JPEG (quality 85, mozjpeg), plus a 400 px WEBP thumbnail.
+5. It records a sha256 of the original file (exact duplicates) and a 64-bit perceptual hash (pHash: DCT of a 32 × 32 greyscale copy). Two pHashes that differ in 10 bits or fewer almost certainly show the same photo; Phase 4 uses this for "Possible duplicate" warnings.
+6. Files go to `backend/uploads/catalogues/<catalogueId>/` with random names and are served at `/api/uploads/...` to signed-in users only.
+
+A catalogue can have up to 8 images. The first is the main image; you reorder and delete them on the edit page and changes save straight away. On a new catalogue the images wait in the browser and upload when you save.
+
+**Bulk create from CSV.** Download the template from Catalogues → Bulk create, fill it in Excel, save as *CSV UTF-8* and upload. The app checks every row first (same rules as the form, plus SKU clashes with the database and within the file) and shows the result per row. Pressing **Create** saves each valid row as a Draft catalogue and skips the rest. Up to 500 rows / 2 MB per file. Header names are matched loosely (`SKU`, `Internal SKU`, `internal_sku` all work); columns named `Flipkart: <field>` or `Meesho: <field>` become marketplace attributes. `₹1,299`, `5%` and `No` (blouse piece) are understood.
+
 ## API reference
 
 All responses are JSON. Errors are always `{ "error": { "message": "...", "fields": { "fieldName": "..." } } }`.
@@ -98,6 +139,21 @@ All responses are JSON. Errors are always `{ "error": { "message": "...", "field
 | PUT | `/api/accounts/:id/credentials` | ✓ | Save encrypted `{ clientId, clientSecret }` |
 | DELETE | `/api/accounts/:id/credentials` | ✓ | Remove credentials |
 | POST | `/api/accounts/:id/check-connection` | ✓ | Reports how the account uploads; records time |
+| GET | `/api/products?q=&fabric=&listed=yes\|no&sort=&page=&limit=` | ✓ | Search / filter / page products (with catalogue and listings) |
+| POST | `/api/products` | ✓ | Create a product (and its Draft catalogue) |
+| GET / PATCH / DELETE | `/api/products/:id` | ✓ | One product / edit / delete (not once listed) |
+| POST | `/api/products/bulk` | ✓ | `{ action: "delete", ids }` |
+| GET | `/api/catalogues?q=&status=&account=&fabric=&sort=&page=&limit=` | ✓ | Page of catalogues + count per status |
+| POST | `/api/catalogues` | ✓ | `{ product, marketplaceAttributes?, notes? }` → Draft |
+| GET / PATCH / DELETE | `/api/catalogues/:id` | ✓ | Detail (product, images, listings) / edit incl. `status: Draft\|Ready` / delete draft |
+| POST | `/api/catalogues/:id/duplicate` | ✓ | Copy into a new Draft |
+| POST | `/api/catalogues/bulk` | ✓ | `{ action: "delete"\|"mark-ready"\|"mark-draft"\|"duplicate", ids }` |
+| GET | `/api/catalogues/bulk-create/template` | ✓ | CSV template |
+| POST | `/api/catalogues/bulk-create?dryRun=true` | ✓ | multipart `file` (CSV): check rows, or create without `dryRun` |
+| GET / POST | `/api/catalogues/:id/images` | ✓ | List / upload (multipart `images`, up to 8) |
+| PUT | `/api/catalogues/:id/images/order` | ✓ | `{ imageIds }`, first = main image |
+| DELETE | `/api/catalogues/:id/images/:imageId` | ✓ | Delete one image and its files |
+| GET | `/api/uploads/...` | ✓ | Image files |
 
 Scripts and tools can also send `Authorization: Bearer <token>` instead of the cookie.
 
@@ -115,10 +171,13 @@ Every dependency is free and open source (MIT, ISC, BSD or Apache-2.0). None has
 | helmet, cors, cookie-parser, express-rate-limit, morgan, dotenv | Security headers, CORS, cookies, sign-in rate limit, request log, `.env` loading |
 | axios | Frontend HTTP client |
 | concurrently | Runs backend and frontend with one command |
+| multer 2 | Receives uploaded images and CSV files (MIT) |
+| sharp | Image checks, rotation, resizing, compression, thumbnails and the perceptual hash. Apache-2.0; installs a prebuilt Windows binary, no build tools needed |
+| csv-parse | Reads bulk-create CSV files (MIT) |
 | mongodb-memory-server, supertest | Tests only: a temporary database and HTTP test client |
 
 MongoDB Community Server (free, local) is the only program to install besides Node.js and Git.
 
 ## What is still sample data
 
-Products, catalogues, bulk upload, duplicate detection and upload history still use the mockup's in-memory sample data. A yellow banner marks those pages. They move to MongoDB in Phase 3 (catalogues and images) and Phase 4 (duplicate detection).
+The Dashboard, Bulk Upload, Duplicate Detection and Upload History pages still use the mockup's in-memory sample data. A yellow banner marks them. They move to MongoDB in Phase 4 (duplicate detection), Phase 5 (uploads) and Phase 6 (dashboard). Seller accounts, products, catalogues and images are real.

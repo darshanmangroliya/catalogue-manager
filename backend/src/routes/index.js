@@ -1,7 +1,11 @@
-import { Router } from 'express'
+import express, { Router } from 'express'
 import mongoose from 'mongoose'
+import { paths } from '../config/env.js'
+import { requireAuth } from '../middleware/auth.js'
 import authRoutes from './auth.routes.js'
 import accountRoutes from './accounts.routes.js'
+import productRoutes from './products.routes.js'
+import catalogueRoutes from './catalogues.routes.js'
 
 const router = Router()
 
@@ -12,5 +16,10 @@ router.get('/health', (_req, res) => {
 
 router.use('/auth', authRoutes)
 router.use('/accounts', accountRoutes)
+router.use('/products', productRoutes)
+router.use('/catalogues', catalogueRoutes)
+// Product images from backend/uploads, for signed-in users only. File names are random and never reused,
+// so the browser may cache them for a long time.
+router.use('/uploads', requireAuth, express.static(paths.uploads, { index: false, dotfiles: 'deny', maxAge: '30d', immutable: true }))
 
 export default router

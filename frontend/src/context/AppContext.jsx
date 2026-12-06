@@ -6,9 +6,10 @@ import productsData from '../data/products.json'
 import cataloguesData from '../data/catalogues.json'
 import historyData from '../data/uploadHistory.json'
 
-// Seller accounts come from the backend (MongoDB) since Phase 2.
-// Products, catalogues and upload history are still in-memory sample data until Phase 3;
-// changes to those last until the page is refreshed.
+// Seller accounts come from the backend (MongoDB) since Phase 2. Products and catalogues are loaded
+// by their own pages from the API since Phase 3 (see src/api/products.js and catalogues.js).
+// The sample products, catalogues and upload history below only feed the pages that are still
+// mockups (Dashboard, Bulk Upload, Duplicate Detection, Upload History) until Phases 4 to 6.
 const AppContext = createContext(null)
 
 export function AppProvider({ children }) {
@@ -49,9 +50,6 @@ export function AppProvider({ children }) {
   )
 
   const api = (() => {
-    const nextId = (prefix, list, start) =>
-      `${prefix}-${Math.max(start, ...list.map((x) => Number(x.id.split('-')[1]))) + 1}`
-
     return {
       // Seller accounts (real API). Each returns the saved account; errors are thrown to the caller.
       addAccount: async (data) => {
@@ -85,42 +83,6 @@ export function AppProvider({ children }) {
         return result
       },
       reloadAccounts,
-
-      saveCatalogue: ({ catalogueId, product, status }) => {
-        const now = new Date().toISOString()
-        if (catalogueId) {
-          setCatalogues((list) => list.map((c) => (c.id === catalogueId ? { ...c, status, updatedAt: now } : c)))
-          setProducts((list) => list.map((p) => (p.id === product.id ? { ...p, ...product } : p)))
-          return catalogueId
-        }
-        const pid = nextId('PRD', products, 1000)
-        const cid = nextId('CAT', catalogues, 2000)
-        setProducts((list) => [{ ...product, id: pid, category: 'Sarees', createdAt: now.slice(0, 10) }, ...list])
-        setCatalogues((list) => [
-          { id: cid, productId: pid, status, updatedAt: now, listings: [], possibleMatches: [] },
-          ...list,
-        ])
-        return cid
-      },
-
-      duplicateCatalogue: (catalogueId) => {
-        const cat = catalogues.find((c) => c.id === catalogueId)
-        const p = products.find((x) => x.id === cat.productId)
-        const pid = nextId('PRD', products, 1000)
-        const cid = nextId('CAT', catalogues, 2000)
-        setProducts((list) => [{ ...p, id: pid, name: p.name + ' (Copy)', sku: p.sku + '-COPY' }, ...list])
-        setCatalogues((list) => [
-          { id: cid, productId: pid, status: 'Draft', updatedAt: new Date().toISOString(), listings: [], possibleMatches: [] },
-          ...list,
-        ])
-        return cid
-      },
-
-      deleteCatalogues: (ids) => setCatalogues((list) => list.filter((c) => !ids.includes(c.id))),
-      deleteProducts: (ids) => {
-        setProducts((list) => list.filter((p) => !ids.includes(p.id)))
-        setCatalogues((list) => list.filter((c) => !ids.includes(c.productId)))
-      },
 
       setOverride: (key, value) => setDupOverrides((o) => ({ ...o, [key]: value })),
 

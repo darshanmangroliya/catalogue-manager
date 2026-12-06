@@ -1,0 +1,51 @@
+import multer from 'multer'
+import env from '../config/env.js'
+import ApiError from '../utils/ApiError.js'
+import { MAX_IMAGES } from '../validators/catalogue.schemas.js'
+import { IMAGE_RULES } from '../services/image.service.js'
+
+// Files are held in memory only while Sharp processes them; only the compressed result is written to disk.
+const memory = multer.memoryStorage()
+
+const imageUpload = multer({
+  storage: memory,
+  limits: { fileSize: env.MAX_IMAGE_MB * 1024 * 1024, files: MAX_IMAGES, fields: 10 },
+  fileFilter: (_req, file, cb) => {
+    // First quick check on the declared type; Sharp then decodes the file to be sure.
+    if (IMAGE_RULES.mimeTypes.includes(file.mimetype)) return cb(null, true)
+    cb(ApiError.badRequest(`${file.originalname}: only JPG, PNG or WEBP images are allowed.`))
+  },
+})
+
+const csvUpload = multer({
+  storage: memory,
+  limits: { fileSize: 2 * 1024 * 1024, files: 1, fields: 10 },
+  fileFilter: (_req, file, cb) => {
+    if (/\.csv$/i.test(file.originalname) || /csv|text\/plain|vnd\.ms-excel/.test(file.mimetype)) return cb(null, true)
+    cb(ApiError.badRequest('Choose a .csv file. In Excel use File → Save As → "CSV UTF-8 (Comma delimited)".'))
+  },
+})
+
+// Turns Multer's own errors (too large, too many files) into friendly 400 messages.
+function wrap(handler, overrides = {}) {
+  return (req, res, next) =>
+    handler(req, res, (err) => {
+      if (!err) return next()
+      if (err instanceof ApiError) return next(err)
+      if (err instanceof multer.MulterError) {
+        const messages = {
+          LIMIT_FILE_SIZE: `A file is larger than ${env.MAX_IMAGE_MB} MB.`,
+          LIMIT_FILE_COUNT: `You can upload at most ${MAX_IMAGES} images at a time.`,
+          LIMIT_UNEXPECTED_FILE: 'Unexpected file field in the upload.',
+        }
+        return next(ApiError.badRequest(overrides[err.code] || messages[err.code] || err.message))
+      }
+      next(err)
+    })
+}
+
+export const uploadImages = wrap(imageUpload.array('images', MAX_IMAGES))
+export const uploadCsv = wrap(csvUpload.single('file'), {
+  LIMIT_FILE_SIZE: 'The CSV file is larger than 2 MB. Split it into smaller files.',
+  LIMIT_FILE_COUNT: 'Choose one CSV file.',
+})
