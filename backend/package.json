@@ -11,7 +11,7 @@
     "setup": "node src/scripts/setup-env.js",
     "reset-password": "node src/scripts/reset-password.js",
     "seed:demo-accounts": "node src/scripts/seed-demo-accounts.js",
-    "test": "node --test --test-concurrency=1 test/"
+    "test": "node --test --test-concurrency=1 \"test/*.test.js\""
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
