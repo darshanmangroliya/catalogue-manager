@@ -1,0 +1,65 @@
+import mongoose from 'mongoose'
+import { MARKETPLACES, ACCOUNT_STATUSES, CONNECTION_STATES } from '../validators/account.schemas.js'
+
+const sellerAccountSchema = new mongoose.Schema(
+  {
+    marketplace: { type: String, enum: MARKETPLACES, required: true, immutable: true },
+    // "Flipkart Account 1", "Meesho Account 2", ... assigned on create.
+    label: { type: String, required: true, trim: true, maxlength: 60 },
+    accountNumber: { type: Number, required: true, immutable: true },
+    storeName: { type: String, required: true, trim: true, maxlength: 100 },
+    sellerId: { type: String, required: true, trim: true, maxlength: 60 },
+    email: { type: String, required: true, lowercase: true, trim: true, maxlength: 254 },
+    phone: { type: String, trim: true, default: '' },
+    gstin: { type: String, uppercase: true, trim: true, default: '' },
+    pickupPincode: { type: String, trim: true, default: '' },
+    status: { type: String, enum: ACCOUNT_STATUSES, default: 'active', index: true },
+    connection: { type: String, enum: CONNECTION_STATES, default: 'csv_only' },
+    notes: { type: String, trim: true, maxlength: 1000, default: '' },
+    lastSync: { type: Date, default: null },
+    lastCheckedAt: { type: Date, default: null },
+
+    // Encrypted JSON (AES-256-GCM). Never sent to the browser; only "configured" + masked hints are.
+    credentialsEncrypted: { type: String, default: null, select: false },
+    credentialsHint: {
+      clientId: { type: String, default: null },
+      updatedAt: { type: Date, default: null },
+    },
+
+    createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+  },
+  { timestamps: true },
+)
+
+// One record per real seller account: the same seller ID cannot be added twice for a marketplace.
+sellerAccountSchema.index({ marketplace: 1, sellerId: 1 }, { unique: true })
+sellerAccountSchema.index({ marketplace: 1, accountNumber: 1 }, { unique: true })
+
+sellerAccountSchema.methods.toPublic = function toPublic() {
+  return {
+    id: this._id.toString(),
+    marketplace: this.marketplace,
+    label: this.label,
+    accountNumber: this.accountNumber,
+    storeName: this.storeName,
+    sellerId: this.sellerId,
+    email: this.email,
+    phone: this.phone,
+    gstin: this.gstin,
+    pickupPincode: this.pickupPincode,
+    status: this.status,
+    connection: this.connection,
+    notes: this.notes,
+    lastSync: this.lastSync,
+    lastCheckedAt: this.lastCheckedAt,
+    credentials: {
+      configured: Boolean(this.credentialsHint?.updatedAt),
+      clientIdHint: this.credentialsHint?.clientId || null,
+      updatedAt: this.credentialsHint?.updatedAt || null,
+    },
+    createdAt: this.createdAt,
+    updatedAt: this.updatedAt,
+  }
+}
+
+export default mongoose.model('SellerAccount', sellerAccountSchema)
