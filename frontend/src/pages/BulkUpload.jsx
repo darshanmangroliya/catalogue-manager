@@ -12,6 +12,7 @@ import Spinner from '../components/ui/Spinner.jsx'
 import SkeletonRows from '../components/ui/SkeletonRows.jsx'
 import DuplicateResultsTable from '../components/DuplicateResultsTable.jsx'
 import DuplicateReviewModal from '../components/DuplicateReviewModal.jsx'
+import AccountsNotice from '../components/AccountsNotice.jsx'
 import { cataloguesApi } from '../api/catalogues.js'
 import { duplicatesApi } from '../api/duplicates.js'
 import { apiError } from '../api/client.js'
@@ -165,6 +166,7 @@ export default function BulkUpload() {
             <p className="text-sm text-slate-600">Choose the accounts to upload to. Inactive accounts are hidden.</p>
             <button className="text-sm font-medium text-indigo-600 hover:underline" onClick={() => setAccIds(accounts.filter((a) => a.status === 'active' && markets.includes(a.marketplace)).map((a) => a.id))}>Select all</button>
           </div>
+          <AccountsNotice marketplaces={markets} />
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {accounts.filter((a) => markets.includes(a.marketplace) && a.status === 'active').map((a) => {
               const on = accIds.includes(a.id)

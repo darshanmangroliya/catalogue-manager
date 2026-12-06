@@ -10,6 +10,7 @@ import Spinner from '../components/ui/Spinner.jsx'
 import CataloguePicker, { toCatalogueOption } from '../components/CataloguePicker.jsx'
 import DuplicateResultsTable from '../components/DuplicateResultsTable.jsx'
 import DuplicateReviewModal from '../components/DuplicateReviewModal.jsx'
+import AccountsNotice from '../components/AccountsNotice.jsx'
 import { cataloguesApi } from '../api/catalogues.js'
 import { duplicatesApi } from '../api/duplicates.js'
 import { apiError } from '../api/client.js'
@@ -88,7 +89,7 @@ export default function DuplicateDetection() {
               <span className="label mb-0">Seller accounts</span>
               <button className="text-xs font-medium text-indigo-600 hover:underline" onClick={() => setAccIds(null)}>All active</button>
             </div>
-            {accounts.length === 0 && <p className="text-sm text-slate-500">Add your seller accounts first on the <Link className="text-indigo-600 hover:underline" to="/accounts">Seller Accounts</Link> page.</p>}
+            <AccountsNotice />
             <div className="space-y-1.5">
               {accounts.map((a) => (
                 <label key={a.id} className={`flex items-center gap-3 rounded-lg border px-3 py-2 text-sm ${a.status === 'inactive' ? 'cursor-not-allowed border-slate-100 opacity-50' : 'cursor-pointer border-slate-200 hover:bg-slate-50'}`}>
@@ -105,7 +106,7 @@ export default function DuplicateDetection() {
                 </label>
               ))}
             </div>
-            <button className="btn-primary mt-4 w-full" onClick={run} disabled={running || !cat}>
+            <button className="btn-primary mt-4 w-full" onClick={run} disabled={running || !cat || !selected.length}>
               {running ? <Spinner className="h-4 w-4 text-white" /> : <ScanSearch className="h-4 w-4" />}
               {running ? `Checking ${selected.length} account(s)…` : 'Run duplicate check'}
             </button>
