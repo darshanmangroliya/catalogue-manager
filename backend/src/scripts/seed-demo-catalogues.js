@@ -1,6 +1,6 @@
 // Optional: adds the 12 sample sarees from the mockup as catalogues, each with 3 placeholder images,
 // so you can try search, filters, images and bulk actions. Skips any SKU that already exists.
-// Delete them later from the Catalogues page (select → Delete drafts) or by dropping the database.
+// Remove them later with `npm run clear:demo-data` (or from the Catalogues page: select → Delete drafts).
 import fs from 'node:fs'
 import path from 'node:path'
 import sharp from 'sharp'
@@ -11,7 +11,7 @@ import CatalogueImage from '../models/CatalogueImage.js'
 import { createProductWithCatalogue, refreshImages } from '../services/catalogue.service.js'
 import { processImage, saveImageFiles } from '../services/image.service.js'
 
-const samples = JSON.parse(fs.readFileSync(path.join(paths.backendRoot, '..', 'frontend', 'src', 'data', 'products.json'), 'utf8'))
+const samples = JSON.parse(fs.readFileSync(path.join(paths.backendRoot, 'src', 'scripts', 'demo-data', 'sarees.json'), 'utf8'))
 
 const placeholder = (hex, variant) => {
   const shapes = [

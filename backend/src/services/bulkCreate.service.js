@@ -38,7 +38,7 @@ const EXTRA_EXAMPLES = [
   ['Meesho: Occasion', 'Festive'],
 ]
 
-const norm = (s) => String(s || '').toLowerCase().replace(/\(.*?\)/g, '').replace(/[^a-z0-9]/g, '')
+export const norm = (s) => String(s || '').toLowerCase().replace(/\(.*?\)/g, '').replace(/[^a-z0-9]/g, '')
 const lookup = new Map()
 for (const c of COLUMNS) for (const name of [c.header, ...(c.aliases || [])]) lookup.set(norm(name), c.field)
 

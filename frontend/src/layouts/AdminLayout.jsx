@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import {
   LayoutDashboard, Store, Package, PlusSquare, Layers, UploadCloud, ScanSearch, History, Settings,
-  Menu, X, Bell, LogOut, ChevronDown, Search, FlaskConical,
+  Menu, X, Bell, LogOut, ChevronDown, Search, ListChecks,
 } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
@@ -21,6 +21,7 @@ const nav = [
     section: 'Marketplaces',
     items: [
       { to: '/accounts', label: 'Seller Accounts', icon: Store },
+      { to: '/listings', label: 'Existing Listings', icon: ListChecks },
       { to: '/bulk-upload', label: 'Bulk Upload', icon: UploadCloud },
       { to: '/duplicates', label: 'Duplicate Detection', icon: ScanSearch },
       { to: '/history', label: 'Upload History', icon: History },
@@ -72,20 +73,13 @@ function Sidebar({ onNavigate }) {
   )
 }
 
-// Pages that still run on in-memory sample data. They move to the database in Phases 4 to 6.
-const SAMPLE_DATA_PAGES = ['/dashboard', '/bulk-upload', '/duplicates', '/history']
 
-const notifications = [
-  { text: 'Flipkart Account 3: catalogue file rejected (CAT-2008)', time: '2h ago', tone: 'bg-red-500' },
-  { text: '2 uploads waiting for your confirmation', time: '5h ago', tone: 'bg-yellow-500' },
-  { text: 'Possible duplicate found for CAT-2009 in Flipkart Account 1', time: '1d ago', tone: 'bg-amber-500' },
-]
+// In-app notifications arrive with uploads (Phase 5). Until then the list is empty.
+const notifications = []
 
 export default function AdminLayout() {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
-  const { pathname } = useLocation()
-  const sampleData = SAMPLE_DATA_PAGES.some((p) => pathname.startsWith(p))
   const [mobileOpen, setMobileOpen] = useState(false)
   const [menu, setMenu] = useState(null) // 'notif' | 'user' | null
   const [q, setQ] = useState('')
@@ -135,11 +129,12 @@ export default function AdminLayout() {
                 onClick={() => setMenu(menu === 'notif' ? null : 'notif')}
               >
                 <Bell className="h-5 w-5" />
-                <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-red-500" />
+                {notifications.length > 0 && <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-red-500" />}
               </button>
               {menu === 'notif' && (
                 <div className="absolute right-0 mt-2 w-80 rounded-xl border border-slate-200 bg-white p-2 shadow-lg">
                   <p className="px-2 py-1.5 text-xs font-semibold text-slate-500 uppercase">Notifications</p>
+                  {notifications.length === 0 && <p className="px-2 py-3 text-sm text-slate-500">No notifications yet.</p>}
                   {notifications.map((n) => (
                     <div key={n.text} className="flex gap-3 rounded-lg px-2 py-2 hover:bg-slate-50">
                       <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${n.tone}`} />
@@ -190,12 +185,6 @@ export default function AdminLayout() {
           </div>
         </header>
         <main className="mx-auto max-w-7xl p-4 sm:p-6" onClick={() => menu && setMenu(null)}>
-          {sampleData && (
-            <div className="mb-4 flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-              <FlaskConical className="h-4 w-4 shrink-0" />
-              This page still shows sample data. Duplicate checks, uploads and dashboard numbers move to your database in Phases 4 to 6. Seller accounts, products and catalogues are real.
-            </div>
-          )}
           <Outlet />
         </main>
       </div>

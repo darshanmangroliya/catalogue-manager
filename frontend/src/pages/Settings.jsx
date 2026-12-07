@@ -7,7 +7,6 @@ import PageHeader from '../components/ui/PageHeader.jsx'
 import Select from '../components/ui/Select.jsx'
 import Toggle from '../components/ui/Toggle.jsx'
 import Spinner from '../components/ui/Spinner.jsx'
-import ConfirmDialog from '../components/ui/ConfirmDialog.jsx'
 import { sleep } from '../utils/format.js'
 
 const TABS = [
@@ -36,7 +35,6 @@ export default function Settings() {
   const toast = useToast()
   const [tab, setTab] = useState('profile')
   const [saving, setSaving] = useState(false)
-  const [confirmReset, setConfirmReset] = useState(false)
   const [s, setS] = useState({
     name: user?.name || '', email: user?.email || '', current: '', next: '', confirm: '',
     sessionHours: '8',
@@ -226,9 +224,8 @@ export default function Settings() {
               <h2 className="font-semibold text-slate-900">Data & backup</h2>
               <Row title="Automatic daily backup" desc="Copies the local database and images to a folder"><Toggle checked={s.autoBackup} onChange={set('autoBackup')} /></Row>
               <Row title="Backup folder"><input className="input w-72 font-mono text-xs" value={s.backupPath} onChange={set('backupPath')} /></Row>
-              <Row title="Backup now"><button className="btn-secondary" onClick={() => toast('Backup created (mock).')}><Download className="h-4 w-4" /> Create backup</button></Row>
-              <Row title="Restore from backup"><button className="btn-secondary" onClick={() => toast('Restore is available in the real app.', 'info')}><Upload className="h-4 w-4" /> Choose file</button></Row>
-              <Row title="Reset sample data" desc="Reloads the mockup's sample data"><button className="btn-danger" onClick={() => setConfirmReset(true)}>Reset</button></Row>
+              <Row title="Backup now" desc="Built in a later phase. Until then, copy the backend\\uploads folder and use mongodump."><button className="btn-secondary" disabled><Download className="h-4 w-4" /> Create backup</button></Row>
+              <Row title="Restore from backup" desc="Built in a later phase."><button className="btn-secondary" disabled><Upload className="h-4 w-4" /> Choose file</button></Row>
             </>
           )}
 
@@ -240,15 +237,6 @@ export default function Settings() {
         </div>
       </div>
 
-      <ConfirmDialog
-        open={confirmReset}
-        onClose={() => setConfirmReset(false)}
-        title="Reset sample data?"
-        message="All changes you made while exploring the mockup will be lost."
-        confirmLabel="Reset"
-        danger
-        onConfirm={() => window.location.reload()}
-      />
     </>
   )
 }

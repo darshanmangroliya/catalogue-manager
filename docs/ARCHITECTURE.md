@@ -1,4 +1,4 @@
-# Architecture (Phase 3)
+# Architecture (Phase 4)
 
 ## Folder structure
 
@@ -15,12 +15,12 @@ catalogue-manager/
 │   │   ├── server.js       Connects to MongoDB and starts the HTTP server
 │   │   ├── app.js          Express app: security headers, JSON, cookies, routes, error handler
 │   │   ├── config/         env.js (validated settings), db.js (MongoDB connection)
-│   │   ├── models/         Mongoose schemas: User, SellerAccount, Product, Catalogue, CatalogueImage, AccountCatalogue, Counter
+│   │   ├── models/         Mongoose schemas: User, SellerAccount, Product, Catalogue, CatalogueImage, AccountCatalogue, DuplicateDecision, DuplicateCheck, Counter
 │   │   ├── validators/     Zod schemas for every request body / query
 │   │   ├── middleware/     auth (JWT check), validate (Zod), errorHandler
 │   │   ├── controllers/    Request handlers, one file per resource
 │   │   ├── routes/         URL → middleware → controller wiring
-│   │   ├── services/       crypto (credentials), image (Sharp + pHash + local files), catalogue, bulkCreate (CSV)
+│   │   ├── services/       crypto (credentials), image (Sharp + pHash + local files), catalogue, bulkCreate (CSV), duplicate (checks), listingImport (CSV)
 │   │   ├── utils/          ApiError
 │   │   └── scripts/        setup-env, reset-password, seed-demo-accounts, seed-demo-catalogues
 │   ├── uploads/            Product images (created on first upload, never committed)
@@ -32,7 +32,6 @@ catalogue-manager/
         ├── layouts/        AdminLayout (sidebar + header)
         ├── pages/          One file per screen
         ├── components/ui/  Shared UI pieces (Select = react-select wrapper, Modal, Badge, …)
-        ├── data/           Sample JSON still used by pages that move to the database in Phase 3+
         └── utils/
 ```
 
@@ -89,7 +88,7 @@ The same seller ID can't be added twice on one marketplace (case-insensitive che
 | `accountcatalogues` | One record per catalogue per seller account: seller SKU, marketplace listing ID, listing status, source (app / imported) | `{account, catalogue}` unique, `{account, sellerSkuKey}` unique (case-insensitive), `{account, listingId}` unique when set. The same product can be in many accounts but never twice in one |
 | `counters` | Running numbers for the readable codes (atomic, so two saves never get the same number) | |
 
-`accountcatalogues` is only defined and read in Phase 3. Phase 4 (duplicate detection) and Phase 5 (uploads) write to it.
+`accountcatalogues` is written when you import or add existing listings and when you confirm a possible duplicate (Phase 4), and by uploads (Phase 5).
 
 **Statuses.** All eight from the brief exist. In Phase 3 you move a catalogue between **Draft** and **Ready** only; the upload statuses are set by the upload process later.
 - A **draft** needs only a product name and SKU. Everything else can be filled in later.
@@ -116,6 +115,35 @@ The same seller ID can't be added twice on one marketplace (case-insensitive che
 A catalogue can have up to 8 images. The first is the main image; you reorder and delete them on the edit page and changes save straight away. On a new catalogue the images wait in the browser and upload when you save.
 
 **Bulk create from CSV.** Download the template from Catalogues → Bulk create, fill it in Excel, save as *CSV UTF-8* and upload. The app checks every row first (same rules as the form, plus SKU clashes with the database and within the file) and shows the result per row. Pressing **Create** saves each valid row as a Draft catalogue and skips the rest. Up to 500 rows / 2 MB per file. Header names are matched loosely (`SKU`, `Internal SKU`, `internal_sku` all work); columns named `Flipkart: <field>` or `Meesho: <field>` become marketplace attributes. `₹1,299`, `5%` and `No` (blouse piece) are understood.
+
+## Duplicate detection (Phase 4)
+
+**Every catalogue is checked against every selected seller account on its own,** using only that account's listing records. A listing in Flipkart Account 1 never affects Flipkart Account 2, and Flipkart never affects Meesho. The engine is `backend/src/services/duplicate.service.js`.
+
+| Status | Action | When |
+|---|---|---|
+| Already Exists | Block | A listing in this account uses the catalogue's **internal SKU** as its seller SKU (any letter case), or is **linked** to this catalogue (with or without a **listing ID**), or you confirmed a possible match as the same product. |
+| Possible Duplicate | Review | Similarity only, never proof: a **near-identical photo** (pHash 10 bits or fewer apart out of 64, or the exact same file) of *another* catalogue listed in this account; a **seller SKU that differs only in symbols** (`SR_KNJ_001` vs `SR-KNJ-001`); or a **very similar title** (70%+ of the meaningful words; words like "saree", "women", "blouse piece" are ignored) on an imported listing. A similar name alone never blocks. |
+| New Catalogue | Allow | None of the above, or you verified every possible match as a different product. |
+
+A listing that is **Uploaded, Pending, Processing or Duplicate**, or has a listing ID, counts as existing. A **Failed or Rejected** attempt without a listing ID never went live, so it is shown as New with a note and may be retried (the same record is reused).
+
+**Where the listings come from.** No marketplace API is needed. On the **Existing Listings** page (sidebar) you either import each account's listing export as CSV, or add listings one by one.
+- Required column: `Seller SKU` (also `SKU`, `SKU ID`, `Seller SKU Id`). Optional: `Listing ID` (also Meesho `Catalog ID`), `FSN / Product ID`, `Title`, `Status`, `Internal SKU`. Headers are matched loosely and other columns are ignored. Up to 5,000 rows / 10 MB.
+- Status text is mapped: active, inactive, paused, out of stock → Uploaded (the listing exists); pending, QC pending, in review → Pending; rejected, QC failed → Rejected.
+- A listing whose seller SKU equals one of your internal SKUs (or whose `Internal SKU` column names one) is **linked** to that catalogue automatically. You can link or unlink others by hand.
+- **Reconciliation.** Re-importing updates what changed and never creates a second record for the same seller SKU. A listing this app created that is still Pending, Processing or Failed but appears in the file takes the file's status and listing ID, because the file proves it exists. Listings missing from the file are reported, never deleted.
+- Listings created by uploads (source `app`) can't be edited or deleted on this page.
+
+**Manual verification.** "Review match" shows each possible match side by side. *Same product* blocks the pair; if the match is an imported listing that isn't linked yet, it is also linked to the catalogue so future checks find it as hard evidence. *Different product* allows it. Answers are stored per catalogue, account and match (`duplicatedecisions`), so a new, different match is still flagged. Every answer can be undone.
+
+**Repeated and simultaneous requests.**
+- Each "Run duplicate check" click sends an `Idempotency-Key`. Sending the same key again, or twice at the same moment, returns the same saved run (`duplicatechecks`, kept 30 days) instead of a second one.
+- Decisions are one record per match (unique index), so double clicks update instead of duplicating; linking only succeeds if the listing is still unlinked.
+- Only one import per account runs at a time; unique indexes (account + seller SKU, account + listing ID, account + catalogue) stop duplicates even if two imports race.
+- `reserveForUpload()` is what Phase 5's upload step will call: it re-runs the check for the pair and only then atomically creates the Pending listing record. Of several simultaneous or repeated requests for the same catalogue and account, exactly one succeeds; the rest get a 409.
+
+The check is read-only. It never creates listings or uploads anything.
 
 ## API reference
 
@@ -154,6 +182,16 @@ All responses are JSON. Errors are always `{ "error": { "message": "...", "field
 | PUT | `/api/catalogues/:id/images/order` | ✓ | `{ imageIds }`, first = main image |
 | DELETE | `/api/catalogues/:id/images/:imageId` | ✓ | Delete one image and its files |
 | GET | `/api/uploads/...` | ✓ | Image files |
+| POST | `/api/duplicates/check` | ✓ | `{ catalogueIds, accountIds }`, optional header `Idempotency-Key` → saved run with a result per catalogue × account |
+| GET | `/api/duplicates/checks/:id` | ✓ | A saved run (kept 30 days) |
+| POST | `/api/duplicates/decisions` | ✓ | `{ catalogueId, accountId, matchKey, decision: "same"\|"different", note? }` → the pair's new result |
+| DELETE | `/api/duplicates/decisions/:id` | ✓ | Undo a decision (and the link it made) |
+| GET | `/api/listings?account=&catalogue=&q=&linked=yes\|no&source=&status=&page=&limit=` | ✓ | Existing listings |
+| POST | `/api/listings` | ✓ | `{ accountId, sellerSku, listingId?, marketplaceProductId?, title?, status?, catalogueId? }` |
+| PATCH / DELETE | `/api/listings/:id` | ✓ | Edit / delete an imported or manual listing |
+| POST | `/api/listings/:id/link` · `/unlink` | ✓ | `{ catalogueId }` / remove the link |
+| GET | `/api/listings/import/template` | ✓ | CSV template |
+| POST | `/api/listings/import?dryRun=true` | ✓ | multipart `file` (CSV) + `accountId`: preview, or import without `dryRun` |
 
 Scripts and tools can also send `Authorization: Bearer <token>` instead of the cookie.
 
@@ -173,11 +211,15 @@ Every dependency is free and open source (MIT, ISC, BSD or Apache-2.0). None has
 | concurrently | Runs backend and frontend with one command |
 | multer 2 | Receives uploaded images and CSV files (MIT) |
 | sharp | Image checks, rotation, resizing, compression, thumbnails and the perceptual hash. Apache-2.0; installs a prebuilt Windows binary, no build tools needed |
-| csv-parse | Reads bulk-create CSV files (MIT) |
+| csv-parse | Reads bulk-create and listing-import CSV files (MIT) |
 | mongodb-memory-server, supertest | Tests only: a temporary database and HTTP test client |
 
 MongoDB Community Server (free, local) is the only program to install besides Node.js and Git.
 
-## What is still sample data
+## Sample data
 
-The Dashboard, Bulk Upload, Duplicate Detection and Upload History pages still use the mockup's in-memory sample data. A yellow banner marks them. They move to MongoDB in Phase 4 (duplicate detection), Phase 5 (uploads) and Phase 6 (dashboard). Seller accounts, products, catalogues and images are real.
+The app shows only your own data. The Dashboard numbers come from your database; Upload History and the dashboard's recent activity stay empty until uploads are built in Phase 5.
+
+To try the app with examples, `npm run seed:demo-accounts` adds six sample seller accounts and `npm run seed:demo-catalogues` adds twelve sample sarees with placeholder photos (their data lives in `backend/src/scripts/demo-data/`). `npm run clear:demo-data` lists exactly those records and, after you type `yes`, deletes them with their photos, listing records and duplicate answers. It recognises demo accounts by their made-up seller IDs and demo sarees by their sample SKU plus placeholder photos, so anything you entered yourself stays.
+
+The `mockup/` folder is the Phase 1 prototype, kept for reference; the app never reads it.

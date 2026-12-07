@@ -277,7 +277,7 @@ export default function Catalogues() {
                         <button className="btn-ghost px-2" title="Account mapping" onClick={() => setMapping(c)}><Eye className="h-4 w-4" /></button>
                         <button className="btn-ghost px-2" title="Edit" onClick={() => navigate(`/catalogues/${c.id}/edit`)}><Pencil className="h-4 w-4" /></button>
                         <button className="btn-ghost px-2" title="Duplicate as new draft" disabled={busy === c.id} onClick={() => duplicateOne(c)}><Copy className="h-4 w-4" /></button>
-                        <button className="btn-ghost px-2" title="Duplicate check arrives in Phase 4" disabled><ScanSearch className="h-4 w-4" /></button>
+                        <button className="btn-ghost px-2" title="Check for duplicates in your seller accounts" onClick={() => navigate(`/duplicates?cat=${c.id}`)}><ScanSearch className="h-4 w-4" /></button>
                         <button className="btn-ghost px-2 text-red-600 hover:bg-red-50 disabled:text-slate-300" title={c.status === 'Draft' ? 'Delete draft' : 'Only drafts can be deleted'} disabled={c.status !== 'Draft'} onClick={() => setConfirm({ ids: [c.id] })}><Trash2 className="h-4 w-4" /></button>
                       </div>
                     </td>
@@ -318,7 +318,7 @@ export default function Catalogues() {
               </tbody>
             </table>
             <p className="mt-3 text-xs text-slate-500">
-              Each row is a separate mapping record. A listing in one account never affects another account. Listings are recorded here from Phase 4 (duplicate check) and Phase 5 (uploads).
+              Each row is a separate mapping record. A listing in one account never affects another account. Listings come from the <Link to="/listings" className="text-indigo-600 hover:underline">Existing Listings</Link> page (imported or added by you, or confirmed from a possible duplicate) and, from Phase 5, from uploads.
             </p>
           </div>
         )}

@@ -1,15 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
-import sampleAccounts from '../data/accounts.json'
 import { accountsApi } from '../api/accounts.js'
 import { useAuth } from './AuthContext.jsx'
-import productsData from '../data/products.json'
-import cataloguesData from '../data/catalogues.json'
-import historyData from '../data/uploadHistory.json'
 
-// Seller accounts come from the backend (MongoDB) since Phase 2. Products and catalogues are loaded
-// by their own pages from the API since Phase 3 (see src/api/products.js and catalogues.js).
-// The sample products, catalogues and upload history below only feed the pages that are still
-// mockups (Dashboard, Bulk Upload, Duplicate Detection, Upload History) until Phases 4 to 6.
+// Shared app data: the seller accounts (from MongoDB). Every other page loads its own data from the API
+// (src/api/*). There is no sample data in the app any more.
 const AppContext = createContext(null)
 
 export function AppProvider({ children }) {
@@ -18,10 +12,6 @@ export function AppProvider({ children }) {
   const [accounts, setAccounts] = useState([])
   const [accountsLoading, setAccountsLoading] = useState(false)
   const [accountsError, setAccountsError] = useState(null)
-  const [products, setProducts] = useState(productsData)
-  const [catalogues, setCatalogues] = useState(cataloguesData)
-  const [history, setHistory] = useState(historyData)
-  const [dupOverrides, setDupOverrides] = useState({})
 
   const reloadAccounts = useCallback(async () => {
     setAccountsLoading(true)
@@ -84,63 +74,18 @@ export function AppProvider({ children }) {
       },
       reloadAccounts,
 
-      setOverride: (key, value) => setDupOverrides((o) => ({ ...o, [key]: value })),
-
-      recordUploads: (entries) => {
-        // entries: [{ catalogueId, accountId, status, method, response }]
-        setHistory((h) => {
-          let max = Math.max(...h.map((x) => Number(x.id.split('-')[1])))
-          const rows = entries.map((e) => ({
-            id: `UPL-${++max}`,
-            date: new Date().toISOString(),
-            listingId: null,
-            error: null,
-            ...e,
-          }))
-          return [...rows.reverse(), ...h]
-        })
-        setCatalogues((list) =>
-          list.map((c) => {
-            const mine = entries.filter((e) => e.catalogueId === c.id)
-            if (!mine.length) return c
-            const listings = [...c.listings]
-            mine.forEach((e) => {
-              const idx = listings.findIndex((l) => l.accountId === e.accountId)
-              const rec = { accountId: e.accountId, status: e.status, listingId: null, sellerSku: e.sku }
-              if (idx >= 0) listings[idx] = { ...listings[idx], ...rec }
-              else listings.push(rec)
-            })
-            return { ...c, listings, status: 'Pending', updatedAt: new Date().toISOString() }
-          }),
-        )
-      },
-
-      updateHistory: (id, data) => {
-        setHistory((h) => h.map((x) => (x.id === id ? { ...x, ...data } : x)))
-      },
-      syncListing: (catalogueId, accountId, data) =>
-        setCatalogues((list) =>
-          list.map((c) =>
-            c.id === catalogueId
-              ? { ...c, listings: c.listings.map((l) => (l.accountId === accountId ? { ...l, ...data } : l)) }
-              : c,
-          ),
-        ),
     }
   })()
 
   const helpers = useMemo(
     () => ({
-      productById: (id) => products.find((p) => p.id === id),
-      // Sample upload history still points at the mockup's sample account IDs, so fall back to those.
-      accountById: (id) => accounts.find((a) => a.id === id) || sampleAccounts.find((a) => a.id === id),
-      catalogueById: (id) => catalogues.find((c) => c.id === id),
+      accountById: (id) => accounts.find((a) => a.id === id),
     }),
-    [products, accounts, catalogues],
+    [accounts],
   )
 
   return (
-    <AppContext.Provider value={{ accounts, accountsLoading, accountsError, products, catalogues, history, dupOverrides, ...api, ...helpers }}>
+    <AppContext.Provider value={{ accounts, accountsLoading, accountsError, ...api, ...helpers }}>
       {children}
     </AppContext.Provider>
   )

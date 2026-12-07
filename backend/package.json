@@ -1,7 +1,7 @@
 {
   "name": "catalogue-manager-backend",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.4.0",
   "type": "module",
   "description": "Express + MongoDB API for Catalogue Manager",
   "main": "src/server.js",
@@ -12,7 +12,8 @@
     "reset-password": "node src/scripts/reset-password.js",
     "seed:demo-accounts": "node src/scripts/seed-demo-accounts.js",
     "test": "node --test --test-concurrency=1 \"test/*.test.js\"",
-    "seed:demo-catalogues": "node src/scripts/seed-demo-catalogues.js"
+    "seed:demo-catalogues": "node src/scripts/seed-demo-catalogues.js",
+    "clear:demo-data": "node src/scripts/clear-demo-data.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

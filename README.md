@@ -12,7 +12,8 @@ JavaScript only (no TypeScript). Everything runs on your own Windows computer wi
 | 1 | Visual mockup (frontend only, sample data) | Done, in [`mockup/`](mockup) |
 | 2 | Project architecture: React frontend, Express backend, local MongoDB, login, seller accounts | Done, in [`frontend/`](frontend) and [`backend/`](backend) |
 | 3 | Products and catalogues (drafts, duplicate, delete, search, filters, bulk actions, CSV bulk create), images with Sharp | Done |
-| 4–7 | Duplicate detection, marketplace uploads, dashboard, testing | Not started |
+| 4 | Account-wise duplicate detection, existing-listing import per account, manual verification, upload prevention | Done |
+| 5–7 | Marketplace uploads, dashboard, testing | Not started |
 
 ## Run the app on Windows
 
@@ -37,6 +38,7 @@ The browser opens at http://localhost:5173. The first time, create your owner ac
 | `npm test` | Runs the backend tests against a temporary database |
 | `npm run reset-password` | Sets a new password if you forget it |
 | `npm run seed:demo-accounts` | Adds the six sample seller accounts (optional) |
+| `npm run clear:demo-data` | Deletes only the sample accounts and sarees added by the seed commands (asks first) |
 
 ## Repository layout
 
