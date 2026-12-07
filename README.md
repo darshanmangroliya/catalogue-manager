@@ -30,11 +30,11 @@ npm run setup
 npm run dev
 ```
 
-The browser opens at http://localhost:5173. The first time, create your owner account. Press `Ctrl + C` to stop.
+The browser opens at http://localhost:3006. The first time, create your owner account. Press `Ctrl + C` to stop.
 
 | Command (run in the project folder) | What it does |
 |---|---|
-| `npm run dev` | Starts the backend (port 4000) and the website (port 5173) together |
+| `npm run dev` | Starts the backend (port 4000) and the website (port 3006) together |
 | `npm run setup` | Creates `backend\.env` with random secrets (one time) |
 | `npm run setup:shared` | Chooses the database (local or free MongoDB Atlas) and the photos folder, to share data between PCs |
 | `npm run db:copy-to-atlas` | Copies your existing local data into Atlas (one time, asks first, never deletes) |

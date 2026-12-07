@@ -55,7 +55,7 @@ npm run dev
 
 This starts both parts together:
 - the backend API on http://localhost:4000/api
-- the website on http://localhost:5173 (opens in your browser)
+- the website on http://localhost:3006 (opens in your browser)
 
 The first time, the website asks you to **create your owner account** (name, email, password of at least 8 characters). After that you sign in with it.
 
@@ -111,4 +111,5 @@ The tests use a temporary in-memory database, not your real one. The first run d
 | `The backend settings in backend/.env are missing or invalid` | Run `npm run setup`. |
 | Login page says **Cannot reach the backend** | The backend isn't running or crashed. Look at the `[api]` lines in the Command Prompt. |
 | `Port 4000 is already in use` | Change `PORT` in `backend\.env`, then set `API_URL=http://localhost:<new port>` before `npm run dev`. |
+| `Port 3006 is already in use` | Another program is using the website's port. Close it, or change `port` in `frontend/vite.config.js`. |
 | `Too many sign-in attempts` | Wait 15 minutes. This protects against password guessing. |
