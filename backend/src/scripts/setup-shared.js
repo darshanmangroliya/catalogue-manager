@@ -181,7 +181,11 @@ try {
     const backup = path.join(backendRoot, `.env.backup-${stamp}`)
     fs.copyFileSync(envPath, backup)
     fs.writeFileSync(envPath, content, { encoding: 'utf8', mode: 0o600 })
-    console.log(`\nSaved backend/.env (the old version is in backend/${path.basename(backup)}).`)
+    const saved = dotenv.parse(fs.readFileSync(envPath, 'utf8'))
+    console.log(`\nSaved ${envPath}`)
+    console.log(`  (the old version is in backend/${path.basename(backup)})`)
+    console.log(`  Database: ${redactUri(saved.MONGODB_URI || LOCAL_URI)}`)
+    console.log(`  Photos:   ${path.resolve(backendRoot, saved.UPLOADS_DIR || 'uploads')}`)
     console.log('Restart the app (Ctrl + C, then npm run dev) to use the new settings.')
     console.log('Reminder: every PC that shares this data must have the SAME JWT_SECRET and CREDENTIALS_KEY in backend/.env.')
   }

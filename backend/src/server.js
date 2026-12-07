@@ -1,8 +1,11 @@
-import env from './config/env.js'
+import env, { envFileFound, envFilePath } from './config/env.js'
+import { isLocalUri, redactUri } from './config/mongoUri.js'
 import { connectDB, disconnectDB } from './config/db.js'
 import { createApp } from './app.js'
 
 async function main() {
+  console.log(`Settings: ${envFileFound ? envFilePath : `${envFilePath} (NOT FOUND, using defaults)`}`)
+  console.log(`Database: ${isLocalUri(env.MONGODB_URI) ? 'local MongoDB' : 'cloud (Atlas)'} ${redactUri(env.MONGODB_URI)}`)
   try {
     await connectDB(env.MONGODB_URI)
   } catch {
