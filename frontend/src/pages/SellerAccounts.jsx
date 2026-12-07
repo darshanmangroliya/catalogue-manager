@@ -14,6 +14,7 @@ import SearchInput from '../components/ui/SearchInput.jsx'
 import EmptyState from '../components/ui/EmptyState.jsx'
 import { formatDate, formatDateTime } from '../utils/format.js'
 import { apiError } from '../api/client.js'
+import { accountsApi } from '../api/accounts.js'
 import { listingsApi } from '../api/listings.js'
 
 const connectionInfo = {
@@ -204,7 +205,7 @@ function CredentialsPanel({ account, onSave, onRemove }) {
 export default function SellerAccounts() {
   const {
     accounts, accountsLoading, accountsError, reloadAccounts,
-    addAccount, updateAccount, setAccountStatus, saveAccountCredentials, removeAccountCredentials, checkAccountConnection,
+    addAccount, updateAccount, setAccountStatus, saveAccountCredentials, removeAccountCredentials, checkAccountConnection, removeAccount,
   } = useApp()
   const toast = useToast()
   const [tab, setTab] = useState('All')
@@ -212,6 +213,8 @@ export default function SellerAccounts() {
   const [editing, setEditing] = useState(null) // account object or blank
   const [viewing, setViewing] = useState(null)
   const [confirmDeactivate, setConfirmDeactivate] = useState(null)
+  const [deleting, setDeleting] = useState(null) // { account, usage }
+  const [deleteBusy, setDeleteBusy] = useState(false)
   const [saving, setSaving] = useState(false)
   const [testing, setTesting] = useState(false)
 
@@ -267,6 +270,34 @@ export default function SellerAccounts() {
       toast(`${a.label} ${status === 'active' ? 'activated' : 'deactivated'}.`, status === 'active' ? 'success' : 'warning')
     } catch (err) {
       toast(apiError(err).message, 'error')
+    }
+  }
+
+  // Delete: look first at what is tied to the account, then ask.
+  const askDelete = async (a) => {
+    try {
+      setDeleting({ account: a, usage: await accountsApi.usage(a.id) })
+    } catch (err) {
+      toast(apiError(err).message, 'error')
+    }
+  }
+  const confirmDelete = async () => {
+    const { account: a, usage } = deleting
+    if (usage.madeHere > 0) {
+      setDeleting(null)
+      if (a.status === 'active') changeStatus(a, 'inactive')
+      return
+    }
+    setDeleteBusy(true)
+    try {
+      const r = await removeAccount(a.id, usage.imported > 0)
+      toast(`${a.label} deleted${r.removedListings ? ` with ${r.removedListings} imported listing${r.removedListings === 1 ? '' : 's'}` : ''}.`, 'warning')
+      if (viewing?.id === a.id) setViewing(null)
+      setDeleting(null)
+    } catch (err) {
+      toast(apiError(err).message, 'error', 'Not deleted')
+    } finally {
+      setDeleteBusy(false)
     }
   }
 
@@ -355,6 +386,7 @@ export default function SellerAccounts() {
                 <div className="mt-4 flex gap-2 border-t border-slate-100 pt-4">
                   <button className="btn-secondary flex-1" onClick={() => setViewing(a)}><Eye className="h-4 w-4" /> Details</button>
                   <button className="btn-secondary flex-1" onClick={() => setEditing(a)}><Pencil className="h-4 w-4" /> Edit</button>
+                  <button className="btn-ghost px-2 text-red-600 hover:bg-red-50" onClick={() => askDelete(a)} aria-label={`Delete ${a.label}`} title="Delete account"><Trash2 className="h-4 w-4" /></button>
                 </div>
               </div>
             )
@@ -453,6 +485,24 @@ export default function SellerAccounts() {
           </div>
         )}
       </Modal>
+
+      <ConfirmDialog
+        open={!!deleting}
+        onClose={() => setDeleting(null)}
+        onConfirm={confirmDelete}
+        loading={deleteBusy}
+        danger={!deleting?.usage.madeHere}
+        title={deleting?.usage.madeHere ? 'This account can’t be deleted' : 'Delete account?'}
+        confirmLabel={deleting?.usage.madeHere ? (deleting.account.status === 'active' ? 'Switch it off instead' : 'OK') : deleting?.usage.imported ? 'Delete account and listings' : 'Delete account'}
+        message={
+          !deleting ? null : deleting.usage.madeHere ? (
+            <><b>{deleting.account.label}</b> has {deleting.usage.madeHere} catalogue{deleting.usage.madeHere === 1 ? '' : 's'} or listing{deleting.usage.madeHere === 1 ? '' : 's'} made through this app. They are needed for the duplicate check, so the account is kept. You can switch it off to hide it.</>
+          ) : (
+            <><b>{deleting.account.label}</b> (“{deleting.account.storeName}”) will be removed for good
+              {deleting.usage.imported ? <>, together with its <b>{deleting.usage.imported} imported listing{deleting.usage.imported === 1 ? '' : 's'}</b></> : null}. This can’t be undone.</>
+          )
+        }
+      />
 
       <ConfirmDialog
         open={!!confirmDeactivate}

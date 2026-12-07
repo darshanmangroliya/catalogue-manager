@@ -99,3 +99,28 @@ test('unknown or malformed IDs return 404', async () => {
   assert.equal((await agent.get('/api/accounts/not-an-id')).status, 404)
   assert.equal((await agent.get(`/api/accounts/${new mongoose.Types.ObjectId()}`)).status, 404)
 })
+
+test('deletes an unused account; imported listings only with consent; accounts with app listings are kept', async () => {
+  const AccountCatalogue = (await import('../src/models/AccountCatalogue.js')).default
+  const a = (await agent.post('/api/accounts').send(fk)).body.account
+  assert.deepEqual((await agent.get(`/api/accounts/${a.id}/usage`)).body.usage, { madeHere: 0, madeListings: 0, batches: 0, imported: 0 })
+  assert.equal((await agent.delete(`/api/accounts/${a.id}`)).status, 200)
+  assert.equal((await agent.get(`/api/accounts/${a.id}`)).status, 404)
+
+  const b = (await agent.post('/api/accounts').send(fk)).body.account
+  await AccountCatalogue.create({ account: b.id, marketplace: 'Flipkart', sellerSku: 'OLD-1', source: 'imported' })
+  let res = await agent.delete(`/api/accounts/${b.id}`)
+  assert.equal(res.status, 409)
+  assert.match(res.body.error.message, /1 imported listing/)
+  res = await agent.delete(`/api/accounts/${b.id}?removeListings=true`)
+  assert.equal(res.status, 200)
+  assert.equal(res.body.removedListings, 1)
+  assert.equal(await AccountCatalogue.countDocuments({ account: b.id }), 0)
+
+  const c = (await agent.post('/api/accounts').send(fk)).body.account
+  await AccountCatalogue.create({ account: c.id, marketplace: 'Flipkart', sellerSku: 'APP-1', source: 'app' })
+  res = await agent.delete(`/api/accounts/${c.id}?removeListings=true`)
+  assert.equal(res.status, 409)
+  assert.match(res.body.error.message, /Switch it off/)
+  assert.equal((await agent.get(`/api/accounts/${c.id}`)).status, 200)
+})

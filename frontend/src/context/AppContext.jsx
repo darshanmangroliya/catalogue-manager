@@ -67,6 +67,11 @@ export function AppProvider({ children }) {
         upsertAccount(a)
         return a
       },
+      removeAccount: async (id, removeListings) => {
+        const r = await accountsApi.remove(id, removeListings)
+        setAccounts((list) => list.filter((a) => a.id !== id))
+        return r
+      },
       checkAccountConnection: async (id) => {
         const { account, result } = await accountsApi.checkConnection(id)
         upsertAccount(account)
