@@ -245,7 +245,7 @@ npm run dev
 ```
 
 1. The backend lines should say **MongoDB connected: Atlas (cloud) / database catalogue_manager**.
-2. The browser opens at http://localhost:5173. **Sign in with the same email and password as on Windows.** (Don't create a new owner account.)
+2. The browser opens at http://localhost:3006. **Sign in with the same email and password as on Windows.** (Don't create a new owner account.)
 3. Your catalogues, photos and seller accounts from Windows should be there.
 
 If you copied the settings file through Google Drive, **delete `catalogue-manager.env` from Google Drive and its Bin now.**
