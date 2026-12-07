@@ -1,0 +1,174 @@
+import AccountCatalogue from '../models/AccountCatalogue.js'
+import CatalogueBatch from '../models/CatalogueBatch.js'
+import Product from '../models/Product.js'
+import SellerAccount from '../models/SellerAccount.js'
+import { writeCells } from './xlsx.service.js'
+
+// Builds the upload-ready file for a "New Catalogue": the platform template, filled with
+//   fixed values (same on every listing) < seller account details < saree category details < what was typed per saree.
+
+const str = (v) => (v === null || v === undefined ? '' : String(v).trim())
+export const skuKey = (sku) => str(sku).toUpperCase()
+
+/** The value each column gets for one saree row, before checks. */
+export function valuesFor(template, { accountValues = {}, categoryValues = {} }, row) {
+  const out = new Map()
+  for (const c of template.columns) {
+    let v = ''
+    switch (c.source) {
+      case 'fixed': v = c.fixedValue; break
+      case 'account': v = accountValues[c.header]; break
+      case 'category': v = categoryValues[c.header]; break
+      case 'row':
+        if (c.rowField === 'sku') v = row.sku
+        else if (c.rowField === 'productName') v = row.productName
+        else if (c.rowField === 'price') v = row.price
+        else if (c.rowField === 'mrp') v = row.mrp
+        else if (c.rowField?.startsWith('image')) v = row.images?.[Number(c.rowField.slice(5)) - 1]
+        else v = row.extra?.[c.header]
+        break
+      default: v = '' // formula / system columns are left to the template
+    }
+    out.set(c.header, str(v))
+  }
+  return out
+}
+
+/** Checks the merged values of every row against the template: compulsory fields and dropdown values. */
+export function checkRows(template, sources, rows) {
+  const problems = []
+  rows.forEach((row, i) => {
+    const values = valuesFor(template, sources, row)
+    for (const c of template.columns) {
+      if (c.source === 'formula' || c.source === 'system') continue
+      const v = values.get(c.header)
+      const where = { fixed: 'template settings', account: 'seller account details', category: 'category details', row: 'this saree' }[c.source]
+      if (!v) {
+        if (c.required) problems.push({ row: i, field: c.header, source: c.source, message: `${c.header} is required (fill it in ${where}).` })
+        continue
+      }
+      if (c.options.length && !c.options.some((o) => o.toLowerCase() === v.toLowerCase())) {
+        problems.push({ row: i, field: c.header, source: c.source, message: `“${v}” is not an allowed ${c.header}. Pick one from the list.` })
+      }
+    }
+    const price = Number(row.price)
+    const mrp = Number(row.mrp)
+    if (Number.isFinite(price) && Number.isFinite(mrp) && price > mrp) {
+      problems.push({ row: i, field: 'price', source: 'row', message: 'Selling price must not be more than MRP.' })
+    }
+  })
+  return problems
+}
+
+/**
+ * The strict duplicate check on Save: every SKU and image link is checked against ALL seller accounts
+ * (imported/recorded listings, earlier catalogues made here, existing products) and against the other rows.
+ * Any clash blocks the whole batch.
+ */
+export async function findDuplicates(rows, { exceptBatchId } = {}) {
+  const duplicates = []
+  const keys = rows.map((r) => skuKey(r.sku))
+  const accounts = new Map((await SellerAccount.find().select('label marketplace')).map((a) => [String(a._id), a.label]))
+
+  // Same SKU twice in this catalogue.
+  const firstRow = new Map()
+  keys.forEach((k, i) => {
+    if (!k) return
+    if (firstRow.has(k)) duplicates.push({ row: i, kind: 'sku', sku: rows[i].sku, message: `SKU ${rows[i].sku} is used twice in this catalogue (also row ${firstRow.get(k) + 1}).`, accounts: [] })
+    else firstRow.set(k, i)
+  })
+
+  const wanted = [...new Set(keys.filter(Boolean))]
+  if (wanted.length) {
+    const [listings, batches, products] = await Promise.all([
+      AccountCatalogue.find({ sellerSkuKey: { $in: wanted } }).select('account sellerSku sellerSkuKey').lean(),
+      CatalogueBatch.find({ 'rows.skuKey': { $in: wanted }, ...(exceptBatchId ? { _id: { $ne: exceptBatchId } } : {}) }).select('batchCode account rows.skuKey').lean(),
+      Product.find({ sku: { $in: wanted } }).select('sku productCode').lean(),
+    ])
+    for (const k of wanted) {
+      const inAccounts = new Set()
+      for (const l of listings) if (l.sellerSkuKey === k) inAccounts.add(accounts.get(String(l.account)) || 'a deleted account')
+      for (const b of batches) if (b.rows.some((r) => r.skuKey === k)) inAccounts.add(accounts.get(String(b.account)) || 'a deleted account')
+      const product = products.find((p) => p.sku === k)
+      if (!inAccounts.size && !product) continue
+      const i = firstRow.get(k)
+      const where = [...inAccounts]
+      const message = where.length
+        ? `SKU ${rows[i].sku} already exists in ${where.join(', ')}.`
+        : `SKU ${rows[i].sku} is already used by product ${product.productCode}.`
+      duplicates.push({ row: i, kind: 'sku', sku: rows[i].sku, message, accounts: where })
+    }
+  }
+
+  // Same photo (image link) as another saree, here or in any account.
+  const firstImage = new Map()
+  rows.forEach((r, i) => (r.images || []).forEach((url) => {
+    const u = str(url)
+    if (!u) return
+    if (firstImage.has(u) && firstImage.get(u) !== i) {
+      duplicates.push({ row: i, kind: 'photo', sku: r.sku, message: `A photo of SKU ${r.sku} is the same as row ${firstImage.get(u) + 1}.`, accounts: [] })
+    } else firstImage.set(u, i)
+  }))
+  const urls = [...firstImage.keys()]
+  if (urls.length) {
+    const batches = await CatalogueBatch.find({ 'rows.images': { $in: urls }, ...(exceptBatchId ? { _id: { $ne: exceptBatchId } } : {}) }).select('account rows.sku rows.images').lean()
+    const reported = new Set()
+    for (const b of batches) for (const old of b.rows) for (const u of old.images) {
+      if (!firstImage.has(u)) continue
+      const i = firstImage.get(u)
+      const label = accounts.get(String(b.account)) || 'a deleted account'
+      const key = `${i}:${old.sku}:${label}`
+      if (reported.has(key)) continue
+      reported.add(key)
+      duplicates.push({ row: i, kind: 'photo', sku: rows[i].sku, message: `A photo of SKU ${rows[i].sku} is already used by SKU ${old.sku} in ${label}.`, accounts: [label] })
+    }
+  }
+  return duplicates.sort((a, b) => a.row - b.row)
+}
+
+// Formulas the templates use, worked out so the file has the answers even if it is uploaded without
+// opening it in Excel first. Unknown formulas are left for Excel to calculate.
+export function evaluateFormula(formula, rowValues) {
+  const cellVal = (col) => rowValues.get(col)
+  let m = /^IF\(([A-Z]+)\d+>(\d+(?:\.\d+)?),\1\d+-(\d+(?:\.\d+)?),""\)$/.exec(formula)
+  if (m) {
+    const x = Number(cellVal(m[1]))
+    return Number.isFinite(x) && x > Number(m[2]) ? Math.round((x - Number(m[3])) * 100) / 100 : ''
+  }
+  m = /^IF\(([A-Z]+)\d+="([^"]*)","([^"]*)",""\)$/.exec(formula)
+  if (m) return str(cellVal(m[1])).toLowerCase() === m[2].toLowerCase() ? m[3] : ''
+  return undefined
+}
+
+const NUMERIC = /^-?\d+(\.\d+)?$/
+
+/** Writes the rows into the stored template file and returns the new .xlsx. */
+export async function buildFile(template, fileBuffer, sources, rows) {
+  if (rows.length > template.lastDataRow - template.firstDataRow + 1) {
+    throw new Error(`This template takes at most ${template.lastDataRow - template.firstDataRow + 1} sarees at a time.`)
+  }
+  const cells = new Map()
+  rows.forEach((row, i) => {
+    const r = template.firstDataRow + i
+    const values = valuesFor(template, sources, row)
+    const byCol = new Map()
+    const rowCells = new Map()
+    for (const c of template.columns) {
+      if (c.source === 'formula' || c.source === 'system') continue
+      const v = values.get(c.header)
+      if (!v) continue
+      // Numbers go in as numbers unless the column is a dropdown (its values are text, e.g. HSN "006117").
+      const value = NUMERIC.test(v) && !c.options.length && !/^0\d/.test(v) ? Number(v) : v
+      byCol.set(c.col, value)
+      rowCells.set(c.col, value)
+    }
+    for (const c of template.columns) {
+      if (c.source !== 'formula' || !c.formula) continue
+      const formula = c.formula.replace(new RegExp(`([A-Z]+)${template.firstDataRow}(?!\\d)`, 'g'), `$1${r}`)
+      const value = evaluateFormula(formula, byCol)
+      if (value !== undefined) rowCells.set(c.col, { value, formula })
+    }
+    cells.set(r, rowCells)
+  })
+  return writeCells(fileBuffer, template.sheetName, cells)
+}

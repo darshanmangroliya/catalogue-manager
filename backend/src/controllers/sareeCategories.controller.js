@@ -1,6 +1,7 @@
 import SareeCategory from '../models/SareeCategory.js'
 import Product from '../models/Product.js'
 import Counter from '../models/Counter.js'
+import CatalogueBatch from '../models/CatalogueBatch.js'
 import ApiError from '../utils/ApiError.js'
 
 // The user's categories at the start. They are added once; after that the list is fully the user's own,
@@ -41,7 +42,14 @@ async function assertNameFree(name, exceptId) {
   }
 }
 
-const usageFor = (id) => Product.countDocuments({ sareeCategory: id })
+// How many sarees use a category: older products, plus sarees in catalogues made with the new creator.
+async function usageFor(id) {
+  const [products, batches] = await Promise.all([
+    Product.countDocuments({ sareeCategory: id }),
+    CatalogueBatch.aggregate([{ $match: { category: id } }, { $project: { n: { $size: '$rows' } } }, { $group: { _id: null, n: { $sum: '$n' } } }]),
+  ])
+  return products + (batches[0]?.n || 0)
+}
 
 // GET /api/saree-categories
 export async function list(req, res) {
@@ -51,7 +59,12 @@ export async function list(req, res) {
     { $match: { sareeCategory: { $in: cats.map((c) => c._id) } } },
     { $group: { _id: '$sareeCategory', n: { $sum: 1 } } },
   ])
+  const batchCounts = await CatalogueBatch.aggregate([
+    { $match: { category: { $in: cats.map((c) => c._id) } } },
+    { $group: { _id: '$category', n: { $sum: { $size: '$rows' } } } },
+  ])
   const byId = new Map(counts.map((c) => [String(c._id), c.n]))
+  for (const c of batchCounts) byId.set(String(c._id), (byId.get(String(c._id)) || 0) + c.n)
   res.json({ categories: cats.map((c) => c.toPublic({ productCount: byId.get(String(c._id)) || 0 })) })
 }
 

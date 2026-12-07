@@ -1,5 +1,7 @@
 import { useState } from 'react'
-import { User, PlugZap, ScanSearch, Image as ImageIcon, Bell, Database, Save, Download, Upload } from 'lucide-react'
+import { useSearchParams } from 'react-router-dom'
+import { User, PlugZap, ScanSearch, Image as ImageIcon, Bell, Database, Save, Download, Upload, Cloud } from 'lucide-react'
+import PhotoHostingSettings from '../components/PhotoHostingSettings.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
 import { apiError } from '../api/client.js'
 import { useToast } from '../context/ToastContext.jsx'
@@ -11,6 +13,7 @@ import { sleep } from '../utils/format.js'
 
 const TABS = [
   ['profile', 'Profile & security', User],
+  ['photos', 'Photo hosting', Cloud],
   ['integrations', 'Marketplace integrations', PlugZap],
   ['duplicates', 'Duplicate rules', ScanSearch],
   ['images', 'Image processing', ImageIcon],
@@ -33,7 +36,8 @@ function Row({ title, desc, children }) {
 export default function Settings() {
   const { user, updateProfile, changePassword } = useAuth()
   const toast = useToast()
-  const [tab, setTab] = useState('profile')
+  const [params] = useSearchParams()
+  const [tab, setTab] = useState(TABS.some(([k]) => k === params.get('tab')) ? params.get('tab') : 'profile')
   const [saving, setSaving] = useState(false)
   const [s, setS] = useState({
     name: user?.name || '', email: user?.email || '', current: '', next: '', confirm: '',
@@ -158,6 +162,8 @@ export default function Settings() {
             </>
           )}
 
+          {tab === 'photos' && <PhotoHostingSettings />}
+
           {tab === 'integrations' && (
             <>
               <h2 className="font-semibold text-slate-900">Marketplace integrations</h2>
@@ -223,7 +229,7 @@ export default function Settings() {
             </>
           )}
 
-          {!['data', 'integrations', 'profile', 'duplicates'].includes(tab) && (
+          {!['data', 'integrations', 'profile', 'duplicates', 'photos'].includes(tab) && (
             <div className="mt-6 flex justify-end border-t border-slate-100 pt-4">
               <button className="btn-primary" onClick={save} disabled={saving}>{saving ? <Spinner className="h-4 w-4 text-white" /> : <Save className="h-4 w-4" />} Save changes</button>
             </div>

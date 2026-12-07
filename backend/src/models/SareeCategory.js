@@ -1,4 +1,5 @@
 import mongoose from 'mongoose'
+import { fromMap } from '../utils/mapKeys.js'
 import { MARKETPLACES } from '../validators/account.schemas.js'
 
 // A saree category the user sells (e.g. "Jamdani"), with the details that stay the same for every saree
@@ -49,7 +50,7 @@ sareeCategorySchema.methods.toPublic = function toPublic(extra = {}) {
     presets: (this.presets || []).map((p) => ({
       marketplace: p.marketplace,
       template: String(p.template),
-      values: Object.fromEntries(p.values || []),
+      values: fromMap(p.values),
     })),
     createdAt: this.createdAt,
     updatedAt: this.updatedAt,

@@ -1,0 +1,182 @@
+import { test, before, after, beforeEach, afterEach } from 'node:test'
+import assert from 'node:assert/strict'
+import request from 'supertest'
+import { startTestApp, stopTestApp, clearDB, owner, testImage } from './helpers.js'
+import { meeshoTemplate, accountValues, categoryValues, saree } from './fixtures/meeshoTemplate.js'
+
+let app
+let agent
+before(async () => { app = await startTestApp() })
+after(stopTestApp)
+beforeEach(async () => {
+  await clearDB()
+  agent = request.agent(app)
+  await agent.post('/api/auth/setup').send(owner)
+})
+
+const ms = (n) => ({ marketplace: 'Meesho', storeName: `Meesho Store ${n}`, sellerId: `MS-${n}`, email: `ms${n}@example.com` })
+const fk = { marketplace: 'Flipkart', storeName: 'FK Store', sellerId: 'FK-1', email: 'fk@example.com' }
+
+// Two Meesho accounts, a Flipkart account, the template and a category, all set up.
+async function setup() {
+  const a1 = (await agent.post('/api/accounts').send(ms(1))).body.account
+  const a2 = (await agent.post('/api/accounts').send(ms(2))).body.account
+  const f1 = (await agent.post('/api/accounts').send(fk)).body.account
+  const up = await agent.post('/api/templates').attach('file', await meeshoTemplate(), 'Sarees-10003-MeeshoTemplate.xlsx')
+  assert.equal(up.status, 201, JSON.stringify(up.body))
+  const t = up.body.template
+  assert.equal((await agent.patch(`/api/templates/${t.id}`).send({ columns: [{ header: 'Inventory', fixedValue: '10' }] })).status, 200)
+  for (const a of [a1, a2]) assert.equal((await agent.put(`/api/templates/${t.id}/accounts/${a.id}`).send({ values: accountValues })).status, 200)
+  const cat = (await agent.get('/api/saree-categories')).body.categories.find((c) => c.name === 'Jamdani')
+  assert.equal((await agent.put(`/api/templates/${t.id}/categories/${cat.id}`).send({ values: categoryValues })).status, 200)
+  return { a1, a2, f1, t, cat }
+}
+
+test('uploads a template, saves account and category values, and replaces the file keeping settings', async () => {
+  const { a1, f1, t, cat } = await setup()
+  assert.equal(t.marketplace, 'Meesho')
+  assert.equal(t.maxRows, 8)
+  assert.equal((await agent.get(`/api/accounts/${a1.id}`)).body.account.listingDefaults['Manufacturer Name'], 'Trend Weaves')
+  const c = (await agent.get(`/api/saree-categories/${cat.id}`)).body.category
+  assert.equal(c.presets[0].values['Saree Fabric'], 'Jacquard')
+
+  // A Flipkart account can't take Meesho values; values for other kinds of fields are ignored.
+  assert.equal((await agent.put(`/api/templates/${t.id}/accounts/${f1.id}`).send({ values: accountValues })).status, 400)
+  await agent.put(`/api/templates/${t.id}/accounts/${a1.id}`).send({ values: { 'GST %': '18', 'Pkg. Size': 'x' } })
+  assert.equal((await agent.get(`/api/accounts/${a1.id}`)).body.account.listingDefaults['GST %'], undefined)
+
+  // Switch a field to "per saree", then upload the same template again: settings stay.
+  await agent.patch(`/api/templates/${t.id}`).send({ columns: [{ header: 'Saree Fabric', source: 'row' }] })
+  const again = await agent.post('/api/templates').attach('file', await meeshoTemplate(), 'new.xlsx')
+  assert.equal(again.body.replaced, true)
+  assert.equal(again.body.template.id, t.id)
+  assert.equal(again.body.template.columns.find((x) => x.header === 'Saree Fabric').source, 'row')
+  assert.equal(again.body.template.columns.find((x) => x.header === 'Inventory').fixedValue, '10')
+
+  // System and formula columns can't be moved.
+  assert.equal((await agent.patch(`/api/templates/${t.id}`).send({ columns: [{ header: 'ERROR STATUS', source: 'row' }] })).status, 400)
+  // Not a template.
+  assert.equal((await agent.post('/api/templates').attach('file', Buffer.from('x'), 'x.xlsx')).status, 400)
+  assert.equal((await agent.post('/api/templates').attach('file', Buffer.from('x'), 'x.csv')).status, 400)
+  // The original file can be downloaded.
+  const orig = await agent.get(`/api/templates/${t.id}/file`).buffer(true)
+  assert.equal(orig.status, 200)
+})
+
+test('Save makes the file when everything is clear, and records the SKUs', async () => {
+  const { a1, t, cat } = await setup()
+  const body = { templateId: t.id, accountId: a1.id, categoryId: cat.id, rows: [saree(1), saree(2, { Color: 'Red' })] }
+  const check = await agent.post('/api/catalogue-builder/check').send(body)
+  assert.equal(check.status, 200)
+  assert.equal(check.body.ok, true, JSON.stringify(check.body))
+
+  const gen = await agent.post('/api/catalogue-builder/generate').send(body)
+  assert.equal(gen.status, 201, JSON.stringify(gen.body))
+  const b = gen.body.batch
+  assert.match(b.batchCode, /^NC-\d+$/)
+  assert.equal(b.rows.length, 2)
+  assert.match(b.fileName, /\.xlsx$/)
+
+  const file = await agent.get(`/api/catalogue-builder/batches/${b.id}/file`).buffer(true).parse((res, cb) => {
+    const chunks = []
+    res.on('data', (c) => chunks.push(c))
+    res.on('end', () => cb(null, Buffer.concat(chunks)))
+  })
+  assert.equal(file.status, 200)
+  assert.ok(file.body.length > 500)
+
+  // The sarees count towards the category, which now can't be deleted.
+  const listed = (await agent.get('/api/saree-categories')).body.categories.find((c) => c.id === cat.id)
+  assert.equal(listed.productCount, 2)
+  assert.equal((await agent.delete(`/api/saree-categories/${cat.id}`)).status, 409)
+  // Nor can the template.
+  assert.equal((await agent.delete(`/api/templates/${t.id}`)).status, 409)
+  assert.equal((await agent.get('/api/catalogue-builder/batches')).body.batches.length, 1)
+})
+
+test('a SKU that exists in ANY account blocks the whole batch, and nothing is made', async () => {
+  const { a1, a2, f1, t, cat } = await setup()
+  // SKU 2 is already listed on the Flipkart account (from its imported listings).
+  const AccountCatalogue = (await import('../src/models/AccountCatalogue.js')).default
+  await AccountCatalogue.create({ account: f1.id, marketplace: 'Flipkart', sellerSku: 'new morlo - blue 002', source: 'manual' })
+
+  const body = { templateId: t.id, accountId: a2.id, categoryId: cat.id, rows: [saree(1), saree(2), saree(3)] }
+  const res = await agent.post('/api/catalogue-builder/generate').send(body)
+  assert.equal(res.status, 409)
+  assert.equal(res.body.duplicates.length, 1)
+  assert.equal(res.body.duplicates[0].row, 1)
+  assert.deepEqual(res.body.duplicates[0].accounts, ['Flipkart Account 1'])
+  assert.equal((await agent.get('/api/catalogue-builder/batches')).body.batches.length, 0)
+  assert.equal(await AccountCatalogue.countDocuments({ source: 'app' }), 0)
+
+  // After a catalogue on Meesho Account 1, the same SKU or photo on Meesho Account 2 is blocked too.
+  assert.equal((await agent.post('/api/catalogue-builder/generate').send({ ...body, accountId: a1.id, rows: [saree(5)] })).status, 201)
+  const again = await agent.post('/api/catalogue-builder/check').send({ ...body, rows: [saree(5), { ...saree(6), images: saree(5).images }] })
+  assert.equal(again.body.ok, false)
+  const kinds = again.body.duplicates.map((d) => `${d.row}:${d.kind}`)
+  assert.ok(kinds.includes('0:sku'))
+  assert.ok(kinds.includes('1:photo'))
+  assert.ok(again.body.duplicates.every((d) => d.accounts.length === 0 || d.accounts.includes('Meesho Account 1')))
+
+  // The same SKU twice in one batch.
+  const twice = await agent.post('/api/catalogue-builder/check').send({ ...body, rows: [saree(7), { ...saree(7), images: [] }] })
+  assert.ok(twice.body.duplicates.some((d) => d.row === 1 && d.kind === 'sku'))
+})
+
+test('missing details block the file and say where to fill them', async () => {
+  const { a1, t, cat } = await setup()
+  await agent.put(`/api/templates/${t.id}/categories/${cat.id}`).send({ values: { Blouse: 'Running Blouse' } })
+  const res = await agent.post('/api/catalogue-builder/generate').send({ templateId: t.id, accountId: a1.id, categoryId: cat.id, rows: [saree(1, { Color: 'Pink' })] })
+  assert.equal(res.status, 409)
+  const fields = res.body.problems.map((p) => p.field)
+  assert.ok(fields.includes('Saree Fabric'))
+  assert.ok(fields.includes('Color'))
+  assert.match(res.body.problems.find((p) => p.field === 'Saree Fabric').message, /category details/)
+
+  const invalid = await agent.post('/api/catalogue-builder/generate').send({ templateId: t.id, accountId: a1.id, categoryId: cat.id, rows: [{ sku: '', productName: 'x', price: 'abc', mrp: 1 }] })
+  assert.equal(invalid.status, 400)
+  assert.ok(invalid.body.error.fields['rows.0.sku'])
+})
+
+test('deleting a made catalogue frees its SKUs', async () => {
+  const { a1, a2, t, cat } = await setup()
+  const body = { templateId: t.id, accountId: a1.id, categoryId: cat.id, rows: [saree(1)] }
+  const b = (await agent.post('/api/catalogue-builder/generate').send(body)).body.batch
+  assert.equal((await agent.post('/api/catalogue-builder/check').send({ ...body, accountId: a2.id })).body.ok, false)
+  assert.equal((await agent.delete(`/api/catalogue-builder/batches/${b.id}`)).status, 200)
+  assert.equal((await agent.post('/api/catalogue-builder/check').send({ ...body, accountId: a2.id })).body.ok, true)
+})
+
+test('photo hosting: keys are checked with Cloudinary, stored encrypted, and photos get stable links', async (t) => {
+  const realFetch = globalThis.fetch
+  const calls = []
+  globalThis.fetch = async (url, opts = {}) => {
+    calls.push({ url: String(url), opts })
+    if (String(url).endsWith('/usage')) {
+      const auth = opts.headers?.Authorization || ''
+      return new Response('{}', { status: auth.includes(Buffer.from('key:secret').toString('base64')) ? 200 : 401 })
+    }
+    const publicId = opts.body.get('public_id')
+    return new Response(JSON.stringify({ secure_url: `https://res.cloudinary.com/demo/image/upload/${publicId}.jpg` }), { status: 200 })
+  }
+  t.after(() => { globalThis.fetch = realFetch })
+
+  assert.equal((await agent.get('/api/settings/photo-hosting')).body.photoHosting.configured, false)
+  assert.equal((await agent.post('/api/catalogue-builder/images').attach('images', await testImage(), 'a.jpg')).status, 400)
+  assert.equal((await agent.put('/api/settings/photo-hosting').send({ cloudName: 'demo', apiKey: 'key', apiSecret: 'wrong' })).status, 400)
+  const ok = await agent.put('/api/settings/photo-hosting').send({ cloudName: 'demo', apiKey: 'key', apiSecret: 'secret' })
+  assert.equal(ok.status, 200)
+  assert.equal(ok.body.photoHosting.configured, true)
+  assert.ok(!JSON.stringify(ok.body).includes('secret'))
+
+  const img = await testImage()
+  const r1 = await agent.post('/api/catalogue-builder/images').attach('images', img, 'a.jpg')
+  assert.equal(r1.status, 200, JSON.stringify(r1.body))
+  const r2 = await agent.post('/api/catalogue-builder/images').attach('images', img, 'copy.jpg')
+  assert.equal(r1.body.images[0].url, r2.body.images[0].url) // same photo, same link
+  const other = await agent.post('/api/catalogue-builder/images').attach('images', await testImage({ colour: 'navy' }), 'b.jpg')
+  assert.notEqual(other.body.images[0].url, r1.body.images[0].url)
+  const upload = calls.find((c) => c.url.endsWith('/image/upload'))
+  assert.ok(upload.opts.body.get('signature'))
+  assert.equal(upload.opts.body.get('api_secret'), null) // the secret itself is never sent
+})

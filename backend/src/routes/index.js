@@ -9,6 +9,8 @@ import catalogueRoutes from './catalogues.routes.js'
 import listingRoutes from './listings.routes.js'
 import duplicateRoutes from './duplicates.routes.js'
 import sareeCategoryRoutes from './sareeCategories.routes.js'
+import templateRoutes from './templates.routes.js'
+import { builderRouter, settingsRouter } from './catalogueBuilder.routes.js'
 
 const router = Router()
 
@@ -24,6 +26,9 @@ router.use('/catalogues', catalogueRoutes)
 router.use('/listings', listingRoutes)
 router.use('/duplicates', duplicateRoutes)
 router.use('/saree-categories', sareeCategoryRoutes)
+router.use('/templates', templateRoutes)
+router.use('/catalogue-builder', builderRouter)
+router.use('/settings', settingsRouter)
 // Product images from backend/uploads, for signed-in users only. File names are random and never reused,
 // so the browser may cache them for a long time.
 router.use('/uploads', requireAuth, express.static(paths.uploads, { index: false, dotfiles: 'deny', maxAge: '30d', immutable: true }))

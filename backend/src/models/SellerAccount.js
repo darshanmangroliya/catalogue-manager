@@ -1,4 +1,5 @@
 import mongoose from 'mongoose'
+import { fromMap } from '../utils/mapKeys.js'
 import { MARKETPLACES, ACCOUNT_STATUSES, CONNECTION_STATES } from '../validators/account.schemas.js'
 
 const sellerAccountSchema = new mongoose.Schema(
@@ -53,7 +54,7 @@ sellerAccountSchema.methods.toPublic = function toPublic() {
     status: this.status,
     connection: this.connection,
     notes: this.notes,
-    listingDefaults: Object.fromEntries(this.listingDefaults || []),
+    listingDefaults: fromMap(this.listingDefaults),
     lastSync: this.lastSync,
     lastCheckedAt: this.lastCheckedAt,
     credentials: {

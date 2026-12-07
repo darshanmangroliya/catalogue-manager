@@ -49,6 +49,31 @@ GST, HSN and Net weight are the same for all accounts and categories on both pla
 
 Per-saree row: SKU (also used as Meesho's Style code / Product ID), Product Name, images, MRP, selling price.
 
-## Waiting on
+## How to use it
 
-Real Meesho and Flipkart template files (blank + one accepted filled example per category).
+1. **Settings → Photo hosting**: connect your free Cloudinary account (once).
+2. **Platform Templates → Upload template**: upload Meesho's Sarees bulk template (.xlsx), downloaded from
+   the Supplier Panel (Catalog Uploads → Bulk Upload → Sarees → download template).
+3. On that template fill in, once:
+   - **Same for every listing**: GST 5, HSN 5407, Net weight 495, Country India, Inventory.
+   - **Seller account details**: manufacturer/packer name, address, pincode, brand, for each Meesho account.
+   - **Category details**: blouse, border, fabric, type, lengths ... for Jamdani, Jacquard and 3D.
+   - **All fields** shows where every column comes from and lets you switch any of them to "typed for each saree".
+4. **New Catalogue**: pick Meesho → account → category, add one block per saree (SKU, product name,
+   selling price, MRP, Color, Blouse Color, photos) and press **Save & download**.
+
+## How the file is made
+
+- The original template file is kept. Only the product rows are written, straight into the sheet's XML,
+  so every sheet, dropdown, formula, protection and Meesho's hidden version marker stay as they were.
+- Formula columns (Wrong/Defective Returns Price, Importer name/address/pincode) keep their formulas
+  and get their calculated answer too, so the file is right even if it isn't opened in Excel first.
+- SKU fills both "Product ID / Style ID" and "SKU ID".
+- Photos are uploaded to Cloudinary under a name made from the photo's fingerprint, so the same photo
+  always gets the same link; that's how a re-used photo is caught by the duplicate check.
+- Every saree in a made catalogue is recorded as a Pending listing of that account. Deleting a made
+  catalogue (if it was never uploaded) frees its SKUs.
+
+## Still to do
+
+- Flipkart: needs Flipkart's bulk-listing template file.

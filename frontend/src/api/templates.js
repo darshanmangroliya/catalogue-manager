@@ -1,0 +1,34 @@
+import api from './client.js'
+
+export const templatesApi = {
+  list: () => api.get('/templates').then((r) => r.data.templates),
+  upload: (file) => {
+    const fd = new FormData()
+    fd.append('file', file)
+    return api.post('/templates', fd, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 120000 }).then((r) => r.data)
+  },
+  update: (id, data) => api.patch(`/templates/${id}`, data).then((r) => r.data.template),
+  remove: (id) => api.delete(`/templates/${id}`).then((r) => r.data),
+  fileUrl: (id) => `/api/templates/${id}/file`,
+  saveAccountValues: (id, accountId, values) => api.put(`/templates/${id}/accounts/${accountId}`, { values }).then((r) => r.data.account),
+  saveCategoryValues: (id, categoryId, values) => api.put(`/templates/${id}/categories/${categoryId}`, { values }).then((r) => r.data.category),
+}
+
+export const builderApi = {
+  check: (data) => api.post('/catalogue-builder/check', data).then((r) => r.data),
+  generate: (data) => api.post('/catalogue-builder/generate', data, { timeout: 120000 }).then((r) => r.data.batch),
+  uploadImages: (files) => {
+    const fd = new FormData()
+    for (const f of files) fd.append('images', f)
+    return api.post('/catalogue-builder/images', fd, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 180000 }).then((r) => r.data.images)
+  },
+  batches: () => api.get('/catalogue-builder/batches').then((r) => r.data.batches),
+  removeBatch: (id) => api.delete(`/catalogue-builder/batches/${id}`).then((r) => r.data),
+  batchFileUrl: (id) => `/api/catalogue-builder/batches/${id}/file`,
+}
+
+export const photoHostingApi = {
+  get: () => api.get('/settings/photo-hosting').then((r) => r.data.photoHosting),
+  save: (data) => api.put('/settings/photo-hosting', data, { timeout: 30000 }).then((r) => r.data.photoHosting),
+  remove: () => api.delete('/settings/photo-hosting').then((r) => r.data.photoHosting),
+}

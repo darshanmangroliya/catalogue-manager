@@ -53,6 +53,20 @@ function wrap(handler, overrides = {}) {
     })
 }
 
+// Marketplace template files (.xlsx). Meesho's are about 1 MB; Flipkart's can be bigger.
+const templateUpload = multer({
+  storage: memory,
+  limits: { fileSize: 25 * 1024 * 1024, files: 1, fields: 10 },
+  fileFilter: (_req, file, cb) => {
+    if (/\.xlsx$/i.test(file.originalname)) return cb(null, true)
+    cb(ApiError.badRequest('Choose the .xlsx template file you downloaded from the seller panel.'))
+  },
+})
+export const uploadTemplate = wrap(templateUpload.single('file'), {
+  LIMIT_FILE_SIZE: 'The template file is larger than 25 MB.',
+  LIMIT_FILE_COUNT: 'Choose one template file.',
+})
+
 export const uploadImages = wrap(imageUpload.array('images', MAX_IMAGES))
 export const uploadCsv = wrap(csvUpload.single('file'), {
   LIMIT_FILE_SIZE: 'The CSV file is larger than 2 MB. Split it into smaller files.',
