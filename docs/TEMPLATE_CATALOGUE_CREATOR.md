@@ -34,6 +34,12 @@ If anything clashes, the whole batch is blocked: no file is generated for any ac
 lists each clashing SKU/photo and the account(s) it is already in; the user fixes those rows and
 presses Save again. Only a fully clear batch moves on to file generation.
 
+## Saree categories
+
+- Jamdani
+- Jacquard (Banarasi Silk)
+- 3D
+
 ## Waiting on
 
 Real Meesho and Flipkart template files (blank + one accepted filled example per category).
