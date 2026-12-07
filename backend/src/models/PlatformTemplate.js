@@ -1,6 +1,6 @@
 import mongoose from 'mongoose'
 import { MARKETPLACES } from '../validators/account.schemas.js'
-import { SOURCES, ROW_FIELDS, HIDDEN_DEFAULTS } from '../services/templateImport.service.js'
+import { SOURCES, ROW_FIELDS, HIDDEN_DEFAULTS, ROW_WITH_FORMULA } from '../services/templateImport.service.js'
 
 // A bulk-listing template file downloaded from a seller panel (e.g. Meesho "Sarees"), uploaded once and kept.
 // The original file is stored so the download keeps the platform's exact layout, sheets and dropdowns;
@@ -39,6 +39,26 @@ const platformTemplateSchema = new mongoose.Schema(
 )
 
 platformTemplateSchema.index({ marketplace: 1, name: 1 })
+
+// Templates uploaded before "Wrong/Defective Returns Price" could be typed get it as a per-saree field once.
+platformTemplateSchema.statics.applyRowFormulaDefaults = async function applyRowFormulaDefaults() {
+  try {
+    const Counter = mongoose.model('Counter')
+    const marker = 'migration:row-formula-fields-v1'
+    if (await Counter.exists({ _id: marker })) return 0
+    let changed = 0
+    for (const t of await this.find()) {
+      const cols = t.columns.filter((c) => ROW_WITH_FORMULA.includes(c.header.toLowerCase()) && c.source === 'formula')
+      for (const c of cols) c.source = 'row'
+      if (cols.length) { await t.save(); changed++ }
+    }
+    await Counter.create({ _id: marker, seq: 1 }).catch(() => {})
+    return changed
+  } catch (err) {
+    console.warn('Could not update templates:', err.message)
+    return 0
+  }
+}
 
 // Templates uploaded before a field was hidden by default get it hidden once (start-up). Never throws.
 platformTemplateSchema.statics.applyHiddenDefaults = async function applyHiddenDefaults() {

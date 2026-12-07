@@ -8,6 +8,9 @@ import { indexToCol, colToIndex, openWorkbook, readSheet } from './xlsx.service.
 //   formula  calculated by the template itself; left alone
 //   system   for the marketplace only ("ERROR STATUS"); left empty
 // Fields hidden from the forms and always filled with a fixed value, by field name.
+// Fields that older uploads had as "calculated" and are now typed per saree (empty = calculated).
+export const ROW_WITH_FORMULA = ['wrong/defective returns price']
+
 export const HIDDEN_DEFAULTS = { 'included components': 'Saree with Blouse Piece' }
 
 export const SOURCES = ['row', 'fixed', 'account', 'category', 'formula', 'system']
@@ -42,6 +45,8 @@ const MEESHO_COLUMNS = {
   'importer address': { source: 'account' },
   'importer pincode': { source: 'account' },
   'brand name': { source: 'account' },
+  // Typed per saree; if left empty, the template's own formula (Meesho price - 28) is used.
+  'wrong/defective returns price': { source: 'row' },
   // Not asked for: always filled with this value (can be shown again under All fields).
   'included components': { source: 'fixed', fixedValue: 'Saree with Blouse Piece', hidden: true },
   // Colour usually changes from saree to saree.

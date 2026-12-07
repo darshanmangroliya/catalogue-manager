@@ -21,7 +21,9 @@ test('reads a Meesho template: fields, required, dropdowns and where values come
   assert.equal(col(t, 'SKU ID').rowField, 'sku')
   assert.equal(col(t, 'Product ID / Style ID').rowField, 'sku')
   assert.equal(col(t, 'Image 2').required, false)
-  assert.equal(col(t, 'Wrong/Defective Returns Price').source, 'formula')
+  assert.equal(col(t, 'Wrong/Defective Returns Price').source, 'row')
+  assert.equal(col(t, 'Wrong/Defective Returns Price').rowField, null)
+  assert.ok(col(t, 'Wrong/Defective Returns Price').formula)
   assert.equal(col(t, 'Importer Name').source, 'formula')
   assert.deepEqual([col(t, 'GST %').source, col(t, 'GST %').fixedValue], ['fixed', '5'])
   assert.equal(col(t, 'HSN ID').fixedValue, '5407')
@@ -46,6 +48,8 @@ test('lists missing and not-allowed values per saree', async () => {
   assert.deepEqual(ok, [])
   const bad = checkRows(t, { accountValues: {}, categoryValues }, [saree(1, { Color: 'Purple' }), { ...saree(2), images: [], price: 3000 }])
   const msg = bad.map((p) => `${p.row}:${p.field}`)
+  const r = checkRows(t, { accountValues, categoryValues }, [saree(1, { 'Wrong/Defective Returns Price': '900' }), saree(2, { 'Wrong/Defective Returns Price': 'abc' })])
+  assert.deepEqual(r.map((p) => `${p.row}:${p.field}`), ['0:Wrong/Defective Returns Price', '1:Wrong/Defective Returns Price'])
   assert.ok(msg.includes('0:Manufacturer Name'))
   assert.ok(msg.includes('0:Color'))
   assert.ok(msg.includes('1:Image 1 (Front)'))
@@ -65,7 +69,7 @@ test('writes sarees into the template and keeps everything else', async () => {
   const file = await meeshoTemplate()
   const t = await parseTemplate(file)
   col(t, 'Inventory').fixedValue = '10'
-  const out = await buildFile(t, file, { accountValues, categoryValues }, [saree(1), saree(2, { Color: 'Red', 'Blouse Color': 'Red' })])
+  const out = await buildFile(t, file, { accountValues, categoryValues }, [saree(1), saree(2, { Color: 'Red', 'Blouse Color': 'Red', 'Wrong/Defective Returns Price': '750' })])
 
   const wb = await openWorkbook(out)
   assert.deepEqual(wb.sheets.map((s) => s.name), ['Sarees-Fill this', 'Validation Sheet'])
@@ -91,6 +95,9 @@ test('writes sarees into the template and keeps everything else', async () => {
   assert.equal(val(r5, 'AN'), 'NEW MORLO - BLUE 001')
   assert.equal(val(r5, 'B'), undefined)
   assert.equal(val(rows.get(6), 'AR'), 'Red')
+  // A typed returns price replaces the formula for that saree; empty uses the formula (809 - 28 above).
+  assert.equal(val(rows.get(6), 'G'), '750')
+  assert.equal(rows.get(6).get('G').formula, null)
   // Untouched rows keep their formulas and no values.
   assert.equal(rows.get(7).get('G').formula, 'IF(F7>28,F7-28,"")')
   assert.equal(val(rows.get(7), 'D'), undefined)

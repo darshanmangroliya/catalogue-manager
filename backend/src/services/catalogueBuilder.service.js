@@ -51,6 +51,14 @@ export function checkRows(template, sources, rows) {
         problems.push({ row: i, field: c.header, source: c.source, message: `“${v}” is not an allowed ${c.header}. Pick one from the list.` })
       }
     }
+    for (const c of template.columns) {
+      if (c.source !== 'row' || !c.formula || !/return/i.test(c.header)) continue
+      const v = values.get(c.header)
+      if (!v) continue
+      const n = Number(v)
+      if (!Number.isFinite(n) || n <= 0) problems.push({ row: i, field: c.header, source: 'row', message: `${c.header} must be a number above 0.` })
+      else if (n > Number(row.price)) problems.push({ row: i, field: c.header, source: 'row', message: `${c.header} must not be more than the selling price.` })
+    }
     const price = Number(row.price)
     const mrp = Number(row.mrp)
     if (Number.isFinite(price) && Number.isFinite(mrp) && price > mrp) {
@@ -163,7 +171,7 @@ export async function buildFile(template, fileBuffer, sources, rows) {
       rowCells.set(c.col, value)
     }
     for (const c of template.columns) {
-      if (c.source !== 'formula' || !c.formula) continue
+      if (!c.formula || rowCells.has(c.col) || !['formula', 'row'].includes(c.source)) continue
       const formula = c.formula.replace(new RegExp(`([A-Z]+)${template.firstDataRow}(?!\\d)`, 'g'), `$1${r}`)
       const value = evaluateFormula(formula, byCol)
       if (value !== undefined) rowCells.set(c.col, { value, formula })

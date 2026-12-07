@@ -257,8 +257,15 @@ export default function NewCatalogue() {
                 <div><label className="label">Selling price (₹)</label><input className="input" inputMode="decimal" value={r.price} onChange={(e) => setRow(i, { price: e.target.value })} /></div>
                 <div><label className="label">MRP (₹)</label><input className="input" inputMode="decimal" value={r.mrp} onChange={(e) => setRow(i, { mrp: e.target.value })} /></div>
                 {extraColumns.map((c) => (
-                  <div key={c.header}><label className="label">{c.header}{c.required && <span className="text-red-500"> *</span>}</label>
-                    <FieldInput compact column={c} value={r.extra[c.header]} onChange={(v) => { setExtra(i, c.header, v); setResult(null) }} />
+                  <div key={c.header}><label className="label">{c.hasFormula ? `${c.header} (₹)` : c.header}{c.required && <span className="text-red-500"> *</span>}</label>
+                    {c.hasFormula ? (
+                      // Typed per saree; left empty, the template works it out (Meesho: selling price - 28).
+                      <input className="input" inputMode="decimal" value={r.extra[c.header] || ''}
+                        placeholder={Number(r.price) > 28 ? `Auto: ${Number(r.price) - 28}` : 'Auto'}
+                        onChange={(e) => { setExtra(i, c.header, e.target.value); setResult(null) }} />
+                    ) : (
+                      <FieldInput compact column={c} value={r.extra[c.header]} onChange={(v) => { setExtra(i, c.header, v); setResult(null) }} />
+                    )}
                   </div>
                 ))}
               </div>

@@ -18,6 +18,7 @@ async function main() {
   const { default: PlatformTemplate } = await import('./models/PlatformTemplate.js')
   await import('./models/Counter.js')
   await PlatformTemplate.applyHiddenDefaults()
+  await PlatformTemplate.applyRowFormulaDefaults()
 
   const app = createApp()
   const server = app.listen(env.PORT, () => {

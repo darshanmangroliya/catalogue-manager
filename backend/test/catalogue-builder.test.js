@@ -201,3 +201,19 @@ test('hidden fields: Included Components is hidden with a fixed value; older tem
   await agent.patch(`/api/templates/${t.id}`).send({ columns: [{ header: 'Included Components', hidden: false }] })
   assert.equal(await PlatformTemplate.applyHiddenDefaults(), 0)
 })
+
+test('Wrong/Defective Returns Price is typed per saree; older templates switch to it once', async () => {
+  const { a1, t, cat } = await setup()
+  assert.equal(t.columns.find((c) => c.header === 'Wrong/Defective Returns Price').source, 'row')
+  const body = { templateId: t.id, accountId: a1.id, categoryId: cat.id, rows: [saree(1, { 'Wrong/Defective Returns Price': '999' })] }
+  const res = await agent.post('/api/catalogue-builder/check').send(body)
+  assert.equal(res.body.ok, false)
+  assert.match(res.body.problems[0].message, /not be more than the selling price/)
+  assert.equal((await agent.post('/api/catalogue-builder/generate').send({ ...body, rows: [saree(1, { 'Wrong/Defective Returns Price': '760' })] })).status, 201)
+
+  const PlatformTemplate = (await import('../src/models/PlatformTemplate.js')).default
+  await PlatformTemplate.updateOne({ _id: t.id, 'columns.header': 'Wrong/Defective Returns Price' }, { $set: { 'columns.$.source': 'formula' } })
+  assert.equal(await PlatformTemplate.applyRowFormulaDefaults(), 1)
+  assert.equal((await agent.get(`/api/templates/${t.id}`)).body.template.columns.find((c) => c.header === 'Wrong/Defective Returns Price').source, 'row')
+  assert.equal(await PlatformTemplate.applyRowFormulaDefaults(), 0)
+})
