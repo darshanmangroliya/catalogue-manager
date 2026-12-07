@@ -9,6 +9,8 @@
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
     "setup": "node src/scripts/setup-env.js",
+    "setup:shared": "node src/scripts/setup-shared.js",
+    "db:copy-to-atlas": "node src/scripts/copy-to-atlas.js",
     "reset-password": "node src/scripts/reset-password.js",
     "seed:demo-accounts": "node src/scripts/seed-demo-accounts.js",
     "test": "node --test --test-concurrency=1 \"test/*.test.js\"",

@@ -3,7 +3,9 @@
 A free, local web app to create saree catalogues once and manage them across multiple
 Flipkart and Meesho seller accounts, with a duplicate check for each account before every upload.
 
-JavaScript only (no TypeScript). Everything runs on your own Windows computer with free, open-source tools.
+JavaScript only (no TypeScript). Everything runs on your own Windows computer (or Mac) with free, open-source tools.
+To use the same data on two computers, you can move the database to the free MongoDB Atlas cluster:
+see **[docs/SHARED_DATABASE_ATLAS.md](docs/SHARED_DATABASE_ATLAS.md)**.
 
 ## Status
 
@@ -34,6 +36,8 @@ The browser opens at http://localhost:5173. The first time, create your owner ac
 |---|---|
 | `npm run dev` | Starts the backend (port 4000) and the website (port 5173) together |
 | `npm run setup` | Creates `backend\.env` with random secrets (one time) |
+| `npm run setup:shared` | Chooses the database (local or free MongoDB Atlas) and the photos folder, to share data between PCs |
+| `npm run db:copy-to-atlas` | Copies your existing local data into Atlas (one time, asks first, never deletes) |
 | `npm start` | Builds the website and serves everything from http://localhost:4000 |
 | `npm test` | Runs the backend tests against a temporary database |
 | `npm run reset-password` | Sets a new password if you forget it |
@@ -45,7 +49,7 @@ The browser opens at http://localhost:5173. The first time, create your owner ac
 ```
 frontend/   React app (Vite, Tailwind, React Router, react-select, Axios)
 backend/    Express API with Mongoose (local MongoDB), JWT login, seller accounts
-docs/       Windows setup guide and architecture notes
+docs/       Windows setup guide, shared database (Atlas) guide and architecture notes
 mockup/     Phase 1 clickable prototype, kept for reference
 ```
 

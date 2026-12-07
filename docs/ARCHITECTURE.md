@@ -14,7 +14,7 @@ catalogue-manager/
 │   ├── src/
 │   │   ├── server.js       Connects to MongoDB and starts the HTTP server
 │   │   ├── app.js          Express app: security headers, JSON, cookies, routes, error handler
-│   │   ├── config/         env.js (validated settings), db.js (MongoDB connection)
+│   │   ├── config/         env.js (validated settings), db.js (MongoDB connection), mongoUri.js (local / Atlas connection strings)
 │   │   ├── models/         Mongoose schemas: User, SellerAccount, Product, Catalogue, CatalogueImage, AccountCatalogue, DuplicateDecision, DuplicateCheck, Counter
 │   │   ├── validators/     Zod schemas for every request body / query
 │   │   ├── middleware/     auth (JWT check), validate (Zod), errorHandler
@@ -215,6 +215,17 @@ Every dependency is free and open source (MIT, ISC, BSD or Apache-2.0). None has
 | mongodb-memory-server, supertest | Tests only: a temporary database and HTTP test client |
 
 MongoDB Community Server (free, local) is the only program to install besides Node.js and Git.
+
+### Optional: shared database on MongoDB Atlas (free M0)
+
+`MONGODB_URI` can point to a MongoDB Atlas cluster instead of the local server, so two computers share one database
+(guide: [SHARED_DATABASE_ATLAS.md](SHARED_DATABASE_ATLAS.md)). Only the free M0 cluster is used: 512 MB of data, no
+payment method needed, paused after 30 days without connections. Atlas connection strings usually name no database,
+so `db.js` adds `dbName: catalogue_manager`. Product photos stay files: `UPLOADS_DIR` points to a folder synced by
+Google Drive (or OneDrive / iCloud) on each computer, because photos would fill the 512 MB quickly.
+Every computer must use the same `CREDENTIALS_KEY` and `JWT_SECRET`, so the second computer copies `backend/.env`
+from the first. `npm run setup:shared` updates `MONGODB_URI` / `UPLOADS_DIR` (after testing the connection) and
+`npm run db:copy-to-atlas` copies all collections and indexes from the local database, refusing a non-empty target.
 
 ## Sample data
 
