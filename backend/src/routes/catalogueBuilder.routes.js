@@ -6,7 +6,7 @@ import { uploadImages } from '../middleware/upload.js'
 import ApiError from '../utils/ApiError.js'
 import * as builder from '../controllers/catalogueBuilder.controller.js'
 import * as photoHosting from '../controllers/photoHosting.controller.js'
-import { builderSchema, cloudinarySchema } from '../validators/builder.schemas.js'
+import { builderSchema, builderAllSchema, cloudinarySchema } from '../validators/builder.schemas.js'
 
 export const builderRouter = Router()
 builderRouter.use(requireAuth)
@@ -14,7 +14,10 @@ builderRouter.param('id', (_req, _res, next, id) => (mongoose.isValidObjectId(id
 builderRouter.post('/check', validate({ body: builderSchema }), builder.check)
 builderRouter.post('/generate', validate({ body: builderSchema }), builder.generate)
 builderRouter.post('/images', uploadImages, builder.uploadImages)
+builderRouter.post('/check-all', validate({ body: builderAllSchema }), builder.checkAll)
+builderRouter.post('/generate-all', validate({ body: builderAllSchema }), builder.generateAll)
 builderRouter.get('/batches', builder.listBatches)
+builderRouter.get('/batches/zip', builder.downloadZip)
 builderRouter.get('/batches/:id/file', builder.downloadBatch)
 builderRouter.delete('/batches/:id', builder.removeBatch)
 

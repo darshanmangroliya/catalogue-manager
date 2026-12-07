@@ -82,7 +82,7 @@ export async function findDuplicates(rows, { exceptBatchId } = {}) {
   const firstRow = new Map()
   keys.forEach((k, i) => {
     if (!k) return
-    if (firstRow.has(k)) duplicates.push({ row: i, kind: 'sku', sku: rows[i].sku, message: `SKU ${rows[i].sku} is used twice in this catalogue (also row ${firstRow.get(k) + 1}).`, accounts: [] })
+    if (firstRow.has(k)) duplicates.push({ row: i, kind: 'sku', sku: rows[i].sku, message: `SKU ${rows[i].sku} is used twice in this catalogue (also ${rows[firstRow.get(k)].where || `saree ${firstRow.get(k) + 1}`}).`, accounts: [] })
     else firstRow.set(k, i)
   })
 
@@ -114,7 +114,7 @@ export async function findDuplicates(rows, { exceptBatchId } = {}) {
     const u = str(url)
     if (!u) return
     if (firstImage.has(u) && firstImage.get(u) !== i) {
-      duplicates.push({ row: i, kind: 'photo', sku: r.sku, message: `A photo of SKU ${r.sku} is the same as row ${firstImage.get(u) + 1}.`, accounts: [] })
+      duplicates.push({ row: i, kind: 'photo', sku: r.sku, message: `A photo of SKU ${r.sku} is the same as ${rows[firstImage.get(u)].where || `saree ${firstImage.get(u) + 1}`} (SKU ${rows[firstImage.get(u)].sku}).`, accounts: [] })
     } else firstImage.set(u, i)
   }))
   const urls = [...firstImage.keys()]

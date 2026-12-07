@@ -40,6 +40,20 @@ export const builderSchema = z.object({
   rows: z.array(builderRowSchema).min(1, 'Add at least one saree').max(500, 'At most 500 sarees at a time'),
 })
 
+export const builderAllSchema = z.object({
+  templateId: objectId,
+  categoryId: objectId,
+  sections: z
+    .array(
+      z.object({
+        accountId: objectId,
+        rows: z.array(builderRowSchema).min(1, 'Add at least one saree for each account').max(500, 'At most 500 sarees per account'),
+      }),
+    )
+    .min(1, 'Choose at least one account')
+    .max(10),
+})
+
 export const cloudinarySchema = z.object({
   cloudName: z.string().trim().min(1, 'Enter the Cloud name').max(100).regex(/^[a-z0-9_-]+$/i, 'The Cloud name has only letters, numbers, - and _'),
   apiKey: z.string().trim().min(1, 'Enter the API Key').max(100),

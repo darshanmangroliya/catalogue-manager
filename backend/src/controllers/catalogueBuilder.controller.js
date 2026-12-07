@@ -6,6 +6,7 @@ import SellerAccount from '../models/SellerAccount.js'
 import { nextSequence } from '../models/Counter.js'
 import ApiError from '../utils/ApiError.js'
 import { fromMap, toMap } from '../utils/mapKeys.js'
+import JSZip from 'jszip'
 import { buildFile, checkRows, findDuplicates, skuKey } from '../services/catalogueBuilder.service.js'
 import { hostImage } from '../services/imageHosting.service.js'
 
@@ -127,4 +128,85 @@ export async function uploadImages(req, res) {
   const images = []
   for (const f of req.files) images.push(await hostImage(f.buffer, f.originalname))
   res.json({ images })
+}
+
+// ---- Several accounts of one platform at once ------------------------------------------------------
+// body: { templateId, categoryId, sections: [{ accountId, rows }] }. Each account has its own sarees.
+// Every SKU and photo of every section is checked against all accounts and against each other;
+// any clash blocks everything. When all is clear, one file per account is made.
+
+async function runChecksAll(body) {
+  const ids = body.sections.map((s) => s.accountId)
+  if (new Set(ids).size !== ids.length) throw ApiError.badRequest('Each account can be chosen only once.')
+  const contexts = []
+  for (const s of body.sections) contexts.push(await loadContext({ templateId: body.templateId, categoryId: body.categoryId, accountId: s.accountId }))
+  const problems = []
+  const flat = []
+  body.sections.forEach((s, si) => {
+    for (const p of checkRows(contexts[si].template, contexts[si].sources, s.rows)) problems.push({ ...p, section: si })
+    s.rows.forEach((r, ri) => flat.push({ ...r, where: `${contexts[si].account.label}, saree ${ri + 1}`, _s: si, _r: ri }))
+  })
+  const duplicates = (await findDuplicates(flat)).map((d) => ({ ...d, section: flat[d.row]._s, row: flat[d.row]._r }))
+  return { contexts, problems, duplicates, ok: problems.length === 0 && duplicates.length === 0 }
+}
+
+// POST /api/catalogue-builder/check-all
+export async function checkAll(req, res) {
+  const { problems, duplicates, ok } = await runChecksAll(req.body)
+  res.json({ ok, problems, duplicates })
+}
+
+// POST /api/catalogue-builder/generate-all
+export async function generateAll(req, res) {
+  const { contexts, problems, duplicates, ok } = await runChecksAll(req.body)
+  if (!ok) {
+    return res.status(409).json({
+      error: { message: duplicates.length ? 'Some SKUs or photos already exist. Nothing was made for any account; fix them and save again.' : 'Some details are missing or not allowed. Nothing was made.' },
+      problems,
+      duplicates,
+    })
+  }
+  const template = await PlatformTemplate.findById(req.body.templateId).select('+file')
+  // Build every file first, so a problem with one account makes nothing at all.
+  const files = []
+  for (const [si, s] of req.body.sections.entries()) {
+    try {
+      files.push(await buildFile(template, template.file, contexts[si].sources, s.rows))
+    } catch (err) {
+      throw ApiError.badRequest(`${contexts[si].account.label}: ${err.message}`)
+    }
+  }
+  const batches = []
+  for (const [si, s] of req.body.sections.entries()) {
+    const { account, category } = contexts[si]
+    const batchCode = `NC-${await nextSequence('catalogue-batch', 3000)}`
+    const batch = await CatalogueBatch.create({
+      batchCode,
+      marketplace: template.marketplace,
+      account: account._id,
+      category: category._id,
+      template: template._id,
+      rows: s.rows.map((r) => ({ ...r, skuKey: skuKey(r.sku), extra: toMap(r.extra) })),
+      fileName: `${safeName(`${batchCode} ${account.label} ${category.name}`)}.xlsx`,
+      file: files[si],
+      createdBy: req.user._id,
+    })
+    await AccountCatalogue.insertMany(
+      s.rows.map((r) => ({ account: account._id, marketplace: account.marketplace, sellerSku: r.sku, sellerSkuKey: skuKey(r.sku), title: r.productName, status: 'Pending', source: 'app' })),
+    )
+    batches.push(serializeBatch(batch, { account, category, template }))
+  }
+  res.status(201).json({ batches })
+}
+
+// GET /api/catalogue-builder/batches/zip?ids=a,b  — several files in one download.
+export async function downloadZip(req, res) {
+  const ids = String(req.query.ids || '').split(',').filter((id) => /^[0-9a-f]{24}$/i.test(id)).slice(0, 50)
+  if (!ids.length) throw ApiError.badRequest('Choose the catalogues to download.')
+  const batches = await CatalogueBatch.find({ _id: { $in: ids } }).select('+file')
+  if (!batches.length) throw ApiError.notFound('Catalogue not found.')
+  const zip = new JSZip()
+  for (const b of batches) zip.file(b.fileName, b.file)
+  const name = batches.length === 1 ? batches[0].fileName.replace(/\.xlsx$/, '.zip') : `${batches.map((b) => b.batchCode).join('_')}.zip`
+  res.attachment(name).type('application/zip').send(await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' }))
 }

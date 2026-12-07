@@ -217,3 +217,54 @@ test('Wrong/Defective Returns Price is typed per saree; older templates switch t
   assert.equal((await agent.get(`/api/templates/${t.id}`)).body.template.columns.find((c) => c.header === 'Wrong/Defective Returns Price').source, 'row')
   assert.equal(await PlatformTemplate.applyRowFormulaDefaults(), 0)
 })
+
+test('several accounts at once: checked together, one file per account, or nothing at all', async () => {
+  const { a1, a2, t, cat } = await setup()
+  const base = { templateId: t.id, categoryId: cat.id }
+
+  // The same SKU in two accounts' sections blocks everything.
+  let res = await agent.post('/api/catalogue-builder/generate-all').send({ ...base, sections: [
+    { accountId: a1.id, rows: [saree(1), saree(2)] },
+    { accountId: a2.id, rows: [{ ...saree(2), images: [] }, saree(3)] },
+  ] })
+  assert.equal(res.status, 409)
+  const dup = res.body.duplicates.find((d) => d.kind === 'sku')
+  assert.deepEqual([dup.section, dup.row], [1, 0])
+  assert.match(dup.message, /Meesho Store 1, saree 2/)
+  assert.ok(res.body.problems.some((p) => p.section === 1 && p.row === 0 && p.field === 'Image 1 (Front)'))
+  assert.equal((await agent.get('/api/catalogue-builder/batches')).body.batches.length, 0)
+
+  // The same photo across accounts blocks too.
+  res = await agent.post('/api/catalogue-builder/check-all').send({ ...base, sections: [
+    { accountId: a1.id, rows: [saree(1)] },
+    { accountId: a2.id, rows: [{ ...saree(4), images: saree(1).images }] },
+  ] })
+  assert.equal(res.body.ok, false)
+  assert.ok(res.body.duplicates.some((d) => d.kind === 'photo' && d.section === 1))
+
+  // An account chosen twice is refused.
+  res = await agent.post('/api/catalogue-builder/check-all').send({ ...base, sections: [{ accountId: a1.id, rows: [saree(1)] }, { accountId: a1.id, rows: [saree(2)] }] })
+  assert.equal(res.status, 400)
+
+  // All clear: one file per account, and both can be downloaded as one zip.
+  res = await agent.post('/api/catalogue-builder/generate-all').send({ ...base, sections: [
+    { accountId: a1.id, rows: [saree(1), saree(2)] },
+    { accountId: a2.id, rows: [saree(3)] },
+  ] })
+  assert.equal(res.status, 201, JSON.stringify(res.body))
+  assert.equal(res.body.batches.length, 2)
+  assert.deepEqual(res.body.batches.map((b) => b.rows.length), [2, 1])
+  assert.deepEqual(res.body.batches.map((b) => b.account.id), [a1.id, a2.id])
+  const zip = await agent.get(`/api/catalogue-builder/batches/zip?ids=${res.body.batches.map((b) => b.id).join(',')}`).buffer(true).parse((r, cb) => {
+    const chunks = []
+    r.on('data', (c) => chunks.push(c))
+    r.on('end', () => cb(null, Buffer.concat(chunks)))
+  })
+  assert.equal(zip.status, 200)
+  const JSZip = (await import('jszip')).default
+  assert.equal(Object.keys((await JSZip.loadAsync(zip.body)).files).length, 2)
+
+  // Now those SKUs are taken in every account.
+  res = await agent.post('/api/catalogue-builder/check-all').send({ ...base, sections: [{ accountId: a2.id, rows: [{ ...saree(1), images: ['https://x.test/new.jpg'] }] }] })
+  assert.equal(res.body.ok, false)
+})

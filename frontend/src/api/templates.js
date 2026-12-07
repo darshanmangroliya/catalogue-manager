@@ -16,6 +16,9 @@ export const templatesApi = {
 
 export const builderApi = {
   check: (data) => api.post('/catalogue-builder/check', data).then((r) => r.data),
+  checkAll: (data) => api.post('/catalogue-builder/check-all', data).then((r) => r.data),
+  generateAll: (data) => api.post('/catalogue-builder/generate-all', data, { timeout: 180000 }).then((r) => r.data.batches),
+  zipUrl: (ids) => `/api/catalogue-builder/batches/zip?ids=${ids.join(',')}`,
   generate: (data) => api.post('/catalogue-builder/generate', data, { timeout: 120000 }).then((r) => r.data.batch),
   uploadImages: (files) => {
     const fd = new FormData()
