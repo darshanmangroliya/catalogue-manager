@@ -44,14 +44,14 @@ export default function NewCatalogue() {
 
   const draft = useMemo(() => { try { return JSON.parse(localStorage.getItem(DRAFT_KEY)) || {} } catch { return {} } }, [])
   const [marketplace, setMarketplace] = useState(draft.marketplace || 'Meesho')
-  // Several accounts of one platform can be chosen; each gets its own list of sarees.
+  // Several accounts of one platform can be chosen; the same sarees (same SKUs) go to each of them.
   const [accountIds, setAccountIds] = useState(Array.isArray(draft.accountIds) ? draft.accountIds : [])
-  const [rowsBy, setRowsBy] = useState(draft.rowsBy && typeof draft.rowsBy === 'object' ? draft.rowsBy : {})
+  const [rows, setRowsState] = useState(Array.isArray(draft.rows) && draft.rows.length ? draft.rows : [blankRow()])
   const [categoryId, setCategoryId] = useState(draft.categoryId || '')
   const [templateId, setTemplateId] = useState(draft.templateId || '')
-  const [result, setResult] = useState(null) // { problems, duplicates } after a blocked save, by section and row
+  const [result, setResult] = useState(null) // { problems, duplicates } after a blocked save, by row
   const [saving, setSaving] = useState(false)
-  const [uploadingRow, setUploadingRow] = useState(null) // "accountId:index"
+  const [uploadingRow, setUploadingRow] = useState(null)
   const [removing, setRemoving] = useState(null)
 
   const loadBatches = useCallback(() => builderApi.batches().then(setBatches).catch(() => {}), [])
@@ -65,8 +65,8 @@ export default function NewCatalogue() {
 
   // Keep the work in progress in this browser, so a refresh doesn't lose it.
   useEffect(() => {
-    localStorage.setItem(DRAFT_KEY, JSON.stringify({ marketplace, accountIds, categoryId, templateId, rowsBy }))
-  }, [marketplace, accountIds, categoryId, templateId, rowsBy])
+    localStorage.setItem(DRAFT_KEY, JSON.stringify({ marketplace, accountIds, categoryId, templateId, rows }))
+  }, [marketplace, accountIds, categoryId, templateId, rows])
 
   const marketAccounts = accounts.filter((a) => a.marketplace === marketplace && a.status === 'active')
   const marketTemplates = templates.filter((t) => t.marketplace === marketplace)
@@ -80,11 +80,6 @@ export default function NewCatalogue() {
     else if (!valid.length && marketAccounts.length === 1) setAccountIds([marketAccounts[0].id])
     if (!marketTemplates.some((t) => t.id === templateId)) setTemplateId(marketTemplates[0]?.id || '')
   }, [loaded, marketplace, marketAccounts, marketTemplates, accountIds, templateId])
-  // Every chosen account has at least one saree block.
-  useEffect(() => {
-    const missing = accountIds.filter((id) => !rowsBy[id]?.length)
-    if (missing.length) setRowsBy((r) => ({ ...r, ...Object.fromEntries(missing.map((id) => [id, [blankRow()]])) }))
-  }, [accountIds, rowsBy])
 
   const template = templates.find((t) => t.id === templateId)
   const category = categories.find((c) => c.id === categoryId)
@@ -111,41 +106,38 @@ export default function NewCatalogue() {
     return gaps
   }, [template, chosen, category])
 
-  const rowsOf = (aid) => rowsBy[aid] || []
-  const setRows = (aid, fn) => { setRowsBy((r) => ({ ...r, [aid]: fn(r[aid] || []) })); setResult(null) }
-  const setRow = (aid, i, patch) => setRows(aid, (rs) => rs.map((r, j) => (j === i ? { ...r, ...patch } : r)))
-  const setExtra = (aid, i, header, v) => setRows(aid, (rs) => rs.map((r, j) => (j === i ? { ...r, extra: { ...r.extra, [header]: v } } : r)))
+  const setRows = (fn) => { setRowsState(fn); setResult(null) }
+  const setRow = (i, patch) => setRows((rs) => rs.map((r, j) => (j === i ? { ...r, ...patch } : r)))
+  const setExtra = (i, header, v) => setRows((rs) => rs.map((r, j) => (j === i ? { ...r, extra: { ...r.extra, [header]: v } } : r)))
 
   const fileInputs = useRef({})
-  const addPhotos = async (aid, i, files) => {
-    const room = imageSlots - rowsOf(aid)[i].images.length
+  const addPhotos = async (i, files) => {
+    const room = imageSlots - rows[i].images.length
     const list = [...files].slice(0, room)
     if (!list.length) return toast(`This platform takes up to ${imageSlots} photos per saree.`, 'info')
-    setUploadingRow(`${aid}:${i}`)
+    setUploadingRow(i)
     try {
       const imgs = await builderApi.uploadImages(list)
-      setRows(aid, (rs) => rs.map((r, j) => (j === i ? { ...r, images: [...r.images, ...imgs.map((x) => x.url)].slice(0, imageSlots) } : r)))
+      setRows((rs) => rs.map((r, j) => (j === i ? { ...r, images: [...r.images, ...imgs.map((x) => x.url)].slice(0, imageSlots) } : r)))
     } catch (err) {
       toast(apiError(err).message, 'error', 'Photo not added')
     } finally {
       setUploadingRow(null)
     }
   }
-  const pasteLink = (aid, i) => {
+  const pasteLink = (i) => {
     const url = window.prompt('Paste the image link (it must start with https://)')
     if (!url) return
     if (!/^https?:\/\/\S+$/.test(url.trim())) return toast('That is not a web link.', 'error')
-    setRow(aid, i, { images: [...rowsOf(aid)[i].images, url.trim()].slice(0, imageSlots) })
+    setRow(i, { images: [...rows[i].images, url.trim()].slice(0, imageSlots) })
   }
 
-  const issuesFor = (si, i) => [
-    ...(result?.duplicates || []).filter((d) => d.section === si && d.row === i).map((d) => ({ dup: true, message: d.message })),
-    ...(result?.problems || []).filter((p) => p.section === si && p.row === i).map((p) => ({ dup: false, message: p.message })),
+  const issuesFor = (i) => [
+    ...(result?.duplicates || []).filter((d) => d.row === i).map((d) => ({ dup: true, message: d.message })),
+    ...(result?.problems || []).filter((p) => p.row === i).map((p) => ({ dup: false, message: p.message })),
   ]
-  const sectionIssues = (si) => (result?.duplicates || []).concat(result?.problems || []).filter((x) => x.section === si && x.row === undefined)
 
   const ready = template && chosen.length > 0 && category
-  const totalSarees = chosen.reduce((n, a) => n + rowsOf(a.id).length, 0)
   const save = async () => {
     if (!ready) return toast('Choose the platform, at least one seller account and the saree category first.', 'error')
     setSaving(true)
@@ -153,14 +145,12 @@ export default function NewCatalogue() {
     try {
       const made = await builderApi.generateAll({
         templateId, categoryId,
-        sections: chosen.map((a) => ({
-          accountId: a.id,
-          rows: rowsOf(a.id).map(({ sku, productName, price, mrp, images, extra }) => ({ sku, productName, price, mrp, images, extra })),
-        })),
+        accountIds: chosen.map((a) => a.id),
+        rows: rows.map(({ sku, productName, price, mrp, images, extra }) => ({ sku, productName, price, mrp, images, extra })),
       })
       toast(`${made.length} file${made.length === 1 ? '' : 's'} ready: ${made.map((b) => `${b.account.label} (${b.rows.length})`).join(', ')}. Downloading…`, 'success', 'All clear')
       download(made.length === 1 ? builderApi.batchFileUrl(made[0].id) : builderApi.zipUrl(made.map((b) => b.id)))
-      setRowsBy({})
+      setRowsState([blankRow()])
       loadBatches()
     } catch (err) {
       const data = err.response?.data
@@ -169,9 +159,9 @@ export default function NewCatalogue() {
         toast(data.error.message, 'error', 'Nothing was made')
       } else {
         const { message, fields } = apiError(err)
-        // Field errors from the form check look like "sections.1.rows.2.price".
-        const rowErrors = Object.entries(fields || {}).map(([k, v]) => [/^sections\.(\d+)\.rows\.(\d+)/.exec(k), v]).filter(([m]) => m)
-        if (rowErrors.length) setResult({ problems: rowErrors.map(([m, v]) => ({ section: Number(m[1]), row: Number(m[2]), message: v })), duplicates: [] })
+        // Field errors from the form check look like "rows.2.price".
+        const rowErrors = Object.entries(fields || {}).map(([k, v]) => [/^rows\.(\d+)/.exec(k), v]).filter(([m]) => m)
+        if (rowErrors.length) setResult({ problems: rowErrors.map(([m, v]) => ({ row: Number(m[1]), message: v })), duplicates: [] })
         toast(message, 'error', 'Not saved')
       }
     } finally {
@@ -254,7 +244,7 @@ export default function NewCatalogue() {
       </div>
 
       <div className="mb-3 flex items-center justify-between">
-        <h2 className="font-semibold text-slate-900">4. Sarees <span className="font-normal text-slate-500">({totalSarees})</span></h2>
+        <h2 className="font-semibold text-slate-900">4. Sarees <span className="font-normal text-slate-500">({rows.length})</span></h2>
         {template && <span className="text-xs text-slate-500">Up to {template.maxRows} per file</span>}
       </div>
 
@@ -268,46 +258,38 @@ export default function NewCatalogue() {
         </div>
       )}
 
-      {chosen.length === 0 && <div className="card p-6 text-center text-sm text-slate-500">Choose at least one seller account above.</div>}
-
-      {chosen.map((acc, si) => {
-        const aid = acc.id
-        const rows = rowsOf(aid)
-        const sectionHasIssues = rows.some((_, i) => issuesFor(si, i).length) || sectionIssues(si).length
-        return (
-      <section key={aid} className={`mb-8 rounded-2xl border p-4 ${sectionHasIssues ? 'border-red-300 bg-red-50/30' : 'border-slate-200 bg-slate-50/60'}`}>
-      <div className="mb-3 flex items-center gap-2">
-        <MarketplaceTag marketplace={acc.marketplace} />
-        <h3 className="font-semibold text-slate-900">{acc.storeName}</h3>
-        <span className="text-sm text-slate-500">· {rows.length} saree{rows.length === 1 ? '' : 's'} · its own file</span>
-      </div>
+      {chosen.length > 1 && (
+        <p className="mb-3 text-sm text-slate-600">
+          These sarees go to <b>{chosen.map((a) => a.storeName).join(' and ')}</b> with the same SKUs. Each account gets its own file with its own details.
+        </p>
+      )}
       <div className="space-y-4">
         {rows.map((r, i) => {
-          const issues = issuesFor(si, i)
+          const issues = issuesFor(i)
           return (
             <div key={r.key} className={`card p-4 ${issues.length ? 'border-red-300 ring-1 ring-red-200' : ''}`}>
               <div className="mb-3 flex items-center justify-between">
                 <p className="text-sm font-semibold text-slate-700">Saree {i + 1}</p>
                 {rows.length > 1 && (
-                  <button className="btn-ghost px-2 text-slate-400 hover:text-red-600" onClick={() => setRows(aid, (rs) => rs.filter((_, j) => j !== i))} aria-label={`Remove saree ${i + 1}`}>
+                  <button className="btn-ghost px-2 text-slate-400 hover:text-red-600" onClick={() => setRows((rs) => rs.filter((_, j) => j !== i))} aria-label={`Remove saree ${i + 1}`}>
                     <Trash2 className="h-4 w-4" />
                   </button>
                 )}
               </div>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                <div><label className="label">SKU</label><input className="input" value={r.sku} onChange={(e) => setRow(aid, i, { sku: e.target.value })} placeholder="e.g. NEW MORLO - BLUE 004" /></div>
-                <div className="lg:col-span-3"><label className="label">Product name</label><input className="input" value={r.productName} onChange={(e) => setRow(aid, i, { productName: e.target.value })} placeholder="e.g. Royal Peacock Motif & Floral Border Saree" /></div>
-                <div><label className="label">Selling price (₹)</label><input className="input" inputMode="decimal" value={r.price} onChange={(e) => setRow(aid, i, { price: e.target.value })} /></div>
-                <div><label className="label">MRP (₹)</label><input className="input" inputMode="decimal" value={r.mrp} onChange={(e) => setRow(aid, i, { mrp: e.target.value })} /></div>
+                <div><label className="label">SKU</label><input className="input" value={r.sku} onChange={(e) => setRow(i, { sku: e.target.value })} placeholder="e.g. NEW MORLO - BLUE 004" /></div>
+                <div className="lg:col-span-3"><label className="label">Product name</label><input className="input" value={r.productName} onChange={(e) => setRow(i, { productName: e.target.value })} placeholder="e.g. Royal Peacock Motif & Floral Border Saree" /></div>
+                <div><label className="label">Selling price (₹)</label><input className="input" inputMode="decimal" value={r.price} onChange={(e) => setRow(i, { price: e.target.value })} /></div>
+                <div><label className="label">MRP (₹)</label><input className="input" inputMode="decimal" value={r.mrp} onChange={(e) => setRow(i, { mrp: e.target.value })} /></div>
                 {extraColumns.map((c) => (
                   <div key={c.header}><label className="label">{c.hasFormula ? `${c.header} (₹)` : c.header}{c.required && <span className="text-red-500"> *</span>}</label>
                     {c.hasFormula ? (
                       // Typed per saree; left empty, the template works it out (Meesho: selling price - 28).
                       <input className="input" inputMode="decimal" value={r.extra[c.header] || ''}
                         placeholder={Number(r.price) > 28 ? `Auto: ${Number(r.price) - 28}` : 'Auto'}
-                        onChange={(e) => { setExtra(aid, i, c.header, e.target.value); setResult(null) }} />
+                        onChange={(e) => { setExtra(i, c.header, e.target.value); setResult(null) }} />
                     ) : (
-                      <FieldInput compact column={c} value={r.extra[c.header]} onChange={(v) => { setExtra(aid, i, c.header, v); setResult(null) }} />
+                      <FieldInput compact column={c} value={r.extra[c.header]} onChange={(v) => { setExtra(i, c.header, v); setResult(null) }} />
                     )}
                   </div>
                 ))}
@@ -318,7 +300,7 @@ export default function NewCatalogue() {
                   {r.images.map((url, k) => (
                     <div key={url + k} className="relative h-20 w-16 overflow-hidden rounded-lg border border-slate-200 bg-slate-50">
                       <img src={url} alt="" className="h-full w-full object-cover" onError={(e) => { e.currentTarget.style.opacity = 0.2 }} />
-                      <button className="absolute top-0.5 right-0.5 rounded-full bg-white/90 p-0.5 text-slate-600 shadow hover:text-red-600" onClick={() => setRow(aid, i, { images: r.images.filter((_, j) => j !== k) })} aria-label="Remove photo">
+                      <button className="absolute top-0.5 right-0.5 rounded-full bg-white/90 p-0.5 text-slate-600 shadow hover:text-red-600" onClick={() => setRow(i, { images: r.images.filter((_, j) => j !== k) })} aria-label="Remove photo">
                         <X className="h-3 w-3" />
                       </button>
                     </div>
@@ -326,12 +308,12 @@ export default function NewCatalogue() {
                   {r.images.length < imageSlots && (
                     <>
                       <input type="file" multiple accept="image/jpeg,image/png,image/webp" className="hidden" ref={(el) => { fileInputs.current[r.key] = el }}
-                        onChange={(e) => { addPhotos(aid, i, e.target.files); e.target.value = '' }} />
+                        onChange={(e) => { addPhotos(i, e.target.files); e.target.value = '' }} />
                       <button className="btn-secondary h-20" disabled={uploadingRow !== null || !photoHosting?.configured} onClick={() => fileInputs.current[r.key]?.click()}
                         title={photoHosting?.configured ? '' : 'Add your Cloudinary keys in Settings first'}>
-                        {uploadingRow === `${aid}:${i}` ? <Spinner className="h-4 w-4" /> : <ImagePlus className="h-4 w-4" />} {uploadingRow === `${aid}:${i}` ? 'Uploading…' : 'Add photos'}
+                        {uploadingRow === i ? <Spinner className="h-4 w-4" /> : <ImagePlus className="h-4 w-4" />} {uploadingRow === i ? 'Uploading…' : 'Add photos'}
                       </button>
-                      <button className="btn-ghost h-20 text-xs" onClick={() => pasteLink(aid, i)}><Link2 className="h-4 w-4" /> Paste link</button>
+                      <button className="btn-ghost h-20 text-xs" onClick={() => pasteLink(i)}><Link2 className="h-4 w-4" /> Paste link</button>
                     </>
                   )}
                 </div>
@@ -346,10 +328,7 @@ export default function NewCatalogue() {
         })}
       </div>
 
-      <button className="btn-secondary mt-4" onClick={() => setRows(aid, (rs) => [...rs, blankRow()])}><Plus className="h-4 w-4" /> Add another saree for {acc.storeName}</button>
-      </section>
-        )
-      })}
+      <button className="btn-secondary mt-4" onClick={() => setRows((rs) => [...rs, blankRow()])}><Plus className="h-4 w-4" /> Add another saree</button>
 
       <div className="fixed right-0 bottom-0 left-0 z-30 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur lg:left-64">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">

@@ -131,22 +131,28 @@ export async function uploadImages(req, res) {
 }
 
 // ---- Several accounts of one platform at once ------------------------------------------------------
-// body: { templateId, categoryId, sections: [{ accountId, rows }] }. Each account has its own sarees.
-// Every SKU and photo of every section is checked against all accounts and against each other;
-// any clash blocks everything. When all is clear, one file per account is made.
+// body: { templateId, categoryId, accountIds, rows }. One list of sarees goes to every chosen account,
+// with the same SKUs (one SKU per saree across all platforms and accounts).
+// Every SKU and photo is checked against everything already in ANY account and against the other rows;
+// the same saree going to several chosen accounts in this batch is not a clash. Any clash blocks everything.
+// When all is clear, one file per account is made, each with that account's own details.
 
 async function runChecksAll(body) {
-  const ids = body.sections.map((s) => s.accountId)
-  if (new Set(ids).size !== ids.length) throw ApiError.badRequest('Each account can be chosen only once.')
   const contexts = []
-  for (const s of body.sections) contexts.push(await loadContext({ templateId: body.templateId, categoryId: body.categoryId, accountId: s.accountId }))
+  for (const accountId of body.accountIds) contexts.push(await loadContext({ templateId: body.templateId, categoryId: body.categoryId, accountId }))
+  const seen = new Set()
   const problems = []
-  const flat = []
-  body.sections.forEach((s, si) => {
-    for (const p of checkRows(contexts[si].template, contexts[si].sources, s.rows)) problems.push({ ...p, section: si })
-    s.rows.forEach((r, ri) => flat.push({ ...r, where: `${contexts[si].account.label}, saree ${ri + 1}`, _s: si, _r: ri }))
-  })
-  const duplicates = (await findDuplicates(flat)).map((d) => ({ ...d, section: flat[d.row]._s, row: flat[d.row]._r }))
+  for (const ctx of contexts) {
+    for (const p of checkRows(ctx.template, ctx.sources, body.rows)) {
+      // Account details differ per account: say which account a missing one belongs to.
+      const message = p.source === 'account' ? `${ctx.account.label}: ${p.message}` : p.message
+      const key = `${p.row}|${p.field}|${message}`
+      if (seen.has(key)) continue
+      seen.add(key)
+      problems.push({ ...p, message })
+    }
+  }
+  const duplicates = await findDuplicates(body.rows)
   return { contexts, problems, duplicates, ok: problems.length === 0 && duplicates.length === 0 }
 }
 
@@ -169,16 +175,15 @@ export async function generateAll(req, res) {
   const template = await PlatformTemplate.findById(req.body.templateId).select('+file')
   // Build every file first, so a problem with one account makes nothing at all.
   const files = []
-  for (const [si, s] of req.body.sections.entries()) {
+  for (const ctx of contexts) {
     try {
-      files.push(await buildFile(template, template.file, contexts[si].sources, s.rows))
+      files.push(await buildFile(template, template.file, ctx.sources, req.body.rows))
     } catch (err) {
-      throw ApiError.badRequest(`${contexts[si].account.label}: ${err.message}`)
+      throw ApiError.badRequest(`${ctx.account.label}: ${err.message}`)
     }
   }
   const batches = []
-  for (const [si, s] of req.body.sections.entries()) {
-    const { account, category } = contexts[si]
+  for (const [i, { account, category }] of contexts.entries()) {
     const batchCode = `NC-${await nextSequence('catalogue-batch', 3000)}`
     const batch = await CatalogueBatch.create({
       batchCode,
@@ -186,13 +191,13 @@ export async function generateAll(req, res) {
       account: account._id,
       category: category._id,
       template: template._id,
-      rows: s.rows.map((r) => ({ ...r, skuKey: skuKey(r.sku), extra: toMap(r.extra) })),
+      rows: req.body.rows.map((r) => ({ ...r, skuKey: skuKey(r.sku), extra: toMap(r.extra) })),
       fileName: `${safeName(`${batchCode} ${account.label} ${category.name}`)}.xlsx`,
-      file: files[si],
+      file: files[i],
       createdBy: req.user._id,
     })
     await AccountCatalogue.insertMany(
-      s.rows.map((r) => ({ account: account._id, marketplace: account.marketplace, sellerSku: r.sku, sellerSkuKey: skuKey(r.sku), title: r.productName, status: 'Pending', source: 'app' })),
+      req.body.rows.map((r) => ({ account: account._id, marketplace: account.marketplace, sellerSku: r.sku, sellerSkuKey: skuKey(r.sku), title: r.productName, status: 'Pending', source: 'app' })),
     )
     batches.push(serializeBatch(batch, { account, category, template }))
   }

@@ -218,43 +218,40 @@ test('Wrong/Defective Returns Price is typed per saree; older templates switch t
   assert.equal(await PlatformTemplate.applyRowFormulaDefaults(), 0)
 })
 
-test('several accounts at once: checked together, one file per account, or nothing at all', async () => {
-  const { a1, a2, t, cat } = await setup()
-  const base = { templateId: t.id, categoryId: cat.id }
+test('several accounts at once: one list of sarees, same SKUs in every chosen account, one file per account', async () => {
+  const { a1, a2, f1, t, cat } = await setup()
+  const base = { templateId: t.id, categoryId: cat.id, accountIds: [a1.id, a2.id] }
 
-  // The same SKU in two accounts' sections blocks everything.
-  let res = await agent.post('/api/catalogue-builder/generate-all').send({ ...base, sections: [
-    { accountId: a1.id, rows: [saree(1), saree(2)] },
-    { accountId: a2.id, rows: [{ ...saree(2), images: [] }, saree(3)] },
-  ] })
+  // The same saree going to both chosen accounts is not a clash.
+  let res = await agent.post('/api/catalogue-builder/check-all').send({ ...base, rows: [saree(1), saree(2)] })
+  assert.equal(res.body.ok, true, JSON.stringify(res.body))
+
+  // A SKU already in any account (here the Flipkart one) blocks everything.
+  const AccountCatalogue = (await import('../src/models/AccountCatalogue.js')).default
+  await AccountCatalogue.create({ account: f1.id, marketplace: 'Flipkart', sellerSku: saree(2).sku, source: 'imported' })
+  res = await agent.post('/api/catalogue-builder/generate-all').send({ ...base, rows: [saree(1), saree(2)] })
   assert.equal(res.status, 409)
-  const dup = res.body.duplicates.find((d) => d.kind === 'sku')
-  assert.deepEqual([dup.section, dup.row], [1, 0])
-  assert.match(dup.message, /Meesho Store 1, saree 2/)
-  assert.ok(res.body.problems.some((p) => p.section === 1 && p.row === 0 && p.field === 'Image 1 (Front)'))
+  assert.deepEqual(res.body.duplicates.map((d) => [d.row, d.kind, d.accounts]), [[1, 'sku', ['FK Store']]])
   assert.equal((await agent.get('/api/catalogue-builder/batches')).body.batches.length, 0)
 
-  // The same photo across accounts blocks too.
-  res = await agent.post('/api/catalogue-builder/check-all').send({ ...base, sections: [
-    { accountId: a1.id, rows: [saree(1)] },
-    { accountId: a2.id, rows: [{ ...saree(4), images: saree(1).images }] },
-  ] })
-  assert.equal(res.body.ok, false)
-  assert.ok(res.body.duplicates.some((d) => d.kind === 'photo' && d.section === 1))
+  // Repeats inside the list are clashes; a missing account detail names the account.
+  await agent.put(`/api/templates/${t.id}/accounts/${a2.id}`).send({ values: { 'Manufacturer Name': '' } })
+  res = await agent.post('/api/catalogue-builder/check-all').send({ ...base, rows: [saree(3), { ...saree(3), images: saree(4).images }, { ...saree(5), images: saree(3).images }] })
+  const kinds = res.body.duplicates.map((d) => `${d.row}:${d.kind}`)
+  assert.ok(kinds.includes('1:sku'))
+  assert.ok(kinds.includes('2:photo'))
+  assert.ok(res.body.problems.some((p) => p.message.startsWith('Meesho Store 2: Manufacturer Name')))
+  await agent.put(`/api/templates/${t.id}/accounts/${a2.id}`).send({ values: accountValues })
 
-  // An account chosen twice is refused.
-  res = await agent.post('/api/catalogue-builder/check-all').send({ ...base, sections: [{ accountId: a1.id, rows: [saree(1)] }, { accountId: a1.id, rows: [saree(2)] }] })
-  assert.equal(res.status, 400)
+  // An account chosen twice, or a Flipkart account with a Meesho template, is refused.
+  assert.equal((await agent.post('/api/catalogue-builder/check-all').send({ ...base, accountIds: [a1.id, a1.id], rows: [saree(1)] })).status, 400)
+  assert.equal((await agent.post('/api/catalogue-builder/check-all').send({ ...base, accountIds: [a1.id, f1.id], rows: [saree(1)] })).status, 400)
 
-  // All clear: one file per account, and both can be downloaded as one zip.
-  res = await agent.post('/api/catalogue-builder/generate-all').send({ ...base, sections: [
-    { accountId: a1.id, rows: [saree(1), saree(2)] },
-    { accountId: a2.id, rows: [saree(3)] },
-  ] })
+  // All clear: one file per account with the same sarees, and both as one zip.
+  res = await agent.post('/api/catalogue-builder/generate-all').send({ ...base, rows: [saree(1), saree(3)] })
   assert.equal(res.status, 201, JSON.stringify(res.body))
-  assert.equal(res.body.batches.length, 2)
-  assert.deepEqual(res.body.batches.map((b) => b.rows.length), [2, 1])
   assert.deepEqual(res.body.batches.map((b) => b.account.id), [a1.id, a2.id])
+  assert.deepEqual(res.body.batches.map((b) => b.rows.map((r) => r.sku)), [[saree(1).sku, saree(3).sku], [saree(1).sku, saree(3).sku]])
   const zip = await agent.get(`/api/catalogue-builder/batches/zip?ids=${res.body.batches.map((b) => b.id).join(',')}`).buffer(true).parse((r, cb) => {
     const chunks = []
     r.on('data', (c) => chunks.push(c))
@@ -264,7 +261,7 @@ test('several accounts at once: checked together, one file per account, or nothi
   const JSZip = (await import('jszip')).default
   assert.equal(Object.keys((await JSZip.loadAsync(zip.body)).files).length, 2)
 
-  // Now those SKUs are taken in every account.
-  res = await agent.post('/api/catalogue-builder/check-all').send({ ...base, sections: [{ accountId: a2.id, rows: [{ ...saree(1), images: ['https://x.test/new.jpg'] }] }] })
+  // Afterwards those SKUs exist, so a new catalogue can't use them in any account.
+  res = await agent.post('/api/catalogue-builder/check-all').send({ ...base, accountIds: [a2.id], rows: [{ ...saree(1), images: ['https://x.test/new.jpg'] }] })
   assert.equal(res.body.ok, false)
 })

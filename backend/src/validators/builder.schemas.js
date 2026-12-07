@@ -40,18 +40,16 @@ export const builderSchema = z.object({
   rows: z.array(builderRowSchema).min(1, 'Add at least one saree').max(500, 'At most 500 sarees at a time'),
 })
 
+// Several accounts of one platform, one shared list of sarees (the same SKU goes to every chosen account).
 export const builderAllSchema = z.object({
   templateId: objectId,
   categoryId: objectId,
-  sections: z
-    .array(
-      z.object({
-        accountId: objectId,
-        rows: z.array(builderRowSchema).min(1, 'Add at least one saree for each account').max(500, 'At most 500 sarees per account'),
-      }),
-    )
-    .min(1, 'Choose at least one account')
-    .max(10),
+  accountIds: z
+    .array(objectId)
+    .min(1, 'Choose at least one seller account')
+    .max(10)
+    .refine((ids) => new Set(ids).size === ids.length, { message: 'Each account can be chosen only once' }),
+  rows: z.array(builderRowSchema).min(1, 'Add at least one saree').max(500, 'At most 500 sarees at a time'),
 })
 
 export const cloudinarySchema = z.object({
