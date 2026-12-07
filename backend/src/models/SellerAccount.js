@@ -16,6 +16,9 @@ const sellerAccountSchema = new mongoose.Schema(
     status: { type: String, enum: ACCOUNT_STATUSES, default: 'active', index: true },
     connection: { type: String, enum: CONNECTION_STATES, default: 'csv_only' },
     notes: { type: String, trim: true, maxlength: 1000, default: '' },
+    // Details this account always puts in its listings (brand, manufacturer/packer address, ...),
+    // keyed by the template column header they fill.
+    listingDefaults: { type: Map, of: String, default: {} },
     lastSync: { type: Date, default: null },
     lastCheckedAt: { type: Date, default: null },
 
@@ -50,6 +53,7 @@ sellerAccountSchema.methods.toPublic = function toPublic() {
     status: this.status,
     connection: this.connection,
     notes: this.notes,
+    listingDefaults: Object.fromEntries(this.listingDefaults || []),
     lastSync: this.lastSync,
     lastCheckedAt: this.lastCheckedAt,
     credentials: {
