@@ -68,3 +68,39 @@ test('cleans folder paths pasted from Explorer or Finder', () => {
   assert.equal(cleanFolderPath('/Users/me/My\\ Drive/photos/ '), '/Users/me/My Drive/photos')
   assert.equal(cleanFolderPath('/'), '/')
 })
+
+test('fixes a pasted Atlas string whose password has special characters', async () => {
+  const { normalizeUri, describeUriProblem } = await import('../src/config/mongoUri.js')
+  const host = 'catalogue.krcn8hb.mongodb.net'
+  // The bare form Atlas gives out, with a plain password, is left alone (the database name is added later).
+  const bare = `mongodb+srv://trendsphere:abc123@${host}/`
+  assert.deepEqual(normalizeUri(` "${bare}" `), { uri: bare, changes: [] })
+  assert.equal(withDefaultDatabase(bare), `mongodb+srv://trendsphere:abc123@${host}/catalogue_manager`)
+  assert.equal(describeUriProblem(bare), '')
+
+  // A raw @ / : # % in the password ("Invalid connection string" from MongoDB) gets URL-encoded.
+  const r = normalizeUri(`mongodb+srv://trendsphere:p@ss/w:rd#1%@${host}/?retryWrites=true&w=majority`)
+  assert.equal(r.uri, `mongodb+srv://trendsphere:${encodeURIComponent('p@ss/w:rd#1%')}@${host}/?retryWrites=true&w=majority`)
+  assert.equal(r.changes.length, 1)
+  assert.ok(!redactUri(`mongodb+srv://u:p@ss/x@${host}/`).includes('ss/x'))
+
+  // Already-encoded passwords and the <db_password> placeholder are kept; leftover < > are removed.
+  const enc = `mongodb+srv://u:p%40ss@${host}/`
+  assert.equal(normalizeUri(enc).uri, enc)
+  assert.equal(normalizeUri(atlas).uri, atlas)
+  assert.equal(normalizeUri(`mongodb+srv://u:<abc>@${host}/`).uri, `mongodb+srv://u:abc@${host}/`)
+  assert.equal(normalizeUri(`mongodb+srv://u:abc@${host}/\n`).uri, `mongodb+srv://u:abc@${host}/`)
+
+  assert.match(describeUriProblem('https://cloud.mongodb.com'), /must start with/)
+  assert.match(describeUriProblem('mongodb+srv://u:p@'), /cluster address/)
+  assert.match(describeUriProblem(`mongodb+srv://u:p@${host}:27017/`), /port/)
+  assert.match(describeUriProblem('mongodb+srv://u:p@catalogue/'), /not a full Atlas address/)
+})
+
+test('a malformed string gets a specific hint, not the network checklist', async () => {
+  const { connectionHelp } = await import('../src/config/db.js')
+  const err = Object.assign(new Error('Invalid connection string'), { name: 'MongoParseError' })
+  const help = connectionHelp(atlas, err).join('\n')
+  assert.match(help, /not written correctly/)
+  assert.doesNotMatch(help, /Network Access/)
+})

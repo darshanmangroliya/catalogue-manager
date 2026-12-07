@@ -7,14 +7,14 @@ import readline from 'node:readline/promises'
 import mongoose from 'mongoose'
 import env from '../config/env.js'
 import { connectOptions, connectionHelp } from '../config/db.js'
-import { LOCAL_URI, isLocalUri, redactUri, withDefaultDatabase } from '../config/mongoUri.js'
+import { LOCAL_URI, isLocalUri, normalizeUri, redactUri, withDefaultDatabase } from '../config/mongoUri.js'
 import { assertTargetEmpty, copyDatabase, describeDatabase } from '../services/dbCopy.service.js'
 
 const FREE_TIER_BYTES = 512 * 1024 * 1024
 const mb = (bytes) => `${(bytes / 1024 / 1024).toFixed(1)} MB`
 
-const sourceUri = process.env.SOURCE_MONGODB_URI || LOCAL_URI
-const targetUri = env.MONGODB_URI
+const sourceUri = normalizeUri(process.env.SOURCE_MONGODB_URI || LOCAL_URI).uri
+const targetUri = normalizeUri(env.MONGODB_URI).uri
 
 async function open(uri, label) {
   try {

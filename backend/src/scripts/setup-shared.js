@@ -12,6 +12,8 @@ import mongoose from 'mongoose'
 import { connectOptions, connectionHelp } from '../config/db.js'
 import {
   LOCAL_URI,
+  describeUriProblem,
+  normalizeUri,
   fillPassword,
   hasPasswordPlaceholder,
   isAtlasUri,
@@ -70,10 +72,15 @@ async function chooseDatabase(currentUri) {
 
   console.log('\nIn Atlas: Database (Clusters) > Connect > Drivers. Copy the connection string that starts with mongodb+srv://')
   for (;;) {
-    let uri = (await ask('Paste the connection string here (or press Enter to cancel): ')).replace(/^(['"])(.*)\1$/, '$2').trim()
-    if (!uri) return null
-    if (!isValidMongoUri(uri)) {
-      console.log('That does not look like a MongoDB connection string. It should start with mongodb+srv:// or mongodb://')
+    const pasted = await ask('Paste the connection string here (or press Enter to cancel): ')
+    if (!pasted) return null
+    const { uri: cleaned, changes } = normalizeUri(pasted)
+    let uri = cleaned
+    for (const c of changes) console.log(`(Fixed: ${c}.)`)
+    const problem = describeUriProblem(uri) || (isValidMongoUri(uri) ? '' : 'It is not a valid MongoDB connection string.')
+    if (problem) {
+      console.log(`That connection string is not written correctly: ${problem}`)
+      console.log('Copy it again from Atlas: Database (Clusters) > Connect > Drivers.')
       continue
     }
     if (hasPasswordPlaceholder(uri)) {

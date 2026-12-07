@@ -1,5 +1,5 @@
 import mongoose from 'mongoose'
-import { databaseNameFromUri, DEFAULT_DB_NAME, isAtlasUri, isLocalUri, redactUri } from './mongoUri.js'
+import { databaseNameFromUri, DEFAULT_DB_NAME, isAtlasUri, isLocalUri, normalizeUri, redactUri } from './mongoUri.js'
 
 mongoose.set('strictQuery', true)
 
@@ -22,6 +22,14 @@ export function connectionHelp(uri, err) {
     ]
   }
   const tips = []
+  if (err?.name === 'MongoParseError' || /Invalid connection string|unescaped characters|Invalid scheme|URI must include|URI contained/i.test(msg)) {
+    return [
+      'The connection string is not written correctly, so MongoDB did not even try to connect.',
+      `  Problem: ${redactUri(msg)}`,
+      '  Fix: copy it again from Atlas (Connect > Drivers) and run  npm run setup:shared . If your password has',
+      '  special characters (@ : / # %), paste the string with <db_password> left in and type the password when asked.',
+    ]
+  }
   if (/querySrv|ENOTFOUND|EREFUSED|ECONNREFUSED.*_mongodb\._tcp/i.test(msg)) {
     tips.push(
       'Your internet connection could not look up the Atlas address (a DNS problem, common with some home routers).',
@@ -47,7 +55,9 @@ export function connectionHelp(uri, err) {
   return tips
 }
 
-export async function connectDB(uri) {
+export async function connectDB(rawUri) {
+  // A password typed into backend/.env with a raw @ : / # or % in it is URL-encoded here instead of failing.
+  const uri = normalizeUri(rawUri).uri
   try {
     await mongoose.connect(uri, connectOptions(uri))
     const { host, name } = mongoose.connection
