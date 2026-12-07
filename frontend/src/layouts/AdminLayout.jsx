@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
   LayoutDashboard, Store, Package, PlusSquare, Layers, UploadCloud, ScanSearch, History, Settings,
-  Menu, X, Bell, LogOut, ChevronDown, Search, ListChecks,
+  Menu, X, Bell, LogOut, ChevronDown, Search, ListChecks, Tags,
 } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
@@ -16,6 +16,7 @@ const nav = [
       { to: '/products', label: 'Products', icon: Package },
       { to: '/catalogues/new', label: 'Create Catalogue', icon: PlusSquare },
       { to: '/catalogues', label: 'Catalogues', icon: Layers, end: true },
+      { to: '/categories', label: 'Saree Categories', icon: Tags },
     ],
   },
   {

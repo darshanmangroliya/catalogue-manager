@@ -13,6 +13,7 @@ import DuplicateDetection from './pages/DuplicateDetection.jsx'
 import ExistingListings from './pages/ExistingListings.jsx'
 import UploadHistory from './pages/UploadHistory.jsx'
 import Settings from './pages/Settings.jsx'
+import SareeCategories from './pages/SareeCategories.jsx'
 import NotFound from './pages/NotFound.jsx'
 
 function RequireAuth({ children }) {
@@ -39,6 +40,7 @@ export default function App() {
         <Route path="/catalogues/new" element={<CreateCatalogue />} />
         <Route path="/catalogues/:id/edit" element={<CreateCatalogue />} />
         <Route path="/catalogues" element={<Catalogues />} />
+        <Route path="/categories" element={<SareeCategories />} />
         <Route path="/bulk-upload" element={<BulkUpload />} />
         <Route path="/duplicates" element={<DuplicateDetection />} />
         <Route path="/listings" element={<ExistingListings />} />
