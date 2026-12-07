@@ -18,7 +18,7 @@ Each template column is tagged with where its value comes from: `row`, `account`
 
 For each saree row, values are merged in this order (later wins):
 
-0. global defaults, the same on every account and both platforms (GST 5%, Net weight 495 g)
+0. global defaults, the same on every account and both platforms (GST 5%, HSN 5407, Net weight 495 g)
 1. template `fixed` values
 2. seller account `listingDefaults`
 3. saree category preset for that template
@@ -45,7 +45,9 @@ presses Save again. Only a fully clear batch moves on to file generation.
 
 Product Details > Price, Size and Inventory: GST (5), HSN Code (5407), Net Weight in grams (495),
 Style code / Product ID (optional, e.g. "NEW MORLO - BLUE 004"), Product Name (required).
-GST and Net weight are the same for all accounts on both platforms.
+GST, HSN and Net weight are the same for all accounts and categories on both platforms.
+
+Per-saree row: SKU (also used as Meesho's Style code / Product ID), Product Name, images, MRP, selling price.
 
 ## Waiting on
 
