@@ -1,11 +1,12 @@
 import { useState } from 'react'
-import { NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
   LayoutDashboard, Store, Package, PlusSquare, Layers, UploadCloud, ScanSearch, History, Settings,
   Menu, X, Bell, LogOut, ChevronDown, Search, ListChecks,
 } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
+import ErrorBoundary from '../components/ErrorBoundary.jsx'
 
 const nav = [
   { section: 'Overview', items: [{ to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard }] },
@@ -80,6 +81,7 @@ const notifications = []
 export default function AdminLayout() {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
+  const { pathname } = useLocation()
   const [mobileOpen, setMobileOpen] = useState(false)
   const [menu, setMenu] = useState(null) // 'notif' | 'user' | null
   const [q, setQ] = useState('')
@@ -185,7 +187,9 @@ export default function AdminLayout() {
           </div>
         </header>
         <main className="mx-auto max-w-7xl p-4 sm:p-6" onClick={() => menu && setMenu(null)}>
-          <Outlet />
+          <ErrorBoundary resetKey={pathname}>
+            <Outlet />
+          </ErrorBoundary>
         </main>
       </div>
     </div>

@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Plus, Pencil, Eye, Store, Mail, Phone, MapPin, FileText, PlugZap, Info, KeyRound, ShieldCheck, Trash2, RefreshCw } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import { useToast } from '../context/ToastContext.jsx'
@@ -13,6 +14,7 @@ import SearchInput from '../components/ui/SearchInput.jsx'
 import EmptyState from '../components/ui/EmptyState.jsx'
 import { formatDate, formatDateTime } from '../utils/format.js'
 import { apiError } from '../api/client.js'
+import { listingsApi } from '../api/listings.js'
 
 const connectionInfo = {
   csv_only: { label: 'CSV / Excel export', cls: 'text-sky-700 bg-sky-50', dot: 'bg-sky-500' },
@@ -201,7 +203,7 @@ function CredentialsPanel({ account, onSave, onRemove }) {
 
 export default function SellerAccounts() {
   const {
-    accounts, accountsLoading, accountsError, reloadAccounts, catalogues,
+    accounts, accountsLoading, accountsError, reloadAccounts,
     addAccount, updateAccount, setAccountStatus, saveAccountCredentials, removeAccountCredentials, checkAccountConnection,
   } = useApp()
   const toast = useToast()
@@ -217,7 +219,27 @@ export default function SellerAccounts() {
     .filter((a) => tab === 'All' || a.marketplace === tab)
     .filter((a) => [a.label, a.storeName, a.sellerId, a.email].join(' ').toLowerCase().includes(q.toLowerCase()))
 
-  const liveCount = (id) => catalogues.filter((c) => c.listings.some((l) => l.accountId === id && l.status === 'Uploaded')).length
+  // Listing counts per account and status, from the database. If they can't be loaded the page still works
+  // and just shows 0.
+  const [summary, setSummary] = useState([])
+  useEffect(() => {
+    let live = true
+    listingsApi.summary().then((rows) => live && setSummary(Array.isArray(rows) ? rows : [])).catch(() => live && setSummary([]))
+    return () => { live = false }
+  }, [accounts.length])
+  const countFor = (id, statuses) => summary.filter((r) => r.accountId === id && statuses.includes(r.status)).reduce((n, r) => n + r.count, 0)
+  const liveCount = (id) => countFor(id, ['Uploaded'])
+
+  // Latest listings of the account being viewed.
+  const [viewListings, setViewListings] = useState(null)
+  const viewingId = viewing?.id
+  useEffect(() => {
+    if (!viewingId) return
+    let live = true
+    setViewListings(null)
+    listingsApi.list({ account: viewingId, limit: 20 }).then((r) => live && setViewListings(r.listings || [])).catch(() => live && setViewListings([]))
+    return () => { live = false }
+  }, [viewingId])
 
   // Throws on failure so AccountForm can show the server's field errors.
   const save = async (form) => {
@@ -323,7 +345,7 @@ export default function SellerAccounts() {
                 </div>
                 <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
                   <div><dt className="text-xs text-slate-500">Seller ID</dt><dd className="font-mono text-xs text-slate-800">{a.sellerId}</dd></div>
-                  <div><dt className="text-xs text-slate-500">Live catalogues</dt><dd className="font-semibold text-slate-900">{liveCount(a.id)}</dd></div>
+                  <div><dt className="text-xs text-slate-500">Live listings</dt><dd className="font-semibold text-slate-900">{liveCount(a.id)}</dd></div>
                   <div><dt className="text-xs text-slate-500">Status</dt><dd><Badge status={a.status} /></dd></div>
                   <div><dt className="text-xs text-slate-500">Last activity</dt><dd className="text-slate-700">{a.lastSync ? formatDate(a.lastSync) : '—'}</dd></div>
                 </dl>
@@ -377,9 +399,9 @@ export default function SellerAccounts() {
             </div>
             <div className="grid grid-cols-3 gap-3">
               {[
-                ['Live', catalogues.filter((c) => c.listings.some((l) => l.accountId === viewingLive.id && l.status === 'Uploaded')).length],
-                ['Pending', catalogues.filter((c) => c.listings.some((l) => l.accountId === viewingLive.id && ['Pending', 'Processing'].includes(l.status))).length],
-                ['Failed', catalogues.filter((c) => c.listings.some((l) => l.accountId === viewingLive.id && ['Failed', 'Rejected'].includes(l.status))).length],
+                ['Live', countFor(viewingLive.id, ['Uploaded'])],
+                ['Pending', countFor(viewingLive.id, ['Pending', 'Processing'])],
+                ['Failed', countFor(viewingLive.id, ['Failed', 'Rejected'])],
               ].map(([k, v]) => (
                 <div key={k} className="rounded-lg bg-slate-50 p-3 text-center">
                   <p className="text-xl font-semibold text-slate-900">{v}</p>
@@ -388,20 +410,21 @@ export default function SellerAccounts() {
               ))}
             </div>
             <div>
-              <p className="mb-2 text-sm font-medium text-slate-700">Catalogues in this account</p>
+              <div className="mb-2 flex items-center justify-between">
+                <p className="text-sm font-medium text-slate-700">Listings in this account</p>
+                <Link to={`/listings?account=${viewingLive.id}`} className="text-xs font-medium text-indigo-600 hover:underline">Open all / import CSV</Link>
+              </div>
               <div className="max-h-48 overflow-y-auto rounded-lg border border-slate-200">
-                {!catalogues.some((c) => c.listings.some((l) => l.accountId === viewingLive.id)) && (
-                  <p className="px-3 py-4 text-center text-xs text-slate-500">No catalogues linked yet. Catalogues are stored in the database from Phase 3.</p>
+                {viewListings === null && <p className="flex justify-center px-3 py-4"><Spinner className="h-4 w-4 text-slate-400" /></p>}
+                {viewListings?.length === 0 && (
+                  <p className="px-3 py-4 text-center text-xs text-slate-500">No listings recorded yet. Import this account's listing CSV on the Existing Listings page.</p>
                 )}
-                {catalogues.filter((c) => c.listings.some((l) => l.accountId === viewingLive.id)).map((c) => {
-                  const l = c.listings.find((x) => x.accountId === viewingLive.id)
-                  return (
-                    <div key={c.id} className="flex items-center justify-between border-b border-slate-100 px-3 py-2 text-sm last:border-0">
-                      <span className="font-mono text-xs">{c.id} · {l.sellerSku}</span>
-                      <Badge status={l.status} />
-                    </div>
-                  )
-                })}
+                {viewListings?.map((l) => (
+                  <div key={l.id} className="flex items-center justify-between gap-2 border-b border-slate-100 px-3 py-2 text-sm last:border-0">
+                    <span className="truncate font-mono text-xs">{l.catalogue ? `${l.catalogue.catalogueCode} · ` : ''}{l.sellerSku}</span>
+                    <Badge status={l.status} />
+                  </div>
+                ))}
               </div>
             </div>
             <CredentialsPanel
