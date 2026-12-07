@@ -24,8 +24,15 @@ For each saree row, values are merged in this order (later wins):
 4. the row itself (SKU, images, MRP, selling price, and any other `row` columns)
 
 The rows are written into the stored template file from `firstDataRow`, so sheets, headers and
-dropdowns stay exactly as the platform gave them. Before download, the strict duplicate check
-(same SKU or same photo already used on that account) blocks the file.
+dropdowns stay exactly as the platform gave them.
+
+## Duplicate check on Save (whole batch)
+
+When the user presses Save, every SKU (and photo) in the batch is checked against ALL seller
+accounts, not only the one selected, and against the other rows of the same batch.
+If anything clashes, the whole batch is blocked: no file is generated for any account. The screen
+lists each clashing SKU/photo and the account(s) it is already in; the user fixes those rows and
+presses Save again. Only a fully clear batch moves on to file generation.
 
 ## Waiting on
 
