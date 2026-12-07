@@ -33,7 +33,7 @@ async function loadContext({ templateId, accountId, categoryId }, { withFile = f
 async function runChecks(body) {
   const ctx = await loadContext(body)
   const problems = checkRows(ctx.template, ctx.sources, body.rows)
-  const duplicates = await findDuplicates(body.rows)
+  const duplicates = await findDuplicates(body.rows, { marketplace: ctx.template.marketplace })
   return { ctx, problems, duplicates, ok: problems.length === 0 && duplicates.length === 0 }
 }
 
@@ -152,7 +152,7 @@ async function runChecksAll(body) {
       problems.push({ ...p, message })
     }
   }
-  const duplicates = await findDuplicates(body.rows)
+  const duplicates = await findDuplicates(body.rows, { marketplace: contexts[0].template.marketplace })
   return { contexts, problems, duplicates, ok: problems.length === 0 && duplicates.length === 0 }
 }
 

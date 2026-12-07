@@ -265,3 +265,24 @@ test('several accounts at once: one list of sarees, same SKUs in every chosen ac
   res = await agent.post('/api/catalogue-builder/check-all').send({ ...base, accountIds: [a2.id], rows: [{ ...saree(1), images: ['https://x.test/new.jpg'] }] })
   assert.equal(res.body.ok, false)
 })
+
+test('one SKU across platforms: a saree made here for Meesho may be made for Flipkart with the same SKU and photos', async () => {
+  const { a1, f1, t, cat } = await setup()
+  const made = await agent.post('/api/catalogue-builder/generate-all').send({ templateId: t.id, categoryId: cat.id, accountIds: [a1.id], rows: [saree(1)] })
+  assert.equal(made.status, 201)
+  const { findDuplicates } = await import('../src/services/catalogueBuilder.service.js')
+
+  // For Flipkart: same SKU and same photo are fine.
+  assert.deepEqual(await findDuplicates([saree(1)], { marketplace: 'Flipkart' }), [])
+  // For Meesho again: blocked (SKU and photo).
+  const again = await findDuplicates([saree(1)], { marketplace: 'Meesho' })
+  assert.deepEqual(again.map((d) => d.kind).sort(), ['photo', 'sku'])
+  // Its photo under a different SKU is still blocked, even on Flipkart.
+  assert.deepEqual((await findDuplicates([{ ...saree(9), images: saree(1).images }], { marketplace: 'Flipkart' })).map((d) => d.kind), ['photo'])
+
+  // Imported listings always block, whatever the platform.
+  const AccountCatalogue = (await import('../src/models/AccountCatalogue.js')).default
+  await AccountCatalogue.create({ account: f1.id, marketplace: 'Flipkart', sellerSku: saree(2).sku, source: 'imported' })
+  assert.equal((await findDuplicates([saree(2)], { marketplace: 'Meesho' })).length, 1)
+  assert.equal((await findDuplicates([saree(2)], { marketplace: 'Flipkart' })).length, 1)
+})
