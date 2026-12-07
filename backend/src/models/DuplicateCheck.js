@@ -11,7 +11,6 @@ const duplicateCheckSchema = new mongoose.Schema(
     summary: {
       exists: { type: Number, default: 0 },
       new: { type: Number, default: 0 },
-      possible: { type: Number, default: 0 },
     },
     results: { type: [mongoose.Schema.Types.Mixed], default: [] },
     skipped: { type: [mongoose.Schema.Types.Mixed], default: [] },

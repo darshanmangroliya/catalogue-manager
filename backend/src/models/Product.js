@@ -9,6 +9,8 @@ const productSchema = new mongoose.Schema(
     // Internal SKU, stored in capitals. Unique across the whole app; it is the main key for duplicate checks.
     sku: { type: String, required: true, trim: true, uppercase: true, match: SKU_RE },
     category: { type: String, enum: CATEGORIES, default: 'Sarees' },
+    // The user's own saree category (Jamdani, 3D, ...), set by the template-based catalogue creator.
+    sareeCategory: { type: mongoose.Schema.Types.ObjectId, ref: 'SareeCategory', default: null, index: true },
     fabric: { type: String, trim: true, default: null },
     colour: { type: String, trim: true, default: null },
     colourHex: { type: String, default: null },
@@ -47,6 +49,7 @@ productSchema.methods.toPublic = function toPublic() {
     name: this.name,
     sku: this.sku,
     category: this.category,
+    sareeCategory: this.sareeCategory ? String(this.sareeCategory) : null,
     fabric: this.fabric,
     colour: this.colour,
     colourHex: this.colourHex,

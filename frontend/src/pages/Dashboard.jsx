@@ -141,7 +141,7 @@ export default function Dashboard() {
               <ul className="space-y-2">
                 {attention.map((a) => (
                   <li key={a.id} className="flex items-center justify-between text-sm">
-                    <span>{a.label}</span>
+                    <span className="flex items-center gap-2"><MarketplaceTag marketplace={a.marketplace} short />{a.label}</span>
                     <Link to={`/listings?account=${a.id}`} className="text-red-700 hover:underline">{a.bad} failed / rejected</Link>
                   </li>
                 ))}

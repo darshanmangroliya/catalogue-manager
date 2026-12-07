@@ -146,7 +146,9 @@ test('duplicates: account-wise results (the brief example) and inactive accounts
   assert.equal(statusOf(ms2), 'Already Exists')
   assert.equal(row(res, cat.id, fk1.id).action, 'Block')
   assert.equal(row(res, cat.id, fk2.id).action, 'Allow')
-  assert.deepEqual(res.body.check.summary, { exists: 3, new: 2, possible: 0 })
+  assert.deepEqual(res.body.check.summary, { exists: 3, new: 2 })
+  assert.equal(row(res, cat.id, fk2.id).accountListings, 0)
+  assert.equal(row(res, cat.id, fk1.id).accountListings, 1)
   assert.equal(res.body.check.skipped.length, 1)
   assert.equal(res.body.check.skipped[0].accountId, off.id)
 
@@ -170,70 +172,43 @@ test('duplicates: the same Idempotency-Key returns the same run, even when sent 
   assert.equal(bad.status, 400)
 })
 
-test('duplicates: manual verification of a possible duplicate (same → links + blocks, undo, different → allows)', async () => {
+test('duplicates: SKU matching is strict (a similar SKU or title is not a duplicate)', async () => {
   const fk1 = await addAccount()
   const cat = await createCat('SR-BNR-001')
-  await importCsv(fk1.id, 'SKU,Listing ID,Title\nSR_BNR_001,LST-1,Some saree\n')
-
-  let res = await check([cat.id], [fk1.id])
-  let r = row(res, cat.id, fk1.id)
-  assert.equal(r.status, 'Possible Duplicate')
-  assert.equal(r.action, 'Review')
-  const matchKey = r.matches[0].key
-  const listingId = r.matches[0].listing.id
-
-  // Same product → the listing is linked to the catalogue, and the pair is blocked.
-  let d = await agent.post('/api/duplicates/decisions').send({ catalogueId: cat.id, accountId: fk1.id, matchKey, decision: 'same' })
-  assert.equal(d.status, 200, JSON.stringify(d.body))
-  assert.equal(d.body.result.status, 'Already Exists')
-  assert.equal(String((await AccountCatalogue.findById(listingId)).catalogue), cat.id)
-
-  // Double click: still one decision.
-  d = await agent.post('/api/duplicates/decisions').send({ catalogueId: cat.id, accountId: fk1.id, matchKey, decision: 'same' })
-  assert.equal(d.status, 409, 'the match is now hard evidence, so it is no longer a possible match')
-
-  // Undo → unlinked again and back to Possible Duplicate.
-  const { default: DuplicateDecision } = await import('../src/models/DuplicateDecision.js')
-  const decision = await DuplicateDecision.findOne({ matchKey })
-  const undo = await agent.delete(`/api/duplicates/decisions/${decision.id}`)
-  assert.equal(undo.status, 200)
-  assert.equal(undo.body.result.status, 'Possible Duplicate')
-  assert.equal((await AccountCatalogue.findById(listingId)).catalogue, null)
-
-  // Different product → allowed, marked as manual.
-  d = await agent.post('/api/duplicates/decisions').send({ catalogueId: cat.id, accountId: fk1.id, matchKey, decision: 'different', note: 'Different border' })
-  assert.equal(d.body.result.status, 'New Catalogue')
-  assert.equal(d.body.result.manual, true)
-  res = await check([cat.id], [fk1.id])
+  await importCsv(fk1.id, 'SKU,Listing ID,Title\nSR_BNR_001,LST-1,Banarasi Katan Silk Saree\n')
+  const res = await check([cat.id], [fk1.id])
   assert.equal(row(res, cat.id, fk1.id).status, 'New Catalogue')
-
-  // A match that doesn't exist.
-  const stale = await agent
-    .post('/api/duplicates/decisions')
-    .send({ catalogueId: cat.id, accountId: fk1.id, matchKey: `listing:${new mongoose.Types.ObjectId()}`, decision: 'same' })
-  assert.equal(stale.status, 409)
+  // The old decision endpoints are gone.
+  assert.equal((await agent.post('/api/duplicates/decisions').send({})).status, 404)
 })
 
-test('duplicates: image similarity flags a copied catalogue only in the account where the original is listed', async () => {
+test('duplicates: the same photo as a catalogue listed in the account blocks, only in that account', async () => {
   const [fk1, fk2] = [await addAccount(), await addAccount()]
   const original = await createCat('SR-IMG-001', 'Kanjivaram Silk Saree')
   await addImages(original.id, 3)
   await agent.post('/api/listings').send({ accountId: fk1.id, sellerSku: 'SR-IMG-001', listingId: 'LST-IMG', catalogueId: original.id })
 
+  // "Duplicate" on the Catalogues page copies the photos under a new SKU.
   const copy = (await agent.post(`/api/catalogues/${original.id}/duplicate`)).body.catalogue
   const res = await check([copy.id], [fk1.id, fk2.id])
   const r1 = row(res, copy.id, fk1.id)
-  assert.equal(r1.status, 'Possible Duplicate')
-  assert.equal(r1.matches[0].kind, 'catalogue')
-  assert.equal(r1.matches[0].catalogue.catalogueCode, original.catalogueCode)
-  assert.match(r1.matches[0].reasons[0], /Exact same photo/)
+  assert.equal(r1.status, 'Already Exists')
+  assert.equal(r1.action, 'Block')
+  assert.equal(r1.reasons[0].type, 'photo')
+  assert.match(r1.detail, new RegExp(`Same photo as ${original.catalogueCode}`))
   assert.equal(row(res, copy.id, fk2.id).status, 'New Catalogue')
 
-  // An unrelated catalogue with different photos is not flagged.
+  // A catalogue with different photos is not blocked.
   const other = await createCat('SR-IMG-900', 'Cotton Saree')
   await addImages(other.id, 2, 3)
-  const res2 = await check([other.id], [fk1.id])
-  assert.equal(row(res2, other.id, fk1.id).status, 'New Catalogue')
+  assert.equal(row(await check([other.id], [fk1.id]), other.id, fk1.id).status, 'New Catalogue')
+
+  // The original and its copy checked together for a new account: the copy is blocked there too.
+  const fk3 = await addAccount()
+  const both = await check([original.id, copy.id], [fk3.id])
+  assert.equal(row(both, original.id, fk3.id).status, 'New Catalogue')
+  assert.equal(row(both, copy.id, fk3.id).status, 'Already Exists')
+  assert.match(row(both, copy.id, fk3.id).detail, /in this same check/)
 })
 
 test('upload prevention: of 5 simultaneous reservations for one catalogue and account, exactly one succeeds', async () => {
@@ -256,14 +231,14 @@ test('upload prevention: of 5 simultaneous reservations for one catalogue and ac
   assert.equal(await AccountCatalogue.countDocuments({ account: fk1.id }), 1)
 })
 
-test('upload prevention: drafts and possible duplicates cannot be reserved', async () => {
+test('upload prevention: drafts and duplicates cannot be reserved', async () => {
   const fk1 = await addAccount()
   const draft = await createCat('SR-DRF-001')
   await assert.rejects(reserveForUpload({ catalogueId: draft.id, accountId: fk1.id }), /Only Ready catalogues/)
 
   const cat = await readyCat('SR-POS-001')
-  await importCsv(fk1.id, 'SKU\nSR_POS_001\n')
-  await assert.rejects(reserveForUpload({ catalogueId: cat.id, accountId: fk1.id }), /Possible Duplicate/)
+  await importCsv(fk1.id, 'SKU\nSR-POS-001\n')
+  await assert.rejects(reserveForUpload({ catalogueId: cat.id, accountId: fk1.id }), /Same SKU/)
 })
 
 test('listings: add, edit, link, unlink and delete; app listings are protected', async () => {

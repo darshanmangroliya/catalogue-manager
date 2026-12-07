@@ -1,0 +1,59 @@
+import { z } from './zod.js'
+import { SOURCES } from '../services/templateImport.service.js'
+
+const objectId = z.string().regex(/^[0-9a-f]{24}$/i, 'Choose one from the list')
+const values = z.record(z.string().max(200), z.string().trim().max(5000, 'Keep each value under 5000 characters'))
+
+export const updateTemplateSchema = z.object({
+  name: z.string().trim().min(1, 'Enter a name').max(120).optional(),
+  columns: z
+    .array(
+      z.object({
+        header: z.string().min(1),
+        source: z.enum(SOURCES).optional(),
+        fixedValue: z.string().trim().max(5000).optional(),
+        hidden: z.boolean().optional(),
+      }),
+    )
+    .max(500)
+    .optional(),
+})
+
+export const valuesSchema = z.object({ values })
+
+const money = (label) =>
+  z.coerce.number({ message: `Enter the ${label}` }).positive(`${label} must be more than 0`).max(10000000, `${label} is too large`)
+
+export const builderRowSchema = z.object({
+  sku: z.string().trim().min(1, 'Enter the SKU').max(100, 'Keep the SKU under 100 characters'),
+  productName: z.string().trim().min(1, 'Enter the product name').max(300, 'Keep the name under 300 characters'),
+  price: money('Selling price'),
+  mrp: money('MRP'),
+  images: z.array(z.string().trim().url('Each image must be a web link').max(1000)).max(10).default([]),
+  extra: values.default({}),
+})
+
+export const builderSchema = z.object({
+  templateId: objectId,
+  accountId: objectId,
+  categoryId: objectId,
+  rows: z.array(builderRowSchema).min(1, 'Add at least one saree').max(500, 'At most 500 sarees at a time'),
+})
+
+// Several accounts of one platform, one shared list of sarees (the same SKU goes to every chosen account).
+export const builderAllSchema = z.object({
+  templateId: objectId,
+  categoryId: objectId,
+  accountIds: z
+    .array(objectId)
+    .min(1, 'Choose at least one seller account')
+    .max(10)
+    .refine((ids) => new Set(ids).size === ids.length, { message: 'Each account can be chosen only once' }),
+  rows: z.array(builderRowSchema).min(1, 'Add at least one saree').max(500, 'At most 500 sarees at a time'),
+})
+
+export const cloudinarySchema = z.object({
+  cloudName: z.string().trim().min(1, 'Enter the Cloud name').max(100).regex(/^[a-z0-9_-]+$/i, 'The Cloud name has only letters, numbers, - and _'),
+  apiKey: z.string().trim().min(1, 'Enter the API Key').max(100),
+  apiSecret: z.string().trim().min(1, 'Enter the API Secret').max(200),
+})

@@ -2,7 +2,6 @@ import Product from '../models/Product.js'
 import Catalogue from '../models/Catalogue.js'
 import CatalogueImage from '../models/CatalogueImage.js'
 import AccountCatalogue from '../models/AccountCatalogue.js'
-import DuplicateDecision from '../models/DuplicateDecision.js'
 import { nextSequence } from '../models/Counter.js'
 import ApiError from '../utils/ApiError.js'
 import { MIN_READY_IMAGES, readinessProblems } from '../validators/catalogue.schemas.js'
@@ -135,7 +134,6 @@ export async function deleteCatalogueCompletely(cat) {
     throw ApiError.conflict(`${cat.catalogueCode} has seller account listings, so it can't be deleted.`)
   }
   await CatalogueImage.deleteMany({ catalogue: cat._id })
-  await DuplicateDecision.deleteMany({ $or: [{ catalogue: cat._id }, { matchKey: `catalogue:${cat._id}` }] })
   await Catalogue.deleteOne({ _id: cat._id })
   await Product.deleteOne({ _id: cat.product?._id || cat.product })
   await removeCatalogueFolder(cat._id)

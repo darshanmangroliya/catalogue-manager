@@ -1,20 +1,24 @@
 import { useState } from 'react'
-import { NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
   LayoutDashboard, Store, Package, PlusSquare, Layers, UploadCloud, ScanSearch, History, Settings,
-  Menu, X, Bell, LogOut, ChevronDown, Search, ListChecks,
+  Menu, X, Bell, LogOut, ChevronDown, Search, ListChecks, Tags, FilePlus2, FileSpreadsheet,
 } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
+import ErrorBoundary from '../components/ErrorBoundary.jsx'
 
 const nav = [
   { section: 'Overview', items: [{ to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard }] },
   {
     section: 'Catalogue',
     items: [
+      { to: '/new-catalogue', label: 'New Catalogue', icon: FilePlus2 },
+      { to: '/templates', label: 'Platform Templates', icon: FileSpreadsheet },
       { to: '/products', label: 'Products', icon: Package },
       { to: '/catalogues/new', label: 'Create Catalogue', icon: PlusSquare },
       { to: '/catalogues', label: 'Catalogues', icon: Layers, end: true },
+      { to: '/categories', label: 'Saree Categories', icon: Tags },
     ],
   },
   {
@@ -23,7 +27,7 @@ const nav = [
       { to: '/accounts', label: 'Seller Accounts', icon: Store },
       { to: '/listings', label: 'Existing Listings', icon: ListChecks },
       { to: '/bulk-upload', label: 'Bulk Upload', icon: UploadCloud },
-      { to: '/duplicates', label: 'Duplicate Detection', icon: ScanSearch },
+      { to: '/duplicates', label: 'Duplicate Check', icon: ScanSearch },
       { to: '/history', label: 'Upload History', icon: History },
     ],
   },
@@ -80,6 +84,7 @@ const notifications = []
 export default function AdminLayout() {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
+  const { pathname } = useLocation()
   const [mobileOpen, setMobileOpen] = useState(false)
   const [menu, setMenu] = useState(null) // 'notif' | 'user' | null
   const [q, setQ] = useState('')
@@ -185,7 +190,9 @@ export default function AdminLayout() {
           </div>
         </header>
         <main className="mx-auto max-w-7xl p-4 sm:p-6" onClick={() => menu && setMenu(null)}>
-          <Outlet />
+          <ErrorBoundary resetKey={pathname}>
+            <Outlet />
+          </ErrorBoundary>
         </main>
       </div>
     </div>

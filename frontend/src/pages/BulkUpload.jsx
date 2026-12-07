@@ -10,8 +10,7 @@ import ProductThumb from '../components/ui/ProductThumb.jsx'
 import SearchInput from '../components/ui/SearchInput.jsx'
 import Spinner from '../components/ui/Spinner.jsx'
 import SkeletonRows from '../components/ui/SkeletonRows.jsx'
-import DuplicateResultsTable from '../components/DuplicateResultsTable.jsx'
-import DuplicateReviewModal from '../components/DuplicateReviewModal.jsx'
+import DuplicateResultsTable, { DuplicateSummary } from '../components/DuplicateResultsTable.jsx'
 import AccountsNotice from '../components/AccountsNotice.jsx'
 import { cataloguesApi } from '../api/catalogues.js'
 import { duplicatesApi } from '../api/duplicates.js'
@@ -58,7 +57,6 @@ export default function BulkUpload() {
   const [listError, setListError] = useState(null)
   const [checking, setChecking] = useState(false)
   const [check, setCheck] = useState(null)
-  const [reviewKey, setReviewKey] = useState(null)
 
   // Ready catalogues only: drafts can't be uploaded.
   useEffect(() => {
@@ -71,7 +69,7 @@ export default function BulkUpload() {
     return () => { live = false }
   }, [search])
 
-  // Catalogues passed in from Duplicate Detection.
+  // Catalogues passed in from the Duplicate Check page.
   useEffect(() => {
     if (!pre.selected?.length) return
     Promise.all(pre.selected.map((id) => cataloguesApi.get(id).catch(() => null))).then((cats) =>
@@ -86,8 +84,6 @@ export default function BulkUpload() {
 
   const rows = check?.results || []
   const eligible = useMemo(() => rows.filter((r) => r.canUpload), [rows])
-  const reviewRow = rows.find((r) => r.key === reviewKey) || null
-  const updateRow = (row) => setCheck((c) => ({ ...c, results: c.results.map((r) => (r.key === row.key ? row : r)) }))
 
   const runCheck = async () => {
     if (checking) return
@@ -105,7 +101,6 @@ export default function BulkUpload() {
   }
 
   const canNext = [catIds.length > 0, markets.length > 0, chosenAccounts.length > 0, !checking && eligible.length > 0][step]
-  const count = (s) => rows.filter((r) => r.status === s).length
 
   return (
     <>
@@ -185,22 +180,21 @@ export default function BulkUpload() {
       )}
 
       {step === 3 && (
-        <div className="card overflow-hidden">
+        <div className="space-y-4">
           {checking || !check ? (
-            <div className="flex flex-col items-center justify-center py-20">
+            <div className="card flex flex-col items-center justify-center py-20">
               <Spinner className="h-8 w-8 text-indigo-600" />
-              <p className="mt-3 font-medium text-slate-800">Checking {catIds.length} catalogue(s) in {chosenAccounts.length} account(s)…</p>
-              <p className="text-sm text-slate-500">SKU, listing ID and photo similarity, one account at a time</p>
+              <p className="mt-3 font-medium text-slate-800">Checking {catIds.length} catalogue(s) in {chosenAccounts.length} account(s) for duplicates…</p>
+              <p className="text-sm text-slate-500">Same SKU or same photo, one account at a time</p>
             </div>
           ) : (
             <>
-              <div className="flex flex-wrap gap-4 border-b border-slate-200 px-4 py-3 text-sm">
-                <span><b className="text-green-700">{count('New Catalogue')}</b> new</span>
-                <span><b className="text-red-700">{count('Already Exists')}</b> already exist (blocked)</span>
-                <span><b className="text-amber-700">{count('Possible Duplicate')}</b> possible duplicates (verify them to include)</span>
-                <span className="ml-auto font-medium text-slate-800">{eligible.length} allowed</span>
+              <DuplicateSummary rows={rows} />
+              <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-600">
+                <span><b className="text-slate-900">{eligible.length}</b> of {rows.length} can be uploaded. Blocked ones are left out automatically.</span>
+                <button className="btn-secondary text-xs" onClick={runCheck} disabled={checking}>Check again</button>
               </div>
-              <DuplicateResultsTable rows={rows} showCatalogue onReview={(r) => setReviewKey(r.key)} empty="Nothing to check." />
+              <DuplicateResultsTable rows={rows} />
             </>
           )}
         </div>
@@ -213,7 +207,7 @@ export default function BulkUpload() {
               <Construction className="mt-0.5 h-5 w-5 shrink-0" />
               <div>
                 <p className="font-medium">Uploading comes in Phase 5</p>
-                <p>The duplicate check above is real. Creating the marketplace files and tracking uploads is the next phase, so nothing is uploaded or marked as uploaded yet.</p>
+                <p>The duplicate check above is real, and it runs again right before every upload. Creating the marketplace files and tracking uploads is the next phase, so nothing is uploaded or marked as uploaded yet.</p>
               </div>
             </div>
             <div className="card flex w-full items-start gap-4 p-5 opacity-70">
@@ -251,12 +245,11 @@ export default function BulkUpload() {
         <button className="btn-secondary" disabled={step === 0 || checking} onClick={() => setStep(step - 1)}><ChevronLeft className="h-4 w-4" /> Back</button>
         {step < 4 && (
           <button className="btn-primary" disabled={!canNext} onClick={() => (step === 2 ? runCheck() : setStep(step + 1))}>
-            {step === 2 ? 'Run duplicate check' : step === 3 ? `Continue with ${eligible.length}` : 'Next'} <ChevronRight className="h-4 w-4" />
+            {step === 2 ? 'Next: check for duplicates' : step === 3 ? `Continue with ${eligible.length}` : 'Next'} <ChevronRight className="h-4 w-4" />
           </button>
         )}
       </div>
 
-      <DuplicateReviewModal row={reviewRow} onClose={() => setReviewKey(null)} onChange={updateRow} />
     </>
   )
 }

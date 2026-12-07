@@ -318,7 +318,7 @@ export default function Catalogues() {
               </tbody>
             </table>
             <p className="mt-3 text-xs text-slate-500">
-              Each row is a separate mapping record. A listing in one account never affects another account. Listings come from the <Link to="/listings" className="text-indigo-600 hover:underline">Existing Listings</Link> page (imported or added by you, or confirmed from a possible duplicate) and, from Phase 5, from uploads.
+              Each row is a separate mapping record. A listing in one account never affects another account. Listings come from the <Link to="/listings" className="text-indigo-600 hover:underline">Existing Listings</Link> page (imported or added by you) and, from Phase 5, from uploads.
             </p>
           </div>
         )}

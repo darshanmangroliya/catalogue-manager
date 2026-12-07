@@ -15,14 +15,6 @@ export const checkSchema = z.object({
     .max(MAX_CHECK_ACCOUNTS, `Check at most ${MAX_CHECK_ACCOUNTS} accounts at a time`),
 })
 
-export const decisionSchema = z.object({
-  catalogueId: objectId,
-  accountId: objectId,
-  matchKey: z.string().regex(/^(listing|catalogue):[0-9a-f]{24}$/, 'Invalid match'),
-  decision: z.enum(['same', 'different'], { message: 'Choose same or different' }),
-  note: z.preprocess((v) => (v === '' ? null : v), z.string().trim().max(500, 'Note is too long (max 500 characters)').nullable().optional()),
-})
-
 // Existing listings you type in or import.
 const blankToNull = (v) => (typeof v === 'string' && v.trim() === '' ? null : v)
 const optionalText = (label, max) =>

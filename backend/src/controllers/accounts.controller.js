@@ -1,5 +1,7 @@
 import env from '../config/env.js'
 import SellerAccount from '../models/SellerAccount.js'
+import AccountCatalogue from '../models/AccountCatalogue.js'
+import CatalogueBatch from '../models/CatalogueBatch.js'
 import ApiError from '../utils/ApiError.js'
 import { encrypt, mask } from '../services/crypto.service.js'
 
@@ -57,7 +59,7 @@ export async function create(req, res) {
   const account = await SellerAccount.create({
     ...data,
     accountNumber,
-    label: `${data.marketplace} Account ${accountNumber}`,
+    label: data.storeName,
     connection: 'csv_only',
     createdBy: req.user._id,
   })
@@ -119,4 +121,40 @@ export async function checkConnection(req, res) {
   else message = 'No API configured. This account uses Excel/CSV upload files, which need no connection.'
 
   res.json({ account: account.toPublic(), result: { ok: account.connection !== 'error', message } })
+}
+
+// What is tied to an account, to decide whether it can be deleted.
+//   madeHere  listings this app created or linked to a catalogue, and catalogues made with the New Catalogue screen:
+//             these are the history of real uploads, so the account can only be switched off, not deleted.
+//   imported  listings imported from the account's CSV or typed in by hand: removed together with the account.
+async function usageOf(accountId) {
+  const [madeListings, imported, batches] = await Promise.all([
+    AccountCatalogue.countDocuments({ account: accountId, $or: [{ source: 'app' }, { catalogue: { $ne: null } }] }),
+    AccountCatalogue.countDocuments({ account: accountId, source: { $ne: 'app' }, catalogue: null }),
+    CatalogueBatch.countDocuments({ account: accountId }),
+  ])
+  return { madeHere: madeListings + batches, madeListings, batches, imported }
+}
+
+// GET /api/accounts/:id/usage
+export async function usage(req, res) {
+  const account = await findOr404(req.params.id)
+  res.json({ usage: await usageOf(account._id) })
+}
+
+// DELETE /api/accounts/:id?removeListings=true
+export async function remove(req, res) {
+  const account = await findOr404(req.params.id)
+  const u = await usageOf(account._id)
+  if (u.madeHere > 0) {
+    throw ApiError.conflict(
+      `${account.label} has catalogues made or listed through this app, so it can't be deleted (their duplicate checks depend on it). Switch it off instead.`,
+    )
+  }
+  if (u.imported > 0 && req.query.removeListings !== 'true') {
+    throw ApiError.conflict(`${account.label} has ${u.imported} imported listing${u.imported === 1 ? '' : 's'}. Delete them together with the account?`)
+  }
+  await AccountCatalogue.deleteMany({ account: account._id })
+  await account.deleteOne()
+  res.json({ ok: true, removedListings: u.imported })
 }

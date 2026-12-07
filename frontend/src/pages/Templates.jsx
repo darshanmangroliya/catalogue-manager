@@ -1,0 +1,393 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Download, FileSpreadsheet, Pencil, Trash2, UploadCloud } from 'lucide-react'
+import PageHeader from '../components/ui/PageHeader.jsx'
+import EmptyState from '../components/ui/EmptyState.jsx'
+import ConfirmDialog from '../components/ui/ConfirmDialog.jsx'
+import MarketplaceTag from '../components/ui/MarketplaceTag.jsx'
+import Select from '../components/ui/Select.jsx'
+import Spinner from '../components/ui/Spinner.jsx'
+import FieldInput from '../components/FieldInput.jsx'
+import { useApp } from '../context/AppContext.jsx'
+import { useToast } from '../context/ToastContext.jsx'
+import { apiError } from '../api/client.js'
+import { templatesApi } from '../api/templates.js'
+import { sareeCategoriesApi } from '../api/sareeCategories.js'
+
+export const SOURCE_LABELS = {
+  row: 'Typed for each saree',
+  fixed: 'Same for every listing',
+  account: 'Seller account details',
+  category: 'Saree category details',
+  formula: 'Calculated by the template',
+  system: 'Filled by the marketplace',
+}
+
+const TABS = [
+  ['fixed', 'Same for every listing'],
+  ['account', 'Seller account details'],
+  ['category', 'Category details'],
+  ['all', 'All fields'],
+]
+
+function MissingBadge({ n }) {
+  if (!n) return <span className="ml-1.5 rounded-full bg-green-100 px-1.5 text-xs text-green-700">✓</span>
+  return <span className="ml-1.5 rounded-full bg-amber-100 px-1.5 text-xs text-amber-800">{n}</span>
+}
+
+// Read-only until Edit is pressed.
+function ValuesForm({ columns, values, onChange, emptyText, editing }) {
+  if (!columns.length) return <p className="py-6 text-center text-sm text-slate-500">{emptyText}</p>
+  return (
+    <div className="grid gap-x-6 gap-y-4 md:grid-cols-2">
+      {columns.map((c) => {
+        const v = String(values[c.header] || '').trim()
+        return (
+          <div key={c.header}>
+            <label className="label">
+              {c.header} {c.required ? <span className="text-red-500">*</span> : <span className="font-normal text-slate-400">(optional)</span>}
+            </label>
+            {editing ? (
+              <FieldInput column={c} value={values[c.header]} onChange={(x) => onChange({ ...values, [c.header]: x })} />
+            ) : (
+              <p className={`min-h-[38px] rounded-lg border border-transparent bg-slate-50 px-3 py-2 text-sm whitespace-pre-wrap ${v ? 'text-slate-800' : c.required ? 'text-amber-700' : 'text-slate-400'}`}>
+                {v || (c.required ? 'Not filled in yet' : '—')}
+              </p>
+            )}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+// Edit / Cancel / Save for one tab.
+function EditBar({ editing, onEdit, onCancel, onSave, saving, saveLabel = 'Save', disabled }) {
+  if (!editing) {
+    return <button className="btn-secondary" onClick={onEdit} disabled={disabled}><Pencil className="h-4 w-4" /> Edit</button>
+  }
+  return (
+    <div className="flex gap-2">
+      <button className="btn-secondary" onClick={onCancel} disabled={saving}>Cancel</button>
+      <button className="btn-primary" onClick={onSave} disabled={saving}>{saving && <Spinner className="h-4 w-4 text-white" />} {saveLabel}</button>
+    </div>
+  )
+}
+
+function TabHeader({ children, bar }) {
+  return (
+    <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+      <div className="text-sm text-slate-500">{children}</div>
+      <div className="shrink-0">{bar}</div>
+    </div>
+  )
+}
+
+const missing = (columns, values) => columns.filter((c) => c.required && !String(values[c.header] || '').trim()).length
+
+export default function Templates() {
+  const { accounts, reloadAccounts } = useApp()
+  const toast = useToast()
+  const fileRef = useRef(null)
+  const [templates, setTemplates] = useState(null)
+  const [categories, setCategories] = useState([])
+  const [selectedId, setSelectedId] = useState(null)
+  const [tab, setTab] = useState('fixed')
+  const [uploading, setUploading] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [accountId, setAccountId] = useState('')
+  const [categoryId, setCategoryId] = useState('')
+  const [fixedValues, setFixedValues] = useState({})
+  const [accountValues, setAccountValues] = useState({})
+  const [categoryValues, setCategoryValues] = useState({})
+  const [editing, setEditing] = useState(false)
+  const [resetKey, setResetKey] = useState(0) // bumping it reloads the forms from what's saved (Cancel)
+  const [pendingSources, setPendingSources] = useState({})
+  const [pendingHidden, setPendingHidden] = useState({})
+  // Leaving a tab, account or category drops unsaved edits.
+  const leaveEdit = () => { setEditing(false); setPendingSources({}); setPendingHidden({}); setResetKey((k) => k + 1) }
+
+  const load = useCallback(async () => {
+    try {
+      const [t, c] = await Promise.all([templatesApi.list(), sareeCategoriesApi.list()])
+      setTemplates(t)
+      setCategories(c)
+      setSelectedId((id) => (t.some((x) => x.id === id) ? id : t[0]?.id || null))
+    } catch (err) {
+      toast(apiError(err).message, 'error', 'Could not load templates')
+      setTemplates([])
+    }
+  }, [toast])
+  useEffect(() => { load() }, [load])
+
+  const template = templates?.find((t) => t.id === selectedId) || null
+  const cols = useMemo(() => {
+    const by = (s) => (template?.columns || []).filter((c) => c.source === s && !c.hidden)
+    return { fixed: by('fixed'), account: by('account'), category: by('category'), row: by('row') }
+  }, [template])
+  const marketAccounts = accounts.filter((a) => a.marketplace === template?.marketplace)
+
+  // Fill the forms from what's saved whenever the template, account or category changes.
+  useEffect(() => {
+    if (!template) return
+    setFixedValues(Object.fromEntries(template.columns.filter((c) => c.source === 'fixed').map((c) => [c.header, c.fixedValue])))
+  }, [template, resetKey])
+  useEffect(() => {
+    if (template && !marketAccounts.some((a) => a.id === accountId)) setAccountId(marketAccounts[0]?.id || '')
+  }, [template, marketAccounts, accountId])
+  useEffect(() => {
+    if (!categoryId && categories[0]) setCategoryId(categories[0].id)
+  }, [categories, categoryId])
+  const account = marketAccounts.find((a) => a.id === accountId)
+  const category = categories.find((c) => c.id === categoryId)
+  useEffect(() => { setAccountValues({ ...(account?.listingDefaults || {}) }) }, [account, resetKey])
+  useEffect(() => {
+    setCategoryValues({ ...(category?.presets.find((p) => p.template === template?.id)?.values || {}) })
+  }, [category, template, resetKey])
+
+  const onFile = async (e) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    setUploading(true)
+    try {
+      const { template: t, replaced } = await templatesApi.upload(file)
+      toast(replaced ? `“${t.name}” replaced with the new file. Your saved values are kept.` : `“${t.name}” added with ${t.columns.length} fields.`)
+      await load()
+      setSelectedId(t.id)
+      setTab('fixed')
+    } catch (err) {
+      toast(apiError(err).message, 'error', 'Template not added')
+    } finally {
+      setUploading(false)
+    }
+  }
+
+  const run = async (fn, okMessage) => {
+    setSaving(true)
+    try {
+      await fn()
+      setEditing(false)
+      setPendingSources({})
+      setPendingHidden({})
+      toast(okMessage)
+    } catch (err) {
+      toast(apiError(err).message, 'error', 'Not saved')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const saveFixed = () =>
+    run(async () => {
+      const t = await templatesApi.update(template.id, { columns: cols.fixed.map((c) => ({ header: c.header, fixedValue: fixedValues[c.header] || '' })) })
+      setTemplates((list) => list.map((x) => (x.id === t.id ? t : x)))
+    }, 'Saved. These go on every listing made with this template.')
+
+  const saveAccount = () =>
+    run(async () => {
+      await templatesApi.saveAccountValues(template.id, accountId, accountValues)
+      await reloadAccounts()
+    }, `Saved for ${account?.storeName}.`)
+
+  const saveCategory = () =>
+    run(async () => {
+      const c = await templatesApi.saveCategoryValues(template.id, categoryId, categoryValues)
+      setCategories((list) => list.map((x) => (x.id === c.id ? { ...x, ...c } : x)))
+    }, `Saved for ${category?.name}.`)
+
+  const saveSources = () =>
+    run(async () => {
+      const headers = new Set([...Object.keys(pendingSources), ...Object.keys(pendingHidden)])
+      const columns = [...headers].map((header) => ({ header, ...(pendingSources[header] ? { source: pendingSources[header] } : {}), ...(header in pendingHidden ? { hidden: pendingHidden[header] } : {}) }))
+      if (!columns.length) return
+      const t = await templatesApi.update(template.id, { columns })
+      setTemplates((list) => list.map((x) => (x.id === t.id ? t : x)))
+    }, 'Saved where each field comes from.')
+
+  const remove = async () => {
+    setDeleting(true)
+    try {
+      await templatesApi.remove(template.id)
+      toast(`“${template.name}” deleted.`)
+      setConfirmDelete(false)
+      load()
+    } catch (err) {
+      toast(apiError(err).message, 'error', 'Not deleted')
+      setConfirmDelete(false)
+    } finally {
+      setDeleting(false)
+    }
+  }
+
+  const uploadButton = (
+    <button className="btn-primary" onClick={() => fileRef.current?.click()} disabled={uploading}>
+      {uploading ? <Spinner className="h-4 w-4 text-white" /> : <UploadCloud className="h-4 w-4" />}
+      {uploading ? 'Reading the file…' : 'Upload template'}
+    </button>
+  )
+
+  return (
+    <div>
+      <input ref={fileRef} type="file" accept=".xlsx" className="hidden" onChange={onFile} />
+      <PageHeader
+        title="Platform Templates"
+        subtitle="Upload each platform's bulk-listing template once, and fill in the details that never change."
+        actions={uploadButton}
+      />
+
+      {templates === null ? (
+        <div className="card flex justify-center p-10"><Spinner /></div>
+      ) : templates.length === 0 ? (
+        <div className="card">
+          <EmptyState
+            icon={FileSpreadsheet}
+            title="No templates yet"
+            message="In the Meesho Supplier Panel, open Catalog Uploads → Bulk Upload, choose the Sarees category and download the Excel template. Then upload that file here."
+            action={uploadButton}
+          />
+        </div>
+      ) : (
+        <>
+          {templates.length > 1 && (
+            <div className="mb-4 flex flex-wrap gap-2">
+              {templates.map((t) => (
+                <button key={t.id} onClick={() => { setSelectedId(t.id); leaveEdit() }}
+                  className={`rounded-lg border px-3 py-1.5 text-sm ${t.id === selectedId ? 'border-indigo-500 bg-indigo-50 text-indigo-700' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'}`}>
+                  {t.marketplace} · {t.name}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {template && (
+            <div className="card">
+              <div className="flex flex-col gap-3 border-b border-slate-200 p-5 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <MarketplaceTag marketplace={template.marketplace} />
+                    <h2 className="font-semibold text-slate-900">{template.name}</h2>
+                  </div>
+                  <p className="mt-1 text-xs text-slate-500">
+                    {template.categoryPath && <>{template.categoryPath} · </>}{template.fileName} · up to {template.maxRows} sarees per file
+                  </p>
+                </div>
+                <div className="flex gap-2">
+                  <a className="btn-secondary" href={templatesApi.fileUrl(template.id)}><Download className="h-4 w-4" /> Original file</a>
+                  <button className="btn-ghost text-red-600 hover:bg-red-50" onClick={() => setConfirmDelete(true)} aria-label="Delete template"><Trash2 className="h-4 w-4" /></button>
+                </div>
+              </div>
+
+              <div className="flex gap-1 overflow-x-auto border-b border-slate-200 px-3">
+                {TABS.map(([k, label]) => (
+                  <button key={k} onClick={() => { setTab(k); leaveEdit() }}
+                    className={`-mb-px whitespace-nowrap border-b-2 px-3 py-3 text-sm font-medium ${tab === k ? 'border-indigo-600 text-indigo-700' : 'border-transparent text-slate-500 hover:text-slate-700'}`}>
+                    {label}
+                    {k === 'fixed' && <MissingBadge n={missing(cols.fixed, fixedValues)} />}
+                    {k === 'account' && account && <MissingBadge n={missing(cols.account, accountValues)} />}
+                    {k === 'category' && category && <MissingBadge n={missing(cols.category, categoryValues)} />}
+                  </button>
+                ))}
+              </div>
+
+              <div className="p-5">
+                {tab === 'fixed' && (
+                  <>
+                    <TabHeader bar={<EditBar editing={editing} onEdit={() => setEditing(true)} onCancel={leaveEdit} onSave={saveFixed} saving={saving} disabled={!cols.fixed.length} />}>
+                      These are the same on every listing, whichever account or category you pick.
+                    </TabHeader>
+                    <ValuesForm editing={editing} columns={cols.fixed} values={fixedValues} onChange={setFixedValues} emptyText="No fields are set to “same for every listing”." />
+                  </>
+                )}
+
+                {tab === 'account' && (
+                  marketAccounts.length === 0 ? (
+                    <p className="py-6 text-center text-sm text-slate-500">Add your {template.marketplace} accounts in Seller Accounts first.</p>
+                  ) : (
+                    <>
+                      <div className="mb-4 flex flex-wrap gap-2">
+                        {marketAccounts.map((a) => (
+                          <button key={a.id} onClick={() => { setAccountId(a.id); leaveEdit() }}
+                            className={`rounded-lg border px-3 py-1.5 text-sm ${a.id === accountId ? 'border-indigo-500 bg-indigo-50 text-indigo-700' : 'border-slate-200 text-slate-600 hover:bg-slate-50'}`}>
+                            {a.storeName}
+                          </button>
+                        ))}
+                      </div>
+                      <TabHeader bar={<EditBar editing={editing} onEdit={() => setEditing(true)} onCancel={leaveEdit} onSave={saveAccount} saving={saving} disabled={!accountId || !cols.account.length} />}>
+                        Details for <b>{account?.storeName}</b>. They're used for every category on this account.
+                      </TabHeader>
+                      <ValuesForm editing={editing} columns={cols.account} values={accountValues} onChange={setAccountValues} emptyText="No fields are set to “seller account details”." />
+                    </>
+                  )
+                )}
+
+                {tab === 'category' && (
+                  <>
+                    <div className="mb-4 flex flex-wrap gap-2">
+                      {categories.map((c) => (
+                        <button key={c.id} onClick={() => { setCategoryId(c.id); leaveEdit() }}
+                          className={`rounded-lg border px-3 py-1.5 text-sm ${c.id === categoryId ? 'border-indigo-500 bg-indigo-50 text-indigo-700' : 'border-slate-200 text-slate-600 hover:bg-slate-50'}`}>
+                          {c.name}
+                        </button>
+                      ))}
+                    </div>
+                    {category?.details?.length > 0 && (
+                      <p className="mb-3 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">
+                        Your notes for {category.name}: {category.details.map((d) => `${d.label}: ${d.value || '—'}`).join(' · ')}
+                      </p>
+                    )}
+                    <TabHeader bar={<EditBar editing={editing} onEdit={() => setEditing(true)} onCancel={leaveEdit} onSave={saveCategory} saving={saving} disabled={!categoryId || !cols.category.length} />}>
+                      Details for <b>{category?.name}</b> sarees on {template.marketplace}, the same for all your {template.marketplace} accounts.
+                    </TabHeader>
+                    <ValuesForm editing={editing} columns={cols.category} values={categoryValues} onChange={setCategoryValues} emptyText="No fields are set to “category details”." />
+                  </>
+                )}
+
+                {tab === 'all' && (
+                  <>
+                    <TabHeader bar={<EditBar editing={editing} onEdit={() => setEditing(true)} onCancel={leaveEdit} onSave={saveSources} saving={saving} />}>
+                      Every field in the {template.marketplace} file and where its value comes from. Press Edit to change a field to be typed for each saree, or saved once.
+                    </TabHeader>
+                    <div className="overflow-x-auto">
+                      <table className="w-full">
+                        <thead><tr className="border-b border-slate-200"><th className="th">Field</th><th className="th">Required</th><th className="th w-72">Comes from</th></tr></thead>
+                        <tbody>
+                          {template.columns.map((c) => (
+                            <tr key={c.header} className="border-b border-slate-100">
+                              <td className="td font-medium">{c.header}{c.options.length > 0 && <span className="ml-2 text-xs font-normal text-slate-400">{c.options.length} choices</span>}</td>
+                              <td className="td">{c.required ? 'Yes' : <span className="text-slate-400">No</span>}</td>
+                              <td className="td">
+                                {(pendingHidden[c.header] ?? c.hidden) ? (
+                                  <div className="flex flex-wrap items-center gap-2 text-sm text-slate-500">
+                                    <span>Hidden · always “{c.fixedValue}”</span>
+                                    {editing && <button className="text-xs font-medium text-indigo-600 hover:underline" onClick={() => setPendingHidden((p) => ({ ...p, [c.header]: false }))}>Show in forms</button>}
+                                  </div>
+                                ) : ['formula', 'system'].includes(c.source) || c.rowField || !editing ? (
+                                  <span className={`text-sm ${pendingSources[c.header] ? 'font-medium text-indigo-700' : 'text-slate-500'}`}>
+                                    {c.rowField ? `${SOURCE_LABELS.row} (always)` : SOURCE_LABELS[pendingSources[c.header] || c.source]}
+                                  </span>
+                                ) : (
+                                  <Select value={pendingSources[c.header] || c.source} onChange={(v) => v && setPendingSources((p) => ({ ...p, [c.header]: v }))}
+                                    options={['row', 'fixed', 'account', 'category'].map((s) => ({ value: s, label: SOURCE_LABELS[s] }))} />
+                                )}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </>
+                )}
+              </div>
+            </div>
+          )}
+        </>
+      )}
+
+      <ConfirmDialog open={confirmDelete} onClose={() => setConfirmDelete(false)} onConfirm={remove} loading={deleting} danger
+        title="Delete this template?" confirmLabel="Delete"
+        message={`“${template?.name}” and the values saved for it will be removed. You can upload it again later.`} />
+    </div>
+  )
+}

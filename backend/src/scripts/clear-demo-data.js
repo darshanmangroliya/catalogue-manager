@@ -13,7 +13,6 @@ import Catalogue from '../models/Catalogue.js'
 import CatalogueImage from '../models/CatalogueImage.js'
 import SellerAccount from '../models/SellerAccount.js'
 import AccountCatalogue from '../models/AccountCatalogue.js'
-import DuplicateDecision from '../models/DuplicateDecision.js'
 import { deleteCatalogueCompletely } from '../services/catalogue.service.js'
 import { DEMO_ACCOUNTS } from './demo-data/accounts.js'
 
@@ -38,11 +37,8 @@ export const findDemoAccounts = () =>
 export async function clearDemoData({ catalogues, accounts }) {
   const accountIds = accounts.map((a) => a._id)
   const catIds = catalogues.map((c) => c._id)
-  // Listing records and duplicate answers that belong to demo accounts or demo sarees go with them.
+  // Listing records that belong to demo accounts or demo sarees go with them.
   const listings = await AccountCatalogue.deleteMany({ $or: [{ account: { $in: accountIds } }, { catalogue: { $in: catIds } }] })
-  await DuplicateDecision.deleteMany({
-    $or: [{ account: { $in: accountIds } }, { catalogue: { $in: catIds } }, { matchKey: { $in: catIds.map((id) => `catalogue:${id}`) } }],
-  })
   for (const c of catalogues) await deleteCatalogueCompletely(c)
   await SellerAccount.deleteMany({ _id: { $in: accountIds } })
   return { catalogues: catalogues.length, accounts: accounts.length, listings: listings.deletedCount }

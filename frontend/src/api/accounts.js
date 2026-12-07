@@ -8,5 +8,7 @@ export const accountsApi = {
   setStatus: (id, status) => api.patch(`/accounts/${id}/status`, { status }).then((r) => r.data.account),
   saveCredentials: (id, data) => api.put(`/accounts/${id}/credentials`, data).then((r) => r.data.account),
   removeCredentials: (id) => api.delete(`/accounts/${id}/credentials`).then((r) => r.data.account),
+  usage: (id) => api.get(`/accounts/${id}/usage`).then((r) => r.data.usage),
+  remove: (id, removeListings) => api.delete(`/accounts/${id}`, { params: removeListings ? { removeListings: 'true' } : {} }).then((r) => r.data),
   checkConnection: (id) => api.post(`/accounts/${id}/check-connection`).then((r) => r.data),
 }
