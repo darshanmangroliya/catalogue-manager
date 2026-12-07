@@ -23,7 +23,7 @@ This takes about 20 minutes the first time. Everything here is free, needs no cr
 4. Check that it is running: press `Win + R`, type `services.msc`, press Enter, and find **MongoDB Server (MongoDB)**. Status should be **Running**.
 5. Optional: open **MongoDB Compass** and connect to `mongodb://127.0.0.1:27017`. After you use the app you will see a database called `catalogue_manager`.
 
-> Free-tier notes: MongoDB Community Server is free and open to use with no limits on data size or time. It only uses your own disk. Do not confuse it with MongoDB **Atlas** (the cloud service), which this project does not use.
+> Free-tier notes: MongoDB Community Server is free and open to use with no limits on data size or time. It only uses your own disk. MongoDB **Atlas** is the separate cloud service; you only need it if you want to share one database between two computers, using its free M0 cluster. See [SHARED_DATABASE_ATLAS.md](SHARED_DATABASE_ATLAS.md).
 
 ## 2. Get the code
 
@@ -80,7 +80,7 @@ npm run seed:demo-catalogues
 They are saved as drafts. Delete them later on the Catalogues page (tick them, then **Delete drafts**).
 
 ### Where images are stored
-Product photos are saved in `backend\uploads\` (resized and compressed, usually 100–400 KB each). Back up this folder together with your database. You can change the folder with `UPLOADS_DIR` in `backend\.env`.
+Product photos are saved in `backend\uploads\` (resized and compressed, usually 100–400 KB each). Back up this folder together with your database. You can change the folder with `UPLOADS_DIR` in `backend\.env`, or with `npm run setup:shared` (for example to a Google Drive folder shared with another computer).
 
 ### Everyday use on one port
 `npm start` builds the website and serves everything from http://localhost:4000. Use this if you don't need live code reloading.
@@ -107,7 +107,7 @@ The tests use a temporary in-memory database, not your real one. The first run d
 
 | Problem | Fix |
 |---|---|
-| `Could not connect to MongoDB` | Open `services.msc`, find **MongoDB Server**, right-click it and choose **Start**. |
+| `Could not connect to MongoDB` | Open `services.msc`, find **MongoDB Server**, right-click it and choose **Start**. If you use Atlas, see [Troubleshooting in the Atlas guide](SHARED_DATABASE_ATLAS.md#troubleshooting). |
 | `The backend settings in backend/.env are missing or invalid` | Run `npm run setup`. |
 | Login page says **Cannot reach the backend** | The backend isn't running or crashed. Look at the `[api]` lines in the Command Prompt. |
 | `Port 4000 is already in use` | Change `PORT` in `backend\.env`, then set `API_URL=http://localhost:<new port>` before `npm run dev`. |
