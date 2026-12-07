@@ -16,7 +16,7 @@ const schema = z.object({
   CREDENTIALS_KEY: z
     .string()
     .regex(/^[0-9a-fA-F]{64}$/, 'CREDENTIALS_KEY must be exactly 64 hex characters (32 bytes)'),
-  CLIENT_ORIGIN: z.string().default('http://localhost:5173'),
+  CLIENT_ORIGIN: z.string().default('http://localhost:3006'),
   // Where product images are saved. Relative paths are inside the backend folder.
   UPLOADS_DIR: z.string().default('uploads'),
   // Largest photo you can upload, in MB. Images are compressed after upload, so they take far less space on disk.

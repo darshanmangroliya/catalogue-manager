@@ -14,7 +14,7 @@ export function createApp() {
   app.disable('x-powered-by')
 
   app.use(helmet())
-  // In development the React app runs on another port (5173). Vite proxies /api, so CORS is only
+  // In development the React app runs on another port (3006). Vite proxies /api, so CORS is only
   // needed if you open the API from a different origin; it is limited to CLIENT_ORIGIN.
   app.use(cors({ origin: env.CLIENT_ORIGIN, credentials: true }))
   app.use(express.json({ limit: '1mb' }))

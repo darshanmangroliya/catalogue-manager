@@ -40,7 +40,7 @@ New features follow the same path: **validator → model → controller → rout
 ## How a request flows
 
 ```
-Browser (localhost:5173) ──/api/...──► Vite dev proxy ──► Express (localhost:4000) ──► MongoDB (127.0.0.1:27017)
+Browser (localhost:3006) ──/api/...──► Vite dev proxy ──► Express (localhost:4000) ──► MongoDB (127.0.0.1:27017)
 ```
 
 Because Vite forwards `/api` to Express, the browser sees one origin. That keeps the login cookie simple and secure and avoids CORS issues. `npm start` serves the built React app from Express itself, so production-style use is a single port.

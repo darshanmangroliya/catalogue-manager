@@ -28,11 +28,11 @@ npm run setup
 npm run dev
 ```
 
-The browser opens at http://localhost:5173. The first time, create your owner account. Press `Ctrl + C` to stop.
+The browser opens at http://localhost:3006. The first time, create your owner account. Press `Ctrl + C` to stop.
 
 | Command (run in the project folder) | What it does |
 |---|---|
-| `npm run dev` | Starts the backend (port 4000) and the website (port 5173) together |
+| `npm run dev` | Starts the backend (port 4000) and the website (port 3006) together |
 | `npm run setup` | Creates `backend\.env` with random secrets (one time) |
 | `npm start` | Builds the website and serves everything from http://localhost:4000 |
 | `npm test` | Runs the backend tests against a temporary database |
