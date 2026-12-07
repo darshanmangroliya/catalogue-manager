@@ -4,7 +4,17 @@ import dotenv from 'dotenv'
 import { z } from 'zod'
 
 const backendRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
-dotenv.config({ path: path.join(backendRoot, '.env'), quiet: true })
+const envFile = path.join(backendRoot, '.env')
+// backend/.env wins over variables already set in the terminal (for example an old MONGODB_URI in a shell
+// profile), so what `npm run setup:shared` saves is what the app uses. Tests keep their own settings.
+const shellEnv = { ...process.env }
+const loaded = dotenv.config({ path: envFile, quiet: true, override: process.env.NODE_ENV !== 'test' })
+const overridden = Object.keys(loaded.parsed || {}).filter(
+  (k) => shellEnv[k] !== undefined && shellEnv[k] !== loaded.parsed[k] && process.env.NODE_ENV !== 'test',
+)
+if (overridden.length) {
+  console.warn(`Note: ignoring ${overridden.join(', ')} set in this terminal; using the value(s) in backend/.env.`)
+}
 
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
@@ -40,6 +50,9 @@ if (env.NODE_ENV !== 'test' && /^0+$/.test(env.CREDENTIALS_KEY)) {
 }
 
 export default env
+export const envFilePath = envFile
+export const envFileFound = !loaded.error
+
 export const paths = {
   backendRoot,
   frontendDist: path.resolve(backendRoot, '..', 'frontend', 'dist'),

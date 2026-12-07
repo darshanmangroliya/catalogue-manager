@@ -16,7 +16,9 @@ export function connectionHelp(uri, err) {
   const msg = String(err?.message || '')
   if (isLocalUri(uri)) {
     return [
-      'Your local MongoDB is not running.',
+      'backend/.env points to the local MongoDB on this computer, and it is not running.',
+      '  Using MongoDB Atlas (shared between PCs)? Run  npm run setup:shared  in this folder and choose 2.',
+      '  Otherwise start the local MongoDB:',
       '  Windows: press Win + R, type services.msc, find "MongoDB Server" and click Start.',
       '  Mac (Homebrew): run  brew services start mongodb-community',
     ]

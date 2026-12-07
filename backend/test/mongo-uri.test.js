@@ -104,3 +104,12 @@ test('a malformed string gets a specific hint, not the network checklist', async
   assert.match(help, /not written correctly/)
   assert.doesNotMatch(help, /Network Access/)
 })
+
+test('a repeated KEY= line cannot hide the saved value', () => {
+  const before = 'MONGODB_URI=mongodb://127.0.0.1:27017/a\r\nPORT=4000\r\nMONGODB_URI=mongodb://127.0.0.1:27017/b\r\n export MONGODB_URI = old\r\n'
+  const uri = 'mongodb+srv://u:p@c.abcde.mongodb.net/catalogue_manager'
+  const after = setEnvValue(before, 'MONGODB_URI', uri)
+  assert.equal(dotenv.parse(after).MONGODB_URI, uri)
+  assert.equal(after.match(/MONGODB_URI/g).length, 1)
+  assert.equal(dotenv.parse(after).PORT, '4000')
+})

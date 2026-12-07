@@ -11,8 +11,14 @@ export function formatEnvValue(value) {
 /** Returns the .env text with KEY set to value: replaces the existing KEY= line, or adds one at the end. */
 export function setEnvValue(content, key, value) {
   const line = `${key}=${formatEnvValue(value)}`
-  const re = new RegExp(`^${key}=.*$`, 'm')
-  if (re.test(content)) return content.replace(re, () => line)
+  const re = new RegExp(`^[ \\t]*(?:export[ \\t]+)?${key}[ \\t]*=.*$`, 'gm')
+  if (re.test(content)) {
+    // Replace the first KEY= line and drop any repeats: dotenv uses the LAST one, which would hide the new value.
+    let first = true
+    return content
+      .replace(re, () => (first ? ((first = false), line) : '\u0000'))
+      .replace(/\u0000\r?\n?/g, '')
+  }
   return `${content.replace(/\s*$/, '')}\n${line}\n`
 }
 
