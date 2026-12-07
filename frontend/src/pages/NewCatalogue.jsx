@@ -5,6 +5,7 @@ import PageHeader from '../components/ui/PageHeader.jsx'
 import ConfirmDialog from '../components/ui/ConfirmDialog.jsx'
 import Spinner from '../components/ui/Spinner.jsx'
 import FieldInput from '../components/FieldInput.jsx'
+import MarketplaceTag from '../components/ui/MarketplaceTag.jsx'
 import { useApp } from '../context/AppContext.jsx'
 import { useToast } from '../context/ToastContext.jsx'
 import { apiError } from '../api/client.js'
@@ -184,7 +185,7 @@ export default function NewCatalogue() {
           <p className="label">2. Seller account</p>
           {marketAccounts.length ? (
             <div className="flex flex-wrap gap-2">
-              {marketAccounts.map((a) => <Choice key={a.id} active={accountId === a.id} onClick={() => { setAccountId(a.id); setResult(null) }}>{a.label} · {a.storeName}</Choice>)}
+              {marketAccounts.map((a) => <Choice key={a.id} active={accountId === a.id} onClick={() => { setAccountId(a.id); setResult(null) }}>{a.storeName}</Choice>)}
             </div>
           ) : <p className="text-sm text-slate-500">No active {marketplace} accounts. <Link className="text-indigo-600 hover:underline" to="/accounts">Add one in Seller Accounts</Link>.</p>}
         </div>
@@ -315,7 +316,7 @@ export default function NewCatalogue() {
             {batches.map((b) => (
               <div key={b.id} className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center">
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium text-slate-800">{b.batchCode} · {b.account.label} · {b.category.name}</p>
+                  <p className="text-sm font-medium text-slate-800">{b.batchCode} · <MarketplaceTag marketplace={b.marketplace} short /> {b.account.label} · {b.category.name}</p>
                   <p className="truncate text-xs text-slate-500">{b.rows.length} saree{b.rows.length === 1 ? '' : 's'}: {b.rows.map((r) => r.sku).join(', ')} · {new Date(b.createdAt).toLocaleString()}</p>
                 </div>
                 <div className="flex gap-2">

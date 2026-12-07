@@ -21,15 +21,16 @@ const ms = { marketplace: 'Meesho', storeName: 'Banaras Bazaar', sellerId: 'MS-S
 test('creates accounts with per-marketplace labels and unique IDs', async () => {
   const a = await agent.post('/api/accounts').send(fk)
   assert.equal(a.status, 201)
-  assert.equal(a.body.account.label, 'Flipkart Account 1')
+  assert.equal(a.body.account.label, 'Kanchi Weaves')
   assert.equal(a.body.account.gstin, '29ABCDE1234F1Z5')
   assert.equal(a.body.account.connection, 'csv_only')
   assert.equal(a.body.account.status, 'active')
 
   const b = await agent.post('/api/accounts').send({ ...fk, sellerId: 'FK-SELL-2', storeName: 'Silk Route' })
-  assert.equal(b.body.account.label, 'Flipkart Account 2')
+  assert.equal(b.body.account.label, 'Silk Route')
+  assert.equal(b.body.account.accountNumber, 2)
   const c = await agent.post('/api/accounts').send(ms)
-  assert.equal(c.body.account.label, 'Meesho Account 1')
+  assert.equal(c.body.account.label, 'Banaras Bazaar')
   assert.notEqual(a.body.account.id, b.body.account.id)
 
   assert.equal((await agent.get('/api/accounts')).body.accounts.length, 3)

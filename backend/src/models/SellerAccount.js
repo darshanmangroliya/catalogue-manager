@@ -6,7 +6,7 @@ const sellerAccountSchema = new mongoose.Schema(
   {
     marketplace: { type: String, enum: MARKETPLACES, required: true, immutable: true },
     // "Flipkart Account 1", "Meesho Account 2", ... assigned on create.
-    label: { type: String, required: true, trim: true, maxlength: 60 },
+    label: { type: String, required: true, trim: true, maxlength: 100 },
     accountNumber: { type: Number, required: true, immutable: true },
     storeName: { type: String, required: true, trim: true, maxlength: 100 },
     sellerId: { type: String, required: true, trim: true, maxlength: 60 },
@@ -36,6 +36,17 @@ const sellerAccountSchema = new mongoose.Schema(
 )
 
 // One record per real seller account: the same seller ID cannot be added twice for a marketplace.
+// Accounts are shown by the store name you gave them (with a Meesho / Flipkart badge),
+// so the label always follows the store name.
+sellerAccountSchema.pre('validate', function labelIsStoreName() {
+  if (this.storeName) this.label = this.storeName
+})
+
+// Older versions labelled accounts "Flipkart Account 1", ... Run once at start-up.
+sellerAccountSchema.statics.useStoreNamesAsLabels = function useStoreNamesAsLabels() {
+  return this.updateMany({ $expr: { $ne: ['$label', '$storeName'] } }, [{ $set: { label: '$storeName' } }])
+}
+
 sellerAccountSchema.index({ marketplace: 1, sellerId: 1 }, { unique: true })
 sellerAccountSchema.index({ marketplace: 1, accountNumber: 1 }, { unique: true })
 

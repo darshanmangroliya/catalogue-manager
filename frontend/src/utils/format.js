@@ -21,5 +21,8 @@ export const discountPct = (price, mrp) => (mrp > 0 ? Math.round(((mrp - price) 
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
-export const shortLabel = (account) =>
-  (account.marketplace === 'Flipkart' ? 'FK' : 'MS') + (account.label.match(/\d+$/)?.[0] || '')
+// Accounts are shown by their store name; long names are shortened for small chips.
+export const shortLabel = (account) => {
+  const name = account.storeName || account.label || ''
+  return name.length > 14 ? `${name.slice(0, 13)}…` : name
+}

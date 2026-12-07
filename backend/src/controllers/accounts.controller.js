@@ -59,7 +59,7 @@ export async function create(req, res) {
   const account = await SellerAccount.create({
     ...data,
     accountNumber,
-    label: `${data.marketplace} Account ${accountNumber}`,
+    label: data.storeName,
     connection: 'csv_only',
     createdBy: req.user._id,
   })

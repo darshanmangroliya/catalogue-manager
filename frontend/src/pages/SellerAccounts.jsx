@@ -253,7 +253,7 @@ export default function SellerAccounts() {
         toast(`${a.label} updated.`)
       } else {
         const a = await addAccount(payloadFor(form))
-        toast(`${a.label} (“${a.storeName}”) added.`)
+        toast(`${a.storeName} (${a.marketplace}) added.`)
       }
       setEditing(null)
     } catch (err) {
@@ -369,8 +369,7 @@ export default function SellerAccounts() {
                 <div className="flex items-start justify-between">
                   <div>
                     <MarketplaceTag marketplace={a.marketplace} />
-                    <h3 className="mt-2 font-semibold text-slate-900">{a.label}</h3>
-                    <p className="text-sm text-slate-500">{a.storeName}</p>
+                    <h3 className="mt-2 font-semibold text-slate-900">{a.storeName}</h3>
                   </div>
                   <Toggle checked={a.status === 'active'} onChange={() => toggle(a)} />
                 </div>
@@ -498,7 +497,7 @@ export default function SellerAccounts() {
           !deleting ? null : deleting.usage.madeHere ? (
             <><b>{deleting.account.label}</b> has {deleting.usage.madeHere} catalogue{deleting.usage.madeHere === 1 ? '' : 's'} or listing{deleting.usage.madeHere === 1 ? '' : 's'} made through this app. They are needed for the duplicate check, so the account is kept. You can switch it off to hide it.</>
           ) : (
-            <><b>{deleting.account.label}</b> (“{deleting.account.storeName}”) will be removed for good
+            <><b>{deleting.account.storeName}</b> ({deleting.account.marketplace}) will be removed for good
               {deleting.usage.imported ? <>, together with its <b>{deleting.usage.imported} imported listing{deleting.usage.imported === 1 ? '' : 's'}</b></> : null}. This can’t be undone.</>
           )
         }

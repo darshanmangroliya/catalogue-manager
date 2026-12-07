@@ -15,7 +15,7 @@ try {
     if (await SellerAccount.exists({ marketplace: d.marketplace, sellerId: d.sellerId })) continue
     const last = await SellerAccount.findOne({ marketplace: d.marketplace }).sort({ accountNumber: -1 })
     const accountNumber = (last?.accountNumber || 0) + 1
-    await SellerAccount.create({ ...d, accountNumber, label: `${d.marketplace} Account ${accountNumber}` })
+    await SellerAccount.create({ ...d, accountNumber, label: d.storeName })
     added++
   }
   console.log(`Added ${added} sample seller account(s).`)

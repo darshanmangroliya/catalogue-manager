@@ -269,7 +269,7 @@ export default function Templates() {
                         {marketAccounts.map((a) => (
                           <button key={a.id} onClick={() => setAccountId(a.id)}
                             className={`rounded-lg border px-3 py-1.5 text-sm ${a.id === accountId ? 'border-indigo-500 bg-indigo-50 text-indigo-700' : 'border-slate-200 text-slate-600 hover:bg-slate-50'}`}>
-                            {a.label} · {a.storeName}
+                            {a.storeName}
                           </button>
                         ))}
                       </div>

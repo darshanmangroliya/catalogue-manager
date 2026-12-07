@@ -105,7 +105,7 @@ test('a SKU that exists in ANY account blocks the whole batch, and nothing is ma
   assert.equal(res.status, 409)
   assert.equal(res.body.duplicates.length, 1)
   assert.equal(res.body.duplicates[0].row, 1)
-  assert.deepEqual(res.body.duplicates[0].accounts, ['Flipkart Account 1'])
+  assert.deepEqual(res.body.duplicates[0].accounts, ['FK Store'])
   assert.equal((await agent.get('/api/catalogue-builder/batches')).body.batches.length, 0)
   assert.equal(await AccountCatalogue.countDocuments({ source: 'app' }), 0)
 
@@ -116,7 +116,7 @@ test('a SKU that exists in ANY account blocks the whole batch, and nothing is ma
   const kinds = again.body.duplicates.map((d) => `${d.row}:${d.kind}`)
   assert.ok(kinds.includes('0:sku'))
   assert.ok(kinds.includes('1:photo'))
-  assert.ok(again.body.duplicates.every((d) => d.accounts.length === 0 || d.accounts.includes('Meesho Account 1')))
+  assert.ok(again.body.duplicates.every((d) => d.accounts.length === 0 || d.accounts.includes('Meesho Store 1')))
 
   // The same SKU twice in one batch.
   const twice = await agent.post('/api/catalogue-builder/check').send({ ...body, rows: [saree(7), { ...saree(7), images: [] }] })
