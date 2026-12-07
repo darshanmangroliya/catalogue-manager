@@ -43,8 +43,18 @@ sellerAccountSchema.pre('validate', function labelIsStoreName() {
 })
 
 // Older versions labelled accounts "Flipkart Account 1", ... Run once at start-up.
-sellerAccountSchema.statics.useStoreNamesAsLabels = function useStoreNamesAsLabels() {
-  return this.updateMany({ $expr: { $ne: ['$label', '$storeName'] } }, [{ $set: { label: '$storeName' } }])
+// One plain update per account (no update pipelines), and it never throws: a failure only logs a warning.
+sellerAccountSchema.statics.useStoreNamesAsLabels = async function useStoreNamesAsLabels() {
+  try {
+    const accounts = await this.find({ $expr: { $ne: ['$label', '$storeName'] } }).select('label storeName').lean()
+    for (const a of accounts) {
+      if (a.storeName) await this.updateOne({ _id: a._id }, { $set: { label: a.storeName } })
+    }
+    return accounts.length
+  } catch (err) {
+    console.warn('Could not update account names:', err.message)
+    return 0
+  }
 }
 
 sellerAccountSchema.index({ marketplace: 1, sellerId: 1 }, { unique: true })

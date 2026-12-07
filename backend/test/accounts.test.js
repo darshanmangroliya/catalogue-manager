@@ -125,3 +125,12 @@ test('deletes an unused account; imported listings only with consent; accounts w
   assert.match(res.body.error.message, /Switch it off/)
   assert.equal((await agent.get(`/api/accounts/${c.id}`)).status, 200)
 })
+
+test('start-up: accounts with old "Flipkart Account 1" labels get their store names, and it never throws', async () => {
+  const SellerAccount = (await import('../src/models/SellerAccount.js')).default
+  const a = (await agent.post('/api/accounts').send(fk)).body.account
+  await SellerAccount.collection.updateOne({ _id: new mongoose.Types.ObjectId(a.id) }, { $set: { label: 'Flipkart Account 1' } })
+  assert.equal(await SellerAccount.useStoreNamesAsLabels(), 1)
+  assert.equal((await agent.get(`/api/accounts/${a.id}`)).body.account.label, 'Kanchi Weaves')
+  assert.equal(await SellerAccount.useStoreNamesAsLabels(), 0) // nothing left to change
+})
