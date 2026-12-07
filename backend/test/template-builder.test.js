@@ -31,6 +31,7 @@ test('reads a Meesho template: fields, required, dropdowns and where values come
   assert.deepEqual(col(t, 'Saree Fabric').options, ['Jacquard', 'Cotton'])
   assert.equal(col(t, 'Color').source, 'row')
   assert.equal(col(t, 'Blouse Color').source, 'row')
+  assert.deepEqual([col(t, 'Included Components').source, col(t, 'Included Components').fixedValue, col(t, 'Included Components').hidden], ['fixed', 'Saree with Blouse Piece', true])
   assert.ok(!t.columns.some((c) => c.header === 'v2'))
 })
 
@@ -84,6 +85,7 @@ test('writes sarees into the template and keeps everything else', async () => {
   assert.equal(val(r5, 'T'), 'Not Required')
   assert.equal(val(r5, 'W'), 'Running Blouse')
   assert.equal(val(r5, 'Y'), 'Blue')
+  assert.equal(val(r5, 'AA'), 'Saree with Blouse Piece') // hidden field still filled
   assert.equal(val(r5, 'AI'), 'https://res.cloudinary.com/demo/image/upload/catalogue-manager/photo1.jpg')
   assert.equal(val(r5, 'AM'), 'NEW MORLO - BLUE 001')
   assert.equal(val(r5, 'AN'), 'NEW MORLO - BLUE 001')

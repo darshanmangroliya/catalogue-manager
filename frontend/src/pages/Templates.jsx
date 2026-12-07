@@ -104,8 +104,9 @@ export default function Templates() {
   const [editing, setEditing] = useState(false)
   const [resetKey, setResetKey] = useState(0) // bumping it reloads the forms from what's saved (Cancel)
   const [pendingSources, setPendingSources] = useState({})
+  const [pendingHidden, setPendingHidden] = useState({})
   // Leaving a tab, account or category drops unsaved edits.
-  const leaveEdit = () => { setEditing(false); setPendingSources({}); setResetKey((k) => k + 1) }
+  const leaveEdit = () => { setEditing(false); setPendingSources({}); setPendingHidden({}); setResetKey((k) => k + 1) }
 
   const load = useCallback(async () => {
     try {
@@ -122,7 +123,7 @@ export default function Templates() {
 
   const template = templates?.find((t) => t.id === selectedId) || null
   const cols = useMemo(() => {
-    const by = (s) => (template?.columns || []).filter((c) => c.source === s)
+    const by = (s) => (template?.columns || []).filter((c) => c.source === s && !c.hidden)
     return { fixed: by('fixed'), account: by('account'), category: by('category'), row: by('row') }
   }, [template])
   const marketAccounts = accounts.filter((a) => a.marketplace === template?.marketplace)
@@ -169,6 +170,7 @@ export default function Templates() {
       await fn()
       setEditing(false)
       setPendingSources({})
+      setPendingHidden({})
       toast(okMessage)
     } catch (err) {
       toast(apiError(err).message, 'error', 'Not saved')
@@ -197,7 +199,8 @@ export default function Templates() {
 
   const saveSources = () =>
     run(async () => {
-      const columns = Object.entries(pendingSources).map(([header, source]) => ({ header, source }))
+      const headers = new Set([...Object.keys(pendingSources), ...Object.keys(pendingHidden)])
+      const columns = [...headers].map((header) => ({ header, ...(pendingSources[header] ? { source: pendingSources[header] } : {}), ...(header in pendingHidden ? { hidden: pendingHidden[header] } : {}) }))
       if (!columns.length) return
       const t = await templatesApi.update(template.id, { columns })
       setTemplates((list) => list.map((x) => (x.id === t.id ? t : x)))
@@ -355,7 +358,12 @@ export default function Templates() {
                               <td className="td font-medium">{c.header}{c.options.length > 0 && <span className="ml-2 text-xs font-normal text-slate-400">{c.options.length} choices</span>}</td>
                               <td className="td">{c.required ? 'Yes' : <span className="text-slate-400">No</span>}</td>
                               <td className="td">
-                                {['formula', 'system'].includes(c.source) || c.rowField || !editing ? (
+                                {(pendingHidden[c.header] ?? c.hidden) ? (
+                                  <div className="flex flex-wrap items-center gap-2 text-sm text-slate-500">
+                                    <span>Hidden · always “{c.fixedValue}”</span>
+                                    {editing && <button className="text-xs font-medium text-indigo-600 hover:underline" onClick={() => setPendingHidden((p) => ({ ...p, [c.header]: false }))}>Show in forms</button>}
+                                  </div>
+                                ) : ['formula', 'system'].includes(c.source) || c.rowField || !editing ? (
                                   <span className={`text-sm ${pendingSources[c.header] ? 'font-medium text-indigo-700' : 'text-slate-500'}`}>
                                     {c.rowField ? `${SOURCE_LABELS.row} (always)` : SOURCE_LABELS[pendingSources[c.header] || c.source]}
                                   </span>

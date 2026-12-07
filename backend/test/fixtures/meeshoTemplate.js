@@ -21,6 +21,7 @@ const FIELDS = [
   ['T', 'Importer Name', '* Compulsory Field', [], 'IF(M5="India","Not Required","")'],
   ['W', 'Blouse', '* Compulsory Field', ['Running Blouse', 'Separate Blouse Piece']],
   ['Y', 'Color', '* Compulsory Field', ['Blue', 'Red']],
+  ['AA', 'Included Components', '* Compulsory Field'],
   ['AD', 'Saree Fabric', '* Compulsory Field', ['Jacquard', 'Cotton']],
   ['AI', 'Image 1 (Front)', '* Compulsory Field'],
   ['AJ', 'Image 2', 'Optional Field'],

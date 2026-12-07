@@ -15,6 +15,9 @@ async function main() {
   // Accounts made by older versions were labelled "Flipkart Account 1"; show their store names instead.
   const { default: SellerAccount } = await import('./models/SellerAccount.js')
   await SellerAccount.useStoreNamesAsLabels()
+  const { default: PlatformTemplate } = await import('./models/PlatformTemplate.js')
+  await import('./models/Counter.js')
+  await PlatformTemplate.applyHiddenDefaults()
 
   const app = createApp()
   const server = app.listen(env.PORT, () => {

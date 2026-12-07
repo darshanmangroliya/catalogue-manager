@@ -41,7 +41,7 @@ export async function upload(req, res) {
     const old = new Map(existing.columns.map((c) => [c.header.toLowerCase(), c]))
     parsed.columns = parsed.columns.map((c) => {
       const o = old.get(c.header.toLowerCase())
-      return o && c.source !== 'system' && c.source !== 'formula' ? { ...c, source: o.source, fixedValue: o.fixedValue } : c
+      return o && c.source !== 'system' && c.source !== 'formula' ? { ...c, source: o.source, fixedValue: o.fixedValue, hidden: Boolean(o.hidden) } : c
     })
     existing.set({ ...parsed, fileName: req.file.originalname, file: req.file.buffer })
     await existing.save()
@@ -65,6 +65,12 @@ export async function update(req, res) {
       c.source = change.source
     }
     if (change.fixedValue !== undefined) c.fixedValue = change.fixedValue
+    if (change.hidden !== undefined) {
+      if (change.hidden && (c.source !== 'fixed' || !c.fixedValue) && c.required) {
+        throw ApiError.badRequest(`“${c.header}” is required, so it can only be hidden with a fixed value.`)
+      }
+      c.hidden = change.hidden
+    }
   }
   await t.save()
   res.json({ template: t.toPublic() })

@@ -180,3 +180,24 @@ test('photo hosting: keys are checked with Cloudinary, stored encrypted, and pho
   assert.ok(upload.opts.body.get('signature'))
   assert.equal(upload.opts.body.get('api_secret'), null) // the secret itself is never sent
 })
+
+test('hidden fields: Included Components is hidden with a fixed value; older templates get it hidden once', async () => {
+  const { t } = await setup()
+  const ic = t.columns.find((c) => c.header === 'Included Components')
+  assert.deepEqual([ic.source, ic.fixedValue, ic.hidden], ['fixed', 'Saree with Blouse Piece', true])
+
+  // It can be shown again, and a required field can't be hidden without a fixed value.
+  let res = await agent.patch(`/api/templates/${t.id}`).send({ columns: [{ header: 'Included Components', hidden: false }] })
+  assert.equal(res.body.template.columns.find((c) => c.header === 'Included Components').hidden, false)
+  res = await agent.patch(`/api/templates/${t.id}`).send({ columns: [{ header: 'Inventory', fixedValue: '', hidden: true }] })
+  assert.equal(res.status, 400)
+
+  // A template saved before hiding existed: the start-up step hides it once, and not again after you show it.
+  const PlatformTemplate = (await import('../src/models/PlatformTemplate.js')).default
+  await PlatformTemplate.updateOne({ _id: t.id, 'columns.header': 'Included Components' }, { $set: { 'columns.$.source': 'category', 'columns.$.fixedValue': '', 'columns.$.hidden': false } })
+  assert.equal(await PlatformTemplate.applyHiddenDefaults(), 1)
+  const after = (await agent.get(`/api/templates/${t.id}`)).body.template.columns.find((c) => c.header === 'Included Components')
+  assert.deepEqual([after.source, after.fixedValue, after.hidden], ['fixed', 'Saree with Blouse Piece', true])
+  await agent.patch(`/api/templates/${t.id}`).send({ columns: [{ header: 'Included Components', hidden: false }] })
+  assert.equal(await PlatformTemplate.applyHiddenDefaults(), 0)
+})

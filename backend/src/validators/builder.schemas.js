@@ -12,6 +12,7 @@ export const updateTemplateSchema = z.object({
         header: z.string().min(1),
         source: z.enum(SOURCES).optional(),
         fixedValue: z.string().trim().max(5000).optional(),
+        hidden: z.boolean().optional(),
       }),
     )
     .max(500)

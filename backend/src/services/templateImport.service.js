@@ -7,6 +7,9 @@ import { indexToCol, colToIndex, openWorkbook, readSheet } from './xlsx.service.
 //   category the saree category's details (fabric, blouse, border ...)
 //   formula  calculated by the template itself; left alone
 //   system   for the marketplace only ("ERROR STATUS"); left empty
+// Fields hidden from the forms and always filled with a fixed value, by field name.
+export const HIDDEN_DEFAULTS = { 'included components': 'Saree with Blouse Piece' }
+
 export const SOURCES = ['row', 'fixed', 'account', 'category', 'formula', 'system']
 
 // The per-saree fields the New Catalogue screen always asks for.
@@ -39,6 +42,8 @@ const MEESHO_COLUMNS = {
   'importer address': { source: 'account' },
   'importer pincode': { source: 'account' },
   'brand name': { source: 'account' },
+  // Not asked for: always filled with this value (can be shown again under All fields).
+  'included components': { source: 'fixed', fixedValue: 'Saree with Blouse Piece', hidden: true },
   // Colour usually changes from saree to saree.
   color: { source: 'row' },
   'blouse color': { source: 'row' },
@@ -94,6 +99,7 @@ async function parseMeesho(wb) {
       source,
       rowField: known.rowField || null,
       fixedValue: known.fixedValue ?? '',
+      hidden: Boolean(known.hidden),
       formula,
     })
   }

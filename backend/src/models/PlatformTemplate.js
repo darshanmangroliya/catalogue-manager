@@ -1,6 +1,6 @@
 import mongoose from 'mongoose'
 import { MARKETPLACES } from '../validators/account.schemas.js'
-import { SOURCES, ROW_FIELDS } from '../services/templateImport.service.js'
+import { SOURCES, ROW_FIELDS, HIDDEN_DEFAULTS } from '../services/templateImport.service.js'
 
 // A bulk-listing template file downloaded from a seller panel (e.g. Meesho "Sarees"), uploaded once and kept.
 // The original file is stored so the download keeps the platform's exact layout, sheets and dropdowns;
@@ -15,6 +15,7 @@ const columnSchema = new mongoose.Schema(
     source: { type: String, enum: SOURCES, default: 'category' },
     rowField: { type: String, enum: [...ROW_FIELDS, null], default: null },
     fixedValue: { type: String, default: '' },
+    hidden: { type: Boolean, default: false }, // not shown in the forms; always uses fixedValue
     formula: { type: String, default: null }, // as written in the first data row
   },
   { _id: false },
@@ -39,6 +40,33 @@ const platformTemplateSchema = new mongoose.Schema(
 
 platformTemplateSchema.index({ marketplace: 1, name: 1 })
 
+// Templates uploaded before a field was hidden by default get it hidden once (start-up). Never throws.
+platformTemplateSchema.statics.applyHiddenDefaults = async function applyHiddenDefaults() {
+  try {
+    const Counter = mongoose.model('Counter')
+    const marker = 'migration:hidden-template-fields-v1'
+    if (await Counter.exists({ _id: marker })) return 0
+    let changed = 0
+    for (const t of await this.find()) {
+      let dirty = false
+      for (const c of t.columns) {
+        const value = HIDDEN_DEFAULTS[c.header.toLowerCase()]
+        if (value === undefined || c.hidden || ['formula', 'system', 'row'].includes(c.source)) continue
+        c.source = 'fixed'
+        if (!c.fixedValue) c.fixedValue = value
+        c.hidden = true
+        dirty = true
+      }
+      if (dirty) { await t.save(); changed++ }
+    }
+    await Counter.create({ _id: marker, seq: 1 }).catch(() => {})
+    return changed
+  } catch (err) {
+    console.warn('Could not update templates:', err.message)
+    return 0
+  }
+}
+
 platformTemplateSchema.methods.toPublic = function toPublic() {
   return {
     id: this._id.toString(),
@@ -56,6 +84,7 @@ platformTemplateSchema.methods.toPublic = function toPublic() {
       source: c.source,
       rowField: c.rowField,
       fixedValue: c.fixedValue,
+      hidden: Boolean(c.hidden),
       hasFormula: Boolean(c.formula),
     })),
     createdAt: this.createdAt,
