@@ -1,7 +1,6 @@
 import Catalogue from '../models/Catalogue.js'
 import SellerAccount from '../models/SellerAccount.js'
 import AccountCatalogue from '../models/AccountCatalogue.js'
-import DuplicateDecision from '../models/DuplicateDecision.js'
 import ApiError from '../utils/ApiError.js'
 import { defined, escapeRegex } from '../services/catalogue.service.js'
 import { importListings, listingTemplateCsv } from '../services/listingImport.service.js'
@@ -131,7 +130,6 @@ export async function unlink(req, res) {
   const l = await findListing(req.params.id)
   assertEditable(l)
   if (l.catalogue) {
-    await DuplicateDecision.deleteMany({ linkedListing: l._id })
     l.catalogue = null
     l.product = null
     l.linkSource = null
@@ -144,7 +142,6 @@ export async function unlink(req, res) {
 export async function remove(req, res) {
   const l = await findListing(req.params.id)
   assertEditable(l)
-  await DuplicateDecision.deleteMany({ $or: [{ linkedListing: l._id }, { matchKey: `listing:${l._id}` }] })
   await AccountCatalogue.deleteOne({ _id: l._id })
   res.json({ ok: true })
 }

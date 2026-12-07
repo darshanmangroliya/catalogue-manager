@@ -15,7 +15,7 @@ catalogue-manager/
 │   │   ├── server.js       Connects to MongoDB and starts the HTTP server
 │   │   ├── app.js          Express app: security headers, JSON, cookies, routes, error handler
 │   │   ├── config/         env.js (validated settings), db.js (MongoDB connection), mongoUri.js (local / Atlas connection strings)
-│   │   ├── models/         Mongoose schemas: User, SellerAccount, Product, Catalogue, CatalogueImage, AccountCatalogue, DuplicateDecision, DuplicateCheck, Counter
+│   │   ├── models/         Mongoose schemas: User, SellerAccount, Product, Catalogue, CatalogueImage, AccountCatalogue, DuplicateCheck, Counter
 │   │   ├── validators/     Zod schemas for every request body / query
 │   │   ├── middleware/     auth (JWT check), validate (Zod), errorHandler
 │   │   ├── controllers/    Request handlers, one file per resource
@@ -109,7 +109,7 @@ The same seller ID can't be added twice on one marketplace (case-insensitive che
 2. Sharp decodes each file to make sure it really is an image, and refuses anything under 500 × 500 px.
 3. It rotates the photo upright using its EXIF data and removes metadata (including GPS location).
 4. It resizes to fit 2000 × 2000 (never enlarges), flattens transparency onto white and saves a JPEG (quality 85, mozjpeg), plus a 400 px WEBP thumbnail.
-5. It records a sha256 of the original file (exact duplicates) and a 64-bit perceptual hash (pHash: DCT of a 32 × 32 greyscale copy). Two pHashes that differ in 10 bits or fewer almost certainly show the same photo; Phase 4 uses this for "Possible duplicate" warnings.
+5. It records a sha256 of the original file (exact duplicates) and a 64-bit perceptual hash (pHash: DCT of a 32 × 32 greyscale copy). The duplicate check treats a photo as the same only when the sha256 or the pHash is identical.
 6. Files go to `backend/uploads/catalogues/<catalogueId>/` with random names and are served at `/api/uploads/...` to signed-in users only.
 
 A catalogue can have up to 8 images. The first is the main image; you reorder and delete them on the edit page and changes save straight away. On a new catalogue the images wait in the browser and upload when you save.
@@ -118,15 +118,20 @@ A catalogue can have up to 8 images. The first is the main image; you reorder an
 
 ## Duplicate detection (Phase 4)
 
-**Every catalogue is checked against every selected seller account on its own,** using only that account's listing records. A listing in Flipkart Account 1 never affects Flipkart Account 2, and Flipkart never affects Meesho. The engine is `backend/src/services/duplicate.service.js`.
+**Every catalogue is checked against every selected seller account on its own,** using only what already exists in that account: the listings imported from its CSV export (or added by hand) and the catalogues made in this app that are listed there. A listing in Flipkart Account 1 never affects Flipkart Account 2, and Flipkart never affects Meesho. The engine is `backend/src/services/duplicate.service.js`.
 
-| Status | Action | When |
-|---|---|---|
-| Already Exists | Block | A listing in this account uses the catalogue's **internal SKU** as its seller SKU (any letter case), or is **linked** to this catalogue (with or without a **listing ID**), or you confirmed a possible match as the same product. |
-| Possible Duplicate | Review | Similarity only, never proof: a **near-identical photo** (pHash 10 bits or fewer apart out of 64, or the exact same file) of *another* catalogue listed in this account; a **seller SKU that differs only in symbols** (`SR_KNJ_001` vs `SR-KNJ-001`); or a **very similar title** (70%+ of the meaningful words; words like "saree", "women", "blouse piece" are ignored) on an imported listing. A similar name alone never blocks. |
-| New Catalogue | Allow | None of the above, or you verified every possible match as a different product. |
+The rules are strict and there are only two:
 
-A listing that is **Uploaded, Pending, Processing or Duplicate**, or has a listing ID, counts as existing. A **Failed or Rejected** attempt without a listing ID never went live, so it is shown as New with a note and may be retried (the same record is reused).
+| Rule | Blocks when |
+|---|---|
+| Same SKU | A listing in the account has the catalogue's internal SKU as its seller SKU (letter case ignored), or a listing there is linked to this catalogue. |
+| Same photo | One of the catalogue's photos is identical to a photo of another catalogue listed in the account: the same file (sha256), or the same picture saved again (identical perceptual hash). |
+
+A match means **Already Exists**: the upload to that account is blocked and the page shows a red warning with the reason. No match means **New Catalogue**. Similar names, similar SKUs (`SR_KNJ_001` vs `SR-KNJ-001`) and similar-looking photos are never duplicates. If two catalogues in the same check share a photo, the first stays allowed and the others are blocked in each account.
+
+A listing that is **Uploaded, Pending, Processing or Duplicate**, or has a listing ID, counts as existing. A **Failed or Rejected** attempt without a listing ID never went live, so it doesn't block a retry (the same record is reused).
+
+**When it runs.** Automatically in Bulk Upload (step 4, before anything can be uploaded), again right before each upload (`reserveForUpload()`, used by Phase 5), and whenever you click **Check now** on the Duplicate Check page. Each result line warns when an account has no listings recorded yet, because then there is nothing to compare against.
 
 **Where the listings come from.** No marketplace API is needed. On the **Existing Listings** page (sidebar) you either import each account's listing export as CSV, or add listings one by one.
 - Required column: `Seller SKU` (also `SKU`, `SKU ID`, `Seller SKU Id`). Optional: `Listing ID` (also Meesho `Catalog ID`), `FSN / Product ID`, `Title`, `Status`, `Internal SKU`. Headers are matched loosely and other columns are ignored. Up to 5,000 rows / 10 MB.
@@ -135,11 +140,8 @@ A listing that is **Uploaded, Pending, Processing or Duplicate**, or has a listi
 - **Reconciliation.** Re-importing updates what changed and never creates a second record for the same seller SKU. A listing this app created that is still Pending, Processing or Failed but appears in the file takes the file's status and listing ID, because the file proves it exists. Listings missing from the file are reported, never deleted.
 - Listings created by uploads (source `app`) can't be edited or deleted on this page.
 
-**Manual verification.** "Review match" shows each possible match side by side. *Same product* blocks the pair; if the match is an imported listing that isn't linked yet, it is also linked to the catalogue so future checks find it as hard evidence. *Different product* allows it. Answers are stored per catalogue, account and match (`duplicatedecisions`), so a new, different match is still flagged. Every answer can be undone.
-
 **Repeated and simultaneous requests.**
 - Each "Run duplicate check" click sends an `Idempotency-Key`. Sending the same key again, or twice at the same moment, returns the same saved run (`duplicatechecks`, kept 30 days) instead of a second one.
-- Decisions are one record per match (unique index), so double clicks update instead of duplicating; linking only succeeds if the listing is still unlinked.
 - Only one import per account runs at a time; unique indexes (account + seller SKU, account + listing ID, account + catalogue) stop duplicates even if two imports race.
 - `reserveForUpload()` is what Phase 5's upload step will call: it re-runs the check for the pair and only then atomically creates the Pending listing record. Of several simultaneous or repeated requests for the same catalogue and account, exactly one succeeds; the rest get a 409.
 
@@ -184,12 +186,11 @@ All responses are JSON. Errors are always `{ "error": { "message": "...", "field
 | GET | `/api/uploads/...` | ✓ | Image files |
 | POST | `/api/duplicates/check` | ✓ | `{ catalogueIds, accountIds }`, optional header `Idempotency-Key` → saved run with a result per catalogue × account |
 | GET | `/api/duplicates/checks/:id` | ✓ | A saved run (kept 30 days) |
-| POST | `/api/duplicates/decisions` | ✓ | `{ catalogueId, accountId, matchKey, decision: "same"\|"different", note? }` → the pair's new result |
-| DELETE | `/api/duplicates/decisions/:id` | ✓ | Undo a decision (and the link it made) |
 | GET | `/api/listings?account=&catalogue=&q=&linked=yes\|no&source=&status=&page=&limit=` | ✓ | Existing listings |
 | POST | `/api/listings` | ✓ | `{ accountId, sellerSku, listingId?, marketplaceProductId?, title?, status?, catalogueId? }` |
 | PATCH / DELETE | `/api/listings/:id` | ✓ | Edit / delete an imported or manual listing |
 | POST | `/api/listings/:id/link` · `/unlink` | ✓ | `{ catalogueId }` / remove the link |
+| GET | `/api/listings/summary` | ✓ | Listing count per account and status |
 | GET | `/api/listings/import/template` | ✓ | CSV template |
 | POST | `/api/listings/import?dryRun=true` | ✓ | multipart `file` (CSV) + `accountId`: preview, or import without `dryRun` |
 

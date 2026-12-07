@@ -23,7 +23,7 @@ const nav = [
       { to: '/accounts', label: 'Seller Accounts', icon: Store },
       { to: '/listings', label: 'Existing Listings', icon: ListChecks },
       { to: '/bulk-upload', label: 'Bulk Upload', icon: UploadCloud },
-      { to: '/duplicates', label: 'Duplicate Detection', icon: ScanSearch },
+      { to: '/duplicates', label: 'Duplicate Check', icon: ScanSearch },
       { to: '/history', label: 'Upload History', icon: History },
     ],
   },

@@ -38,7 +38,6 @@ export default function Settings() {
   const [s, setS] = useState({
     name: user?.name || '', email: user?.email || '', current: '', next: '', confirm: '',
     sessionHours: '8',
-    skuMatch: true, listingMatch: true, imageHash: true, titleSimilarity: true, similarityThreshold: 85, blockPossible: false,
     maxWidth: '1500', quality: 80, format: 'jpeg', minRes: '1000', maxMb: '5',
     notifyFailed: true, notifyPending: true, notifyDuplicate: true, dailySummary: false,
     autoBackup: true, backupPath: 'C:\\CatalogueManager\\backups',
@@ -183,16 +182,11 @@ export default function Settings() {
 
           {tab === 'duplicates' && (
             <>
-              <h2 className="font-semibold text-slate-900">Duplicate detection rules</h2>
-              <p className="mt-1 text-sm text-slate-500">These run separately for each seller account.</p>
-              <Row title="Match on internal / seller SKU" desc="Same SKU in the same account means Already Exists"><Toggle checked={s.skuMatch} onChange={set('skuMatch')} /></Row>
-              <Row title="Match on marketplace listing ID" desc="Uses listing IDs you confirmed after upload"><Toggle checked={s.listingMatch} onChange={set('listingMatch')} /></Row>
-              <Row title="Image hash comparison" desc="Flags the same photo used under a different SKU as Possible Duplicate"><Toggle checked={s.imageHash} onChange={set('imageHash')} /></Row>
-              <Row title="Title similarity warning" desc="A similar name alone is never treated as proof"><Toggle checked={s.titleSimilarity} onChange={set('titleSimilarity')} /></Row>
-              <Row title={`Similarity threshold: ${s.similarityThreshold}%`} desc="Above this, a match is shown as Possible Duplicate">
-                <input type="range" min="60" max="99" value={s.similarityThreshold} onChange={(e) => set('similarityThreshold')(Number(e.target.value))} className="w-48 accent-indigo-600" />
-              </Row>
-              <Row title="Block possible duplicates by default" desc="If off, they are excluded until you review them"><Toggle checked={s.blockPossible} onChange={set('blockPossible')} /></Row>
+              <h2 className="font-semibold text-slate-900">Duplicate rules</h2>
+              <p className="mt-1 text-sm text-slate-500">Fixed and strict. Each seller account is checked on its own, automatically before every upload and whenever you click Check now.</p>
+              <Row title="Same SKU" desc="The account already has a listing with this catalogue's SKU as its seller SKU (letter case ignored). Upload blocked."><span className="text-sm font-medium text-red-700">Always blocks</span></Row>
+              <Row title="Same photo" desc="One of the photos is identical to a photo of a catalogue already listed in that account. Upload blocked."><span className="text-sm font-medium text-red-700">Always blocks</span></Row>
+              <Row title="Similar names, SKUs or photos" desc="Never treated as duplicates."><span className="text-sm text-slate-500">Ignored</span></Row>
             </>
           )}
 
@@ -214,7 +208,7 @@ export default function Settings() {
               <p className="mt-1 text-sm text-slate-500">Shown inside the app (no email service needed).</p>
               <Row title="Failed or rejected uploads"><Toggle checked={s.notifyFailed} onChange={set('notifyFailed')} /></Row>
               <Row title="Uploads waiting for confirmation"><Toggle checked={s.notifyPending} onChange={set('notifyPending')} /></Row>
-              <Row title="Possible duplicates found"><Toggle checked={s.notifyDuplicate} onChange={set('notifyDuplicate')} /></Row>
+              <Row title="Duplicates found"><Toggle checked={s.notifyDuplicate} onChange={set('notifyDuplicate')} /></Row>
               <Row title="Daily summary on dashboard"><Toggle checked={s.dailySummary} onChange={set('dailySummary')} /></Row>
             </>
           )}
@@ -229,7 +223,7 @@ export default function Settings() {
             </>
           )}
 
-          {tab !== 'data' && tab !== 'integrations' && tab !== 'profile' && (
+          {!['data', 'integrations', 'profile', 'duplicates'].includes(tab) && (
             <div className="mt-6 flex justify-end border-t border-slate-100 pt-4">
               <button className="btn-primary" onClick={save} disabled={saving}>{saving ? <Spinner className="h-4 w-4 text-white" /> : <Save className="h-4 w-4" />} Save changes</button>
             </div>
