@@ -6,6 +6,7 @@ import { parseTemplate } from '../src/services/templateImport.service.js'
 import { buildFile, checkRows, evaluateFormula } from '../src/services/catalogueBuilder.service.js'
 import { openWorkbook, readSheet } from '../src/services/xlsx.service.js'
 import { meeshoTemplate, accountValues, categoryValues, saree } from './fixtures/meeshoTemplate.js'
+import { flipkartTemplate, flipkartAccountValues, flipkartCategoryValues, flipkartSaree } from './fixtures/flipkartTemplate.js'
 
 const col = (t, header) => t.columns.find((c) => c.header === header)
 
@@ -115,4 +116,122 @@ test('escapes special characters and refuses more rows than the template holds',
   const { rows } = await readSheet(await openWorkbook(out), 'Sarees-Fill this')
   assert.equal(rows.get(5).get('D').value, 'Silk <Saree> & "Blouse"')
   await assert.rejects(buildFile(t, file, {}, Array.from({ length: 9 }, (_, i) => saree(i))), /at most 8 sarees/)
+})
+
+// ---- Flipkart ----
+
+
+const flipkartReady = async () => {
+  const file = await flipkartTemplate()
+  const t = await parseTemplate(file)
+  for (const [h, v] of [['Stock', '5'], ['Weight (KG)', '0.6']]) col(t, h).fixedValue = v
+  return { file, t, sources: { accountValues: flipkartAccountValues, categoryValues: flipkartCategoryValues } }
+}
+
+test('reads a Flipkart template: mandatory colours, dropdowns, several-value fields and where values come from', async () => {
+  const t = await parseTemplate(await flipkartTemplate())
+  assert.equal(t.marketplace, 'Flipkart')
+  assert.equal(t.sheetName, 'sari')
+  assert.equal(t.name, 'Sari Template')
+  assert.deepEqual([t.headerRow, t.firstDataRow, t.lastDataRow], [1, 5, 20])
+  assert.equal(col(t, 'Flipkart Serial Number').source, 'system') // grey
+  assert.equal(col(t, 'Product Data Status').source, 'system') // filled after QC
+  assert.deepEqual([col(t, 'Seller SKU ID').rowField, col(t, 'Seller SKU ID').required, col(t, 'Seller SKU ID').maxLength], ['sku', true, 64])
+  assert.deepEqual(col(t, 'Seller SKU ID').options, []) // its odd "Individual FSN" list is ignored
+  assert.equal(col(t, 'Style Code').rowField, 'sku')
+  assert.deepEqual([col(t, 'MRP (INR)').rowField, col(t, 'MRP (INR)').kind], ['mrp', 'integer'])
+  assert.equal(col(t, 'Your selling price (INR)').rowField, 'price')
+  assert.deepEqual([col(t, 'Listing Status').fixedValue, col(t, 'Listing Status').options], ['Active', ['Active', 'Inactive']])
+  assert.equal(col(t, 'Stock').required, true) // purple, made required
+  assert.deepEqual([col(t, 'HSN').fixedValue, col(t, 'HSN').kind], ['5407', 'text'])
+  assert.deepEqual(col(t, 'Country Of Origin').options, ['India', 'Nepal']) // named range
+  assert.equal(col(t, 'Country Of Origin').fixedValue, 'India')
+  assert.equal(col(t, 'Brand').source, 'account')
+  assert.equal(col(t, 'Manufacturer Details').source, 'account')
+  assert.deepEqual([col(t, 'Occasion').source, col(t, 'Occasion').multi, col(t, 'Occasion').options], ['category', true, ['Casual', 'Festive', 'Wedding']])
+  assert.equal(col(t, 'Fabric').maxValues, 2)
+  assert.deepEqual(col(t, 'Type').options, ['Banarasi', 'Jamdani'])
+  assert.deepEqual([col(t, 'Color').source, col(t, 'Color').multi], ['row', true])
+  assert.equal(col(t, 'Brand Color').required, false) // filled from Color when left empty
+  assert.equal(col(t, 'Main Image URL').rowField, 'image1')
+  assert.deepEqual([col(t, 'Other Image URL 1').rowField, col(t, 'Other Image URL 1').required], ['image2', false])
+  // Two "Weight" columns: the parcel, and the saree alone (the global 495 g).
+  assert.equal(col(t, 'Weight (KG)').fixedValue, '')
+  assert.deepEqual([col(t, 'Product Weight (kg)').col, col(t, 'Product Weight (kg)').fixedValue], ['BU', '0.495'])
+  assert.ok(!t.columns.some((c) => c.rowField === 'productName')) // Flipkart writes its own title
+})
+
+test('an old .xls file gets a clear "save it as .xlsx" message', async () => {
+  const xls = Buffer.concat([Buffer.from('d0cf11e0a1b11ae1', 'hex'), Buffer.alloc(100)])
+  await assert.rejects(parseTemplate(xls), (err) => err.code === 'NOT_XLSX' && /Save As/.test(err.message))
+})
+
+test('checks Flipkart rows: several values, whole-number prices, value limits', async () => {
+  const { t, sources } = await flipkartReady()
+  assert.deepEqual(checkRows(t, sources, [flipkartSaree(1)]), [])
+  const bad = checkRows(t, { ...sources, categoryValues: { ...flipkartCategoryValues, Fabric: 'Jacquard::Cotton::Silk Blend', Occasion: 'Festive::Party' } }, [
+    { ...flipkartSaree(2), price: 1299.5, extra: { Color: 'Blue::Bluish' } },
+    { ...flipkartSaree(3), sku: 'X'.repeat(65) },
+  ])
+  const msgs = bad.map((p) => `${p.row}:${p.message}`)
+  assert.ok(msgs.some((m) => m.startsWith('0:') && /selling price.*whole number/i.test(m)))
+  assert.ok(msgs.some((m) => /“Bluish” is not an allowed Color/.test(m)))
+  assert.ok(msgs.some((m) => /“Party” is not an allowed Occasion/.test(m)))
+  assert.ok(msgs.some((m) => /Fabric takes at most 2 values/.test(m)))
+  assert.ok(msgs.some((m) => m.startsWith('1:') && /Seller SKU ID can be at most 64/.test(m)))
+})
+
+test('writes a Flipkart file: text stays text, numbers are numbers, other sheets untouched', async () => {
+  const { file, t, sources } = await flipkartReady()
+  const out = await buildFile(t, file, sources, [flipkartSaree(1), flipkartSaree(2, { 'Brand Color': 'Royal Blue' })])
+  const wb = await openWorkbook(out)
+  const { rows } = await readSheet(wb, 'sari')
+  const r5 = rows.get(5)
+  const v = (r, c) => r.get(c)?.value
+  assert.equal(v(r5, 'G'), 'TS-JAQ-001')
+  assert.equal(v(r5, 'AU'), 'TS-JAQ-001')
+  assert.equal(v(r5, 'L'), '2999')
+  assert.equal(v(r5, 'M'), '1299')
+  assert.equal(v(r5, 'K'), 'Active')
+  assert.equal(v(r5, 'Q'), '5')
+  assert.equal(v(r5, 'Z'), '5407')
+  assert.equal(v(r5, 'AI'), 'Festive::Wedding')
+  assert.equal(v(r5, 'AV'), 'Blue::Gold')
+  assert.equal(v(r5, 'AW'), 'Blue::Gold') // Brand Color falls back to Color
+  assert.equal(v(rows.get(6), 'AW'), 'Royal Blue')
+  assert.equal(v(r5, 'AZ'), 'https://res.cloudinary.com/demo/image/upload/catalogue-manager/fk1b.jpg')
+  assert.equal(v(r5, 'BU'), '0.495')
+  assert.equal(r5.get('A'), undefined) // Flipkart's own column left empty
+  const xml = await wb.zip.file('xl/worksheets/sheet3.xml').async('string')
+  assert.match(xml, /<c r="Z5"[^>]*t="inlineStr"/) // HSN written as text
+  assert.match(xml, /<c r="M5"[^>]*><v>1299<\/v>/) // price as a number
+  assert.match(xml, /dataValidation type="list" sqref="K5:K20"/) // dropdowns kept
+  const version = await readSheet(wb, 'template_version')
+  assert.equal(version.rows.get(1).get('CW').value, 'TEMPTEST')
+})
+
+test('Flipkart Express: Procurement SLA is in hours, 1 or 2', async () => {
+  const { t, sources } = await flipkartReady()
+  t.columns.push(
+    { col: 'O', header: 'Procurement type', source: 'fixed', fixedValue: 'express', options: ['instock', 'express'], required: true },
+    { col: 'P', header: 'Procurement SLA (DAY)', source: 'fixed', fixedValue: '3', options: [], required: true, kind: 'integer' },
+  )
+  const msgs = checkRows(t, sources, [flipkartSaree(1)]).map((p) => p.message)
+  assert.ok(msgs.some((m) => /Express, Procurement SLA is in hours/.test(m)))
+  col(t, 'Procurement SLA (DAY)').fixedValue = '1'
+  assert.deepEqual(checkRows(t, sources, [flipkartSaree(1)]), [])
+  col(t, 'Procurement type').fixedValue = 'instock'
+  col(t, 'Procurement SLA (DAY)').fixedValue = '3'
+  assert.deepEqual(checkRows(t, sources, [flipkartSaree(1)]), [])
+})
+
+test('Flipkart Brand is optional: left empty, "Generic" is written', async () => {
+  const { file, t, sources } = await flipkartReady()
+  assert.equal(col(t, 'Brand').required, false)
+  const noBrand = { ...sources, accountValues: { ...flipkartAccountValues, Brand: '' } }
+  assert.deepEqual(checkRows(t, noBrand, [flipkartSaree(1)]), [])
+  const { rows } = await readSheet(await openWorkbook(await buildFile(t, file, noBrand, [flipkartSaree(1)])), 'sari')
+  assert.equal(rows.get(5).get('AH').value, 'Generic')
+  const branded = await readSheet(await openWorkbook(await buildFile(t, file, sources, [flipkartSaree(1)])), 'sari')
+  assert.equal(branded.rows.get(5).get('AH').value, 'Trendsphere')
 })

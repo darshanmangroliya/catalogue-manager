@@ -1,4 +1,4 @@
-import { indexToCol, colToIndex, openWorkbook, readSheet } from './xlsx.service.js'
+import { indexToCol, colToIndex, openWorkbook, readSheet, readSheetMeta, readDefinedNames, readRangeValues, readStyleFills } from './xlsx.service.js'
 
 // Where a column's value comes from when a catalogue file is made:
 //   row      typed for each saree (SKU, name, images, prices, anything else switched to "per saree")
@@ -16,7 +16,14 @@ export const HIDDEN_DEFAULTS = { 'included components': 'Saree with Blouse Piece
 export const SOURCES = ['row', 'fixed', 'account', 'category', 'formula', 'system']
 
 // The per-saree fields the New Catalogue screen always asks for.
-export const ROW_FIELDS = ['sku', 'productName', 'price', 'mrp', 'image1', 'image2', 'image3', 'image4']
+export const ROW_FIELDS = ['sku', 'productName', 'price', 'mrp', 'image1', 'image2', 'image3', 'image4', 'image5', 'image6', 'image7', 'image8']
+
+// What kind of value a column takes, when the template says so (Flipkart's row 2). null = work it out from the value.
+export const KINDS = ['text', 'integer', 'decimal']
+
+// Values written when a field is left empty, by marketplace and field name.
+export const EMPTY_VALUES = { Flipkart: { brand: 'Generic' } }
+export const emptyValueFor = (marketplace, header) => EMPTY_VALUES[marketplace]?.[String(header).toLowerCase()] || null
 
 // What we know about Meesho's columns. Anything not listed here defaults to the saree category.
 const MEESHO_COLUMNS = {
@@ -82,7 +89,7 @@ async function parseMeesho(wb) {
   const columns = []
   for (const [col, cell] of [...names.entries()].sort((a, b) => colToIndex(a[0]) - colToIndex(b[0]))) {
     const header = clean(cell.value)
-    if (col === 'A' || !header || !status.get(col)) continue // column A is the row labels; columns past the sheet are markers
+    if (col === 'A' || !header || !clean(status.get(col)?.value)) continue // column A is the row labels; columns past the sheet are markers
     const statusText = clean(status.get(col)?.value)
     const options = []
     const seen = new Set()
@@ -122,13 +129,195 @@ async function parseMeesho(wb) {
   }
 }
 
+// What we know about Flipkart's saree columns. Anything not listed defaults to the saree category.
+// required: true/false overrides the colour of the header cell (purple "conditionally mandatory" fields
+// that every seller-fulfilled listing needs are made required here).
+const FLIPKART_COLUMNS = {
+  'flipkart product link': { source: 'fixed', fixedValue: '', hidden: true },
+  'seller sku id': { source: 'row', rowField: 'sku' },
+  'group id': { source: 'fixed', fixedValue: '', hidden: true },
+  'parent variant fsn': { source: 'fixed', fixedValue: '', hidden: true },
+  'listing status': { source: 'fixed', fixedValue: 'Active', required: true },
+  'mrp (inr)': { source: 'row', rowField: 'mrp' },
+  'your selling price (inr)': { source: 'row', rowField: 'price' },
+  'fullfilment by': { source: 'fixed', fixedValue: 'Seller' },
+  'procurement type': { source: 'fixed', fixedValue: 'instock', required: true },
+  'procurement sla (day)': { source: 'fixed', fixedValue: '2', required: true },
+  stock: { source: 'fixed', fixedValue: '', required: true },
+  'shipping provider': { source: 'fixed', fixedValue: 'Flipkart', required: true },
+  'local handling fee (inr)': { source: 'fixed', fixedValue: '0' },
+  'zonal handling fee (inr)': { source: 'fixed', fixedValue: '0' },
+  'national handling fee (inr)': { source: 'fixed', fixedValue: '0' },
+  'length (cm)': { source: 'fixed', fixedValue: '', required: true },
+  'breadth (cm)': { source: 'fixed', fixedValue: '', required: true },
+  'height (cm)': { source: 'fixed', fixedValue: '', required: true },
+  'weight (kg)': { source: 'fixed', fixedValue: '', required: true }, // the packed parcel
+  hsn: { source: 'fixed', fixedValue: '5407' },
+  'luxury cess': { source: 'fixed', fixedValue: '', hidden: true },
+  'country of origin': { source: 'fixed', fixedValue: 'India' },
+  'manufacturer details': { source: 'account' },
+  'packer details': { source: 'account' },
+  'importer details': { source: 'account', required: false },
+  'tax code': { source: 'fixed', fixedValue: 'GST_5' },
+  'minimum order quantity (minoq)': { source: 'fixed', fixedValue: '1' },
+  // Optional: left empty, "Generic" is written (Flipkart's name for unbranded products).
+  brand: { source: 'account', required: false },
+  'ideal for': { source: 'fixed', fixedValue: 'Women' },
+  'pack of': { source: 'fixed', fixedValue: '1' },
+  'brand size': { source: 'fixed', fixedValue: 'Free' },
+  'brand size - measuring unit': { source: 'fixed', fixedValue: 'Regular' },
+  'style code': { source: 'row', rowField: 'sku' },
+  color: { source: 'row' },
+  // Left empty, it is filled with the saree's Color.
+  'brand color': { source: 'row', required: false },
+  'main image url': { source: 'row', rowField: 'image1' },
+  'other image url 1': { source: 'row', rowField: 'image2' },
+  'other image url 2': { source: 'row', rowField: 'image3' },
+  'other image url 3': { source: 'row', rowField: 'image4' },
+  'other image url 4': { source: 'row', rowField: 'image5' },
+  'other image url 5': { source: 'row', rowField: 'image6' },
+  'other image url 6': { source: 'row', rowField: 'image7' },
+  'other image url 7': { source: 'row', rowField: 'image8' },
+  'main palette image url': { source: 'fixed', fixedValue: '', hidden: true },
+  'video url': { source: 'fixed', fixedValue: '', hidden: true },
+  'ean/upc': { source: 'fixed', fixedValue: '', hidden: true },
+  'ean/upc - measuring unit': { source: 'fixed', fixedValue: '', hidden: true },
+  // Flipkart has two "Weight" columns; the second is the saree alone (the global net weight, 495 g).
+  'product weight (kg)': { source: 'fixed', fixedValue: '0.495' },
+}
+
+// Header cell colours Flipkart uses: blue = mandatory, purple = conditionally mandatory, grey = Flipkart fills it.
+const isBlue = (rgb) => rgb === '0000FF' || rgb === '0066CC' || rgb === '3366FF'
+const isGrey = (rgb) => rgb === 'C0C0C0' || rgb === '808080'
+
+/** Allowed values listed on Flipkart's "Index" sheet: Map(lowercased field name -> values). */
+async function flipkartIndexOptions(wb) {
+  const index = wb.sheets.find((s) => /^index$/i.test(s.name))
+  const out = new Map()
+  if (!index) return out
+  const sheet = await readSheet(wb, index.name)
+  const names = sheet.rows.get(2) || new Map()
+  const sub = sheet.rows.get(3) || new Map()
+  // Only the first block of fields (the sub-category itself; later blocks repeat it for variants).
+  for (const [col, cell] of [...names.entries()].sort((a, b) => colToIndex(a[0]) - colToIndex(b[0]))) {
+    const name = clean(cell.value).toLowerCase()
+    if (!name || out.has(name) || colToIndex(col) < 3) continue
+    // Fields whose values depend on the sari type have three columns: Type | Qualifier | Allowed <field>.
+    let valueCol = col
+    let from = 3
+    if (/^type$/i.test(clean(sub.get(col)?.value))) {
+      valueCol = indexToCol(colToIndex(col) + 2)
+      from = 4
+    }
+    const seen = new Set()
+    const values = []
+    for (let r = from; r <= sheet.lastRow; r++) {
+      const v = clean(sheet.rows.get(r)?.get(valueCol)?.value)
+      if (v && !seen.has(v.toLowerCase())) { seen.add(v.toLowerCase()); values.push(v) }
+    }
+    out.set(name, values)
+  }
+  return out
+}
+
+/**
+ * Reads a Flipkart listing template (Seller Hub → Add listings in bulk): one sheet per sub-category ("sari")
+ * with field names in row 1, value type in row 2, an example in row 3, help in row 4 and products from row 5.
+ * Header colours mark mandatory fields; dropdowns come from the sheet's checks and the "Index" sheet.
+ */
+async function parseFlipkart(wb) {
+  let sheetName = null
+  let head = null
+  for (const s of wb.sheets) {
+    if (s.hidden) continue
+    const sh = await readSheet(wb, s.name, { maxRow: 4, withStyles: true })
+    const row1 = sh?.rows.get(1)
+    if (row1 && [...row1.values()].some((c) => /^seller sku id$/i.test(clean(c.value)))) {
+      sheetName = s.name
+      head = sh
+      break
+    }
+  }
+  if (!sheetName) return null
+
+  const [meta, names, fills, indexOptions] = await Promise.all([readSheetMeta(wb, sheetName), readDefinedNames(wb), readStyleFills(wb), flipkartIndexOptions(wb)])
+  const full = await readSheet(wb, sheetName)
+  const firstDataRow = 5
+  const types = head.rows.get(2) || new Map()
+  const help = head.rows.get(4) || new Map()
+
+  const listOptions = async (col) => {
+    const v = meta.validations.find((x) => x.type === 'list' && x.cols.has(col) && x.firstRow <= firstDataRow && x.formula1)
+    if (!v) return null
+    const f = v.formula1.trim()
+    if (f.startsWith('"')) return f.replace(/^"|"$/g, '').split(',').map(clean).filter(Boolean)
+    const ref = names.get(f) || f
+    return readRangeValues(wb, ref)
+  }
+
+  const seen = new Map()
+  const columns = []
+  for (const [col, cell] of [...head.rows.get(1).entries()].sort((a, b) => colToIndex(a[0]) - colToIndex(b[0]))) {
+    let header = clean(cell.value)
+    if (!header) continue
+    // Two columns with the same name (Flipkart's parcel "Weight (KG)" and the saree's "Weight (kg)").
+    const n = (seen.get(header.toLowerCase()) || 0) + 1
+    seen.set(header.toLowerCase(), n)
+    if (n > 1) header = /^weight \(kg\)$/i.test(header) ? 'Product Weight (kg)' : `${header} (${n})`
+
+    const known = FLIPKART_COLUMNS[header.toLowerCase()] || {}
+    const fill = fills.get(cell.style) ?? null
+    const typeText = clean(types.get(col)?.value)
+    const helpText = clean(help.get(col)?.value)
+    let source = known.source || 'category'
+    if (isGrey(fill) || /^to be filled (by flipkart|later)/i.test(helpText) || (meta.hiddenCols.has(col) && !known.source)) source = 'system'
+
+    let options = []
+    if (source !== 'system' && !known.rowField) {
+      options = (await listOptions(col)) || indexOptions.get(header.toLowerCase()) || []
+    }
+    const lengthCheck = meta.validations.find((x) => x.type === 'textLength' && x.cols.has(col) && Number(x.formula1) > 0)
+    const kind = /integer|number/i.test(typeText) ? 'integer' : /decimal/i.test(typeText) ? 'decimal' : /text|url/i.test(typeText) ? 'text' : null
+    columns.push({
+      col,
+      colIndex: colToIndex(col),
+      header,
+      required: source === 'system' ? false : known.required ?? isBlue(fill),
+      options,
+      multi: /^multi/i.test(typeText),
+      kind,
+      maxLength: lengthCheck ? Number(lengthCheck.formula1) : null,
+      maxValues: Number(/only (\d+) values allowed/i.exec(typeText)?.[1]) || null,
+      source,
+      rowField: known.rowField || null,
+      fixedValue: known.fixedValue ?? '',
+      hidden: Boolean(known.hidden),
+      formula: null,
+    })
+  }
+
+  const title = sheetName.charAt(0).toUpperCase() + sheetName.slice(1)
+  return {
+    marketplace: 'Flipkart',
+    name: `${title} Template`,
+    categoryPath: title,
+    sheetName,
+    headerRow: 1,
+    firstDataRow,
+    lastDataRow: Math.max(full.lastRow, firstDataRow),
+    columns,
+  }
+}
+
 /** Reads a marketplace template file and works out its columns. Throws code BAD_TEMPLATE if it isn't one. */
 export async function parseTemplate(buffer) {
   const wb = await openWorkbook(buffer)
   const meesho = await parseMeesho(wb)
   if (meesho) return meesho
+  const flipkart = await parseFlipkart(wb)
+  if (flipkart) return flipkart
   throw templateError(
-    "This file doesn't look like a Meesho bulk-upload template (it needs a “…-Fill this” sheet and a “Validation Sheet”). Flipkart templates are coming next.",
+    "This file doesn't look like a Meesho or Flipkart bulk-listing template. Meesho's has a “…-Fill this” sheet and a “Validation Sheet”; Flipkart's has a product sheet whose first row includes “Seller SKU ID”.",
   )
 }
 

@@ -3,12 +3,14 @@ import CatalogueBatch from '../models/CatalogueBatch.js'
 import Product from '../models/Product.js'
 import SellerAccount from '../models/SellerAccount.js'
 import { writeCells } from './xlsx.service.js'
+import { emptyValueFor } from './templateImport.service.js'
 
 // Builds the upload-ready file for a "New Catalogue": the platform template, filled with
 //   fixed values (same on every listing) < seller account details < saree category details < what was typed per saree.
 
 const str = (v) => (v === null || v === undefined ? '' : String(v).trim())
 export const skuKey = (sku) => str(sku).toUpperCase()
+const NUMERIC = /^-?\d+(\.\d+)?$/
 
 /** The value each column gets for one saree row, before checks. */
 export function valuesFor(template, { accountValues = {}, categoryValues = {} }, row) {
@@ -29,10 +31,23 @@ export function valuesFor(template, { accountValues = {}, categoryValues = {} },
         break
       default: v = '' // formula / system columns are left to the template
     }
+    if (!str(v) && !['formula', 'system'].includes(c.source)) v = emptyValueFor(template.marketplace, c.header)
     out.set(c.header, str(v))
+  }
+  // Flipkart's "Brand Color" is the saree's Color unless typed separately.
+  for (const [to, from] of Object.entries(FALLBACKS)) {
+    const target = template.columns.find((c) => c.header.toLowerCase() === to)
+    const source = template.columns.find((c) => c.header.toLowerCase() === from)
+    if (target && source && !out.get(target.header)) out.set(target.header, out.get(source.header) || '')
   }
   return out
 }
+
+const FALLBACKS = { 'brand color': 'color' }
+
+// Flipkart takes several values in one cell, joined with "::" (e.g. "Casual::Wedding").
+export const MULTI_SEPARATOR = '::'
+const partsOf = (c, v) => (c.multi ? v.split(MULTI_SEPARATOR).map((x) => x.trim()).filter(Boolean) : [v])
 
 /** Checks the merged values of every row against the template: compulsory fields and dropdown values. */
 export function checkRows(template, sources, rows) {
@@ -47,8 +62,23 @@ export function checkRows(template, sources, rows) {
         if (c.required) problems.push({ row: i, field: c.header, source: c.source, message: `${c.header} is required (fill it in ${where}).` })
         continue
       }
-      if (c.options.length && !c.options.some((o) => o.toLowerCase() === v.toLowerCase())) {
-        problems.push({ row: i, field: c.header, source: c.source, message: `“${v}” is not an allowed ${c.header}. Pick one from the list.` })
+      if (c.options.length) {
+        for (const part of partsOf(c, v)) {
+          if (!c.options.some((o) => o.toLowerCase() === part.toLowerCase())) {
+            problems.push({ row: i, field: c.header, source: c.source, message: `“${part}” is not an allowed ${c.header}. Pick one from the list.` })
+          }
+        }
+      }
+      if (c.multi && c.maxValues && partsOf(c, v).length > c.maxValues) {
+        problems.push({ row: i, field: c.header, source: c.source, message: `${c.header} takes at most ${c.maxValues} values.` })
+      }
+      if (c.kind === 'integer' && !/^\d+$/.test(v)) {
+        problems.push({ row: i, field: c.header, source: c.source, message: `${c.header} must be a whole number (no decimals), e.g. 1299.` })
+      } else if (c.kind === 'decimal' && !NUMERIC.test(v)) {
+        problems.push({ row: i, field: c.header, source: c.source, message: `${c.header} must be a number.` })
+      }
+      if (c.maxLength && v.length > c.maxLength) {
+        problems.push({ row: i, field: c.header, source: c.source, message: `${c.header} can be at most ${c.maxLength} characters (it has ${v.length}).` })
       }
     }
     for (const c of template.columns) {
@@ -58,6 +88,12 @@ export function checkRows(template, sources, rows) {
       const n = Number(v)
       if (!Number.isFinite(n) || n <= 0) problems.push({ row: i, field: c.header, source: 'row', message: `${c.header} must be a number above 0.` })
       else if (n > Number(row.price)) problems.push({ row: i, field: c.header, source: 'row', message: `${c.header} must not be more than the selling price.` })
+    }
+    // Flipkart: with procurement type "express" the SLA is in hours and may only be 1 or 2.
+    const typeCol = template.columns.find((c) => c.header.toLowerCase() === 'procurement type')
+    const slaCol = template.columns.find((c) => /^procurement sla/i.test(c.header))
+    if (typeCol && slaCol && values.get(typeCol.header).toLowerCase() === 'express' && !['1', '2'].includes(values.get(slaCol.header))) {
+      problems.push({ row: i, field: slaCol.header, source: slaCol.source, message: 'With Express, Procurement SLA is in hours: use 1 or 2 (hours).' })
     }
     const price = Number(row.price)
     const mrp = Number(row.mrp)
@@ -166,7 +202,6 @@ export function evaluateFormula(formula, rowValues) {
   return undefined
 }
 
-const NUMERIC = /^-?\d+(\.\d+)?$/
 
 /** Writes the rows into the stored template file and returns the new .xlsx. */
 export async function buildFile(template, fileBuffer, sources, rows) {
@@ -183,8 +218,11 @@ export async function buildFile(template, fileBuffer, sources, rows) {
       if (c.source === 'formula' || c.source === 'system') continue
       const v = values.get(c.header)
       if (!v) continue
-      // Numbers go in as numbers unless the column is a dropdown (its values are text, e.g. HSN "006117").
-      const value = NUMERIC.test(v) && !c.options.length && !/^0\d/.test(v) ? Number(v) : v
+      // Numbers go in as numbers unless the column is a dropdown (its values are text, e.g. HSN "006117")
+      // or the template says the column is text.
+      let value = v
+      if (c.kind === 'integer' || c.kind === 'decimal') value = NUMERIC.test(v) ? Number(v) : v
+      else if (c.kind !== 'text') value = NUMERIC.test(v) && !c.options.length && !/^0\d/.test(v) ? Number(v) : v
       byCol.set(c.col, value)
       rowCells.set(c.col, value)
     }

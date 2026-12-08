@@ -34,23 +34,50 @@ function MissingBadge({ n }) {
   return <span className="ml-1.5 rounded-full bg-amber-100 px-1.5 text-xs text-amber-800">{n}</span>
 }
 
+// Flipkart: Procurement SLA is in hours for "express" (1 or 2) and in days otherwise (instock: 1 or 2 days usual).
+const PROC_TYPE = 'procurement type'
+const PROC_SLA = /^procurement sla/i
+const plural = (n, unit) => `${n} ${unit}${n === '1' ? '' : 's'}`
+function slaColumn(c, values, columns) {
+  if (!PROC_SLA.test(c.header)) return null
+  const typeCol = columns.find((x) => x.header.toLowerCase() === PROC_TYPE)
+  const express = String(values[typeCol?.header] ?? typeCol?.fixedValue ?? '').toLowerCase() === 'express'
+  const unit = express ? 'hour' : 'day'
+  const list = express ? ['1', '2'] : ['1', '2', '3', '4', '5', '6', '7', '10', '15', '20']
+  return {
+    unit,
+    label: express ? 'Procurement SLA (hours, Express)' : 'Procurement SLA (days)',
+    column: { ...c, options: list.map((n) => ({ value: n, label: plural(n, unit) })) },
+  }
+}
+
 // Read-only until Edit is pressed.
 function ValuesForm({ columns, values, onChange, emptyText, editing }) {
   if (!columns.length) return <p className="py-6 text-center text-sm text-slate-500">{emptyText}</p>
+  const change = (c, x) => {
+    const next = { ...values, [c.header]: x }
+    // Switching Procurement type moves the SLA to the matching unit: Express 1 hour, In stock 2 days.
+    if (c.header.toLowerCase() === PROC_TYPE) {
+      const sla = columns.find((y) => PROC_SLA.test(y.header))
+      if (sla) next[sla.header] = String(x).toLowerCase() === 'express' ? '1' : '2'
+    }
+    onChange(next)
+  }
   return (
     <div className="grid gap-x-6 gap-y-4 md:grid-cols-2">
       {columns.map((c) => {
         const v = String(values[c.header] || '').trim()
+        const sla = slaColumn(c, values, columns)
         return (
           <div key={c.header}>
             <label className="label">
-              {c.header} {c.required ? <span className="text-red-500">*</span> : <span className="font-normal text-slate-400">(optional)</span>}
+              {sla ? sla.label : c.header} {c.required ? <span className="text-red-500">*</span> : <span className="font-normal text-slate-400">(optional)</span>}
             </label>
             {editing ? (
-              <FieldInput column={c} value={values[c.header]} onChange={(x) => onChange({ ...values, [c.header]: x })} />
+              <FieldInput column={sla ? sla.column : c} value={values[c.header]} onChange={(x) => change(c, x)} placeholder={c.emptyValue ? `Left empty: ${c.emptyValue}` : undefined} />
             ) : (
               <p className={`min-h-[38px] rounded-lg border border-transparent bg-slate-50 px-3 py-2 text-sm whitespace-pre-wrap ${v ? 'text-slate-800' : c.required ? 'text-amber-700' : 'text-slate-400'}`}>
-                {v || (c.required ? 'Not filled in yet' : '—')}
+                {(v && sla ? plural(v, sla.unit) : v) || (c.emptyValue ? `${c.emptyValue} (used when left empty)` : c.required ? 'Not filled in yet' : '—')}
               </p>
             )}
           </div>
@@ -230,7 +257,7 @@ export default function Templates() {
 
   return (
     <div>
-      <input ref={fileRef} type="file" accept=".xlsx" className="hidden" onChange={onFile} />
+      <input ref={fileRef} type="file" accept=".xlsx,.xls" className="hidden" onChange={onFile} />
       <PageHeader
         title="Platform Templates"
         subtitle="Upload each platform's bulk-listing template once, and fill in the details that never change."
@@ -244,7 +271,7 @@ export default function Templates() {
           <EmptyState
             icon={FileSpreadsheet}
             title="No templates yet"
-            message="In the Meesho Supplier Panel, open Catalog Uploads → Bulk Upload, choose the Sarees category and download the Excel template. Then upload that file here."
+            message="Meesho: in the Supplier Panel, open Catalog Uploads → Bulk Upload, choose Sarees and download the Excel template. Flipkart: in Seller Hub, open Listings → Add in bulk, choose Sarees and download the template; if it is an .xls file, open it in Excel and Save As “Excel Workbook (*.xlsx)” first. Then upload the file here."
             action={uploadButton}
           />
         </div>

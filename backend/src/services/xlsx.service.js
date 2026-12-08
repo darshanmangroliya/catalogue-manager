@@ -33,6 +33,12 @@ const textOf = (xml) => [...xml.matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g)].map
 
 export async function openWorkbook(buffer) {
   let zip
+  // Old Excel 97-2003 (.xls) files start with this signature. Flipkart hands out templates in that format.
+  if (Buffer.isBuffer(buffer) && buffer.subarray(0, 4).toString('hex') === 'd0cf11e0') {
+    const err = new Error('This is an old Excel 97-2003 (.xls) file. Open it in Excel, choose File → Save As → “Excel Workbook (*.xlsx)”, and upload that copy.')
+    err.code = 'NOT_XLSX'
+    throw err
+  }
   try {
     zip = await JSZip.loadAsync(buffer)
   } catch {
@@ -73,15 +79,16 @@ function parseCell(attrs, inner, sharedStrings) {
   const type = /\bt="([^"]+)"/.exec(attrs)?.[1]
   const v = inner ? /<v>([\s\S]*?)<\/v>/.exec(inner)?.[1] : undefined
   const f = inner ? /<f\b[^>]*>([\s\S]*?)<\/f>/.exec(inner)?.[1] : undefined
+  const style = /\bs="(\d+)"/.exec(attrs)?.[1]
   let value = null
   if (type === 's' && v !== undefined) value = sharedStrings[Number(v)] ?? null
   else if (type === 'inlineStr' && inner) value = textOf(inner)
   else if (v !== undefined) value = decode(v)
-  return { col: ref[1], row: Number(ref[2]), value, formula: f !== undefined ? decode(f) : null }
+  return { col: ref[1], row: Number(ref[2]), value, formula: f !== undefined ? decode(f) : null, style: style === undefined ? null : Number(style) }
 }
 
-/** Reads a sheet into rows: Map(rowNumber -> Map(columnLetters -> { value, formula })). */
-export async function readSheet(wb, sheetName, { maxRow = Infinity } = {}) {
+/** Reads a sheet into rows: Map(rowNumber -> Map(columnLetters -> { value, formula, style })). Empty cells are left out unless withStyles. */
+export async function readSheet(wb, sheetName, { maxRow = Infinity, withStyles = false } = {}) {
   const sheet = wb.sheets.find((s) => s.name === sheetName)
   if (!sheet) return null
   const xml = await wb.zip.file(sheet.path)?.async('string')
@@ -95,13 +102,101 @@ export async function readSheet(wb, sheetName, { maxRow = Infinity } = {}) {
     const cells = new Map()
     for (const c of m[0].matchAll(CELL_RE)) {
       const cell = parseCell(c[1], c[2], wb.sharedStrings)
-      if (cell.value !== null || cell.formula !== null) cells.set(cell.col, cell)
+      if (cell.value !== null || cell.formula !== null || (withStyles && cell.style !== null)) cells.set(cell.col, cell)
     }
     rows.set(r, cells)
   }
   const dim = /<dimension ref="[A-Z]+\d+:[A-Z]+(\d+)"/.exec(xml)
   if (dim) lastRow = Math.max(lastRow, Number(dim[1]))
   return { rows, lastRow }
+}
+
+/**
+ * Extra facts about a sheet that templates use to mark their fields:
+ *   hiddenCols   column letters hidden in the sheet
+ *   validations  [{ type, cols: Set(letters), firstRow, formula1 }] (dropdowns and other checks)
+ */
+export async function readSheetMeta(wb, sheetName) {
+  const sheet = wb.sheets.find((s) => s.name === sheetName)
+  const xml = (sheet && (await wb.zip.file(sheet.path)?.async('string'))) || ''
+  const hiddenCols = new Set()
+  for (const m of xml.matchAll(/<col\b[^>]*\/?>/g)) {
+    if (!/\bhidden="(1|true)"/.test(m[0])) continue
+    const min = Number(/\bmin="(\d+)"/.exec(m[0])?.[1])
+    const max = Number(/\bmax="(\d+)"/.exec(m[0])?.[1])
+    for (let i = min; i <= max && i - min < 1000; i++) hiddenCols.add(indexToCol(i))
+  }
+  const validations = []
+  for (const m of xml.matchAll(/<dataValidation\b([^>]*)>([\s\S]*?)<\/dataValidation>/g)) {
+    const type = /\btype="([^"]+)"/.exec(m[1])?.[1] || ''
+    const sqref = /\bsqref="([^"]+)"/.exec(m[1])?.[1] || ''
+    const f1 = /<formula1>([\s\S]*?)<\/formula1>/.exec(m[2])?.[1]
+    const cols = new Set()
+    let firstRow = Infinity
+    for (const part of sqref.split(/\s+/)) {
+      const r = /^([A-Z]+)(\d+)(?::([A-Z]+)(\d+))?$/.exec(part)
+      if (!r) continue
+      const a = colToIndex(r[1])
+      const b = colToIndex(r[3] || r[1])
+      for (let i = a; i <= b && i - a < 1000; i++) cols.add(indexToCol(i))
+      firstRow = Math.min(firstRow, Number(r[2]))
+    }
+    validations.push({ type, cols, firstRow, formula1: f1 === undefined ? null : decode(f1) })
+  }
+  return { hiddenCols, validations }
+}
+
+/** Named ranges of the workbook: Map(name -> reference), e.g. "DropDownValuesForColumn27" -> "Sheet!$A$1:$A$247". */
+export async function readDefinedNames(wb) {
+  const xml = (await wb.zip.file('xl/workbook.xml')?.async('string')) || ''
+  const names = new Map()
+  for (const m of xml.matchAll(/<definedName\b([^>]*)>([\s\S]*?)<\/definedName>/g)) {
+    if (/\blocalSheetId=/.test(m[1])) continue
+    const name = /\bname="([^"]+)"/.exec(m[1])?.[1]
+    if (name) names.set(decode(name), decode(m[2]))
+  }
+  return names
+}
+
+/** The values in a range like "'Sheet name'!$A$1:$A$40" (one column), or [] if it can't be read. */
+export async function readRangeValues(wb, ref) {
+  const m = /^'?(.+?)'?!\$?([A-Z]+)\$?(\d+)(?::\$?([A-Z]+)\$?(\d+))?$/.exec(String(ref).trim())
+  if (!m) return []
+  const sheetName = m[1].replace(/''/g, "'")
+  const col = m[2]
+  const from = Number(m[3])
+  const to = Number(m[5] || m[3])
+  const sheet = await readSheet(wb, sheetName, { maxRow: to })
+  if (!sheet) return []
+  const out = []
+  for (let r = from; r <= to; r++) {
+    const v = sheet.rows.get(r)?.get(col)?.value
+    if (v !== null && v !== undefined && String(v).trim() !== '') out.push(String(v).trim())
+  }
+  return out
+}
+
+// Excel's built-in palette (the colours an "indexed" fill refers to), only the ones templates use to mark fields.
+const INDEXED = { 12: '0000FF', 22: 'C0C0C0', 17: '008000', 43: 'FFFF99', 46: 'CC99FF', 44: '99CCFF', 30: '0066CC', 40: '00CCFF', 13: 'FFFF00', 11: '00FF00' }
+
+/** The background colour (6 hex digits) of each cell style: Map(styleIndex -> 'RRGGBB' | null). */
+export async function readStyleFills(wb) {
+  const xml = (await wb.zip.file('xl/styles.xml')?.async('string')) || ''
+  const fillsXml = /<fills\b[^>]*>([\s\S]*?)<\/fills>/.exec(xml)?.[1] || ''
+  const fills = [...fillsXml.matchAll(/<fill\b[^>]*?(?:\/>|>([\s\S]*?)<\/fill>)/g)].map((m) => {
+    const fg = /<fgColor\b([^>]*)\/?>/.exec(m[1] || '')?.[1] || ''
+    const rgb = /\brgb="([0-9A-Fa-f]{6,8})"/.exec(fg)?.[1]
+    if (rgb) return rgb.slice(-6).toUpperCase()
+    const idx = /\bindexed="(\d+)"/.exec(fg)?.[1]
+    return idx !== undefined ? INDEXED[idx] || null : null
+  })
+  const xfsXml = /<cellXfs\b[^>]*>([\s\S]*?)<\/cellXfs>/.exec(xml)?.[1] || ''
+  const styles = new Map()
+  ;[...xfsXml.matchAll(/<xf\b([^>]*?)(?:\/>|>[\s\S]*?<\/xf>)/g)].forEach((m, i) => {
+    const fillId = Number(/\bfillId="(\d+)"/.exec(m[1])?.[1] ?? 0)
+    styles.set(i, fills[fillId] ?? null)
+  })
+  return styles
 }
 
 function cellXml(ref, value, styleAttr, formula) {

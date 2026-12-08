@@ -1,6 +1,6 @@
 import mongoose from 'mongoose'
 import { MARKETPLACES } from '../validators/account.schemas.js'
-import { SOURCES, ROW_FIELDS, HIDDEN_DEFAULTS, ROW_WITH_FORMULA } from '../services/templateImport.service.js'
+import { SOURCES, ROW_FIELDS, KINDS, emptyValueFor, HIDDEN_DEFAULTS, ROW_WITH_FORMULA } from '../services/templateImport.service.js'
 
 // A bulk-listing template file downloaded from a seller panel (e.g. Meesho "Sarees"), uploaded once and kept.
 // The original file is stored so the download keeps the platform's exact layout, sheets and dropdowns;
@@ -12,6 +12,10 @@ const columnSchema = new mongoose.Schema(
     header: { type: String, required: true }, // field name as the platform writes it
     required: { type: Boolean, default: false },
     options: { type: [String], default: [] }, // allowed dropdown values, when the template has them
+    multi: { type: Boolean, default: false }, // several values allowed, joined with "::" (Flipkart)
+    kind: { type: String, enum: [...KINDS, null], default: null }, // text / whole number / decimal, when the template says
+    maxLength: { type: Number, default: null }, // longest value the platform accepts
+    maxValues: { type: Number, default: null }, // most values a "several values" field takes
     source: { type: String, enum: SOURCES, default: 'category' },
     rowField: { type: String, enum: [...ROW_FIELDS, null], default: null },
     fixedValue: { type: String, default: '' },
@@ -99,8 +103,13 @@ platformTemplateSchema.methods.toPublic = function toPublic() {
     columns: this.columns.map((c) => ({
       col: c.col,
       header: c.header,
-      required: c.required,
+      required: c.required && !emptyValueFor(this.marketplace, c.header),
       options: c.options,
+      multi: Boolean(c.multi),
+      kind: c.kind || null,
+      maxLength: c.maxLength || null,
+      maxValues: c.maxValues || null,
+      emptyValue: emptyValueFor(this.marketplace, c.header),
       source: c.source,
       rowField: c.rowField,
       fixedValue: c.fixedValue,
