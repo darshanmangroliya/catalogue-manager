@@ -99,7 +99,8 @@ Listing Status Active, Fullfilment by Seller, Procurement type instock, Procurem
 Shipping provider Flipkart, handling fees 0, HSN 5407, Country Of Origin India, Tax Code GST_5,
 MinOQ 1, Ideal For Women, Pack of 1, Brand Size Free / Regular, product Weight (kg) 0.495.
 Left for you to fill once: Stock, parcel Length / Breadth / Height (CM) and Weight (KG).
-Per account: Brand, Manufacturer Details, Packer Details (Importer Details only if imported).
+Per account: Brand (optional; left empty, "Generic" is written), Manufacturer Details, Packer Details
+(Importer Details only if imported).
 Per category: Occasion, Fabric, Pattern, Type, Sari Purity, Sari Length, Blouse Piece Length, Sari Style,
 Blouse Piece Type and the optional attributes.
 

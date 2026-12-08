@@ -3,6 +3,7 @@ import CatalogueBatch from '../models/CatalogueBatch.js'
 import Product from '../models/Product.js'
 import SellerAccount from '../models/SellerAccount.js'
 import { writeCells } from './xlsx.service.js'
+import { emptyValueFor } from './templateImport.service.js'
 
 // Builds the upload-ready file for a "New Catalogue": the platform template, filled with
 //   fixed values (same on every listing) < seller account details < saree category details < what was typed per saree.
@@ -30,6 +31,7 @@ export function valuesFor(template, { accountValues = {}, categoryValues = {} },
         break
       default: v = '' // formula / system columns are left to the template
     }
+    if (!str(v) && !['formula', 'system'].includes(c.source)) v = emptyValueFor(template.marketplace, c.header)
     out.set(c.header, str(v))
   }
   // Flipkart's "Brand Color" is the saree's Color unless typed separately.

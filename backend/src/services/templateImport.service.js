@@ -21,6 +21,10 @@ export const ROW_FIELDS = ['sku', 'productName', 'price', 'mrp', 'image1', 'imag
 // What kind of value a column takes, when the template says so (Flipkart's row 2). null = work it out from the value.
 export const KINDS = ['text', 'integer', 'decimal']
 
+// Values written when a field is left empty, by marketplace and field name.
+export const EMPTY_VALUES = { Flipkart: { brand: 'Generic' } }
+export const emptyValueFor = (marketplace, header) => EMPTY_VALUES[marketplace]?.[String(header).toLowerCase()] || null
+
 // What we know about Meesho's columns. Anything not listed here defaults to the saree category.
 const MEESHO_COLUMNS = {
   'product name': { source: 'row', rowField: 'productName' },
@@ -156,7 +160,8 @@ const FLIPKART_COLUMNS = {
   'importer details': { source: 'account', required: false },
   'tax code': { source: 'fixed', fixedValue: 'GST_5' },
   'minimum order quantity (minoq)': { source: 'fixed', fixedValue: '1' },
-  brand: { source: 'account' },
+  // Optional: left empty, "Generic" is written (Flipkart's name for unbranded products).
+  brand: { source: 'account', required: false },
   'ideal for': { source: 'fixed', fixedValue: 'Women' },
   'pack of': { source: 'fixed', fixedValue: '1' },
   'brand size': { source: 'fixed', fixedValue: 'Free' },

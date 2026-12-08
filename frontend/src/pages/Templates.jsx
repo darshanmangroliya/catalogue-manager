@@ -74,10 +74,10 @@ function ValuesForm({ columns, values, onChange, emptyText, editing }) {
               {sla ? sla.label : c.header} {c.required ? <span className="text-red-500">*</span> : <span className="font-normal text-slate-400">(optional)</span>}
             </label>
             {editing ? (
-              <FieldInput column={sla ? sla.column : c} value={values[c.header]} onChange={(x) => change(c, x)} />
+              <FieldInput column={sla ? sla.column : c} value={values[c.header]} onChange={(x) => change(c, x)} placeholder={c.emptyValue ? `Left empty: ${c.emptyValue}` : undefined} />
             ) : (
               <p className={`min-h-[38px] rounded-lg border border-transparent bg-slate-50 px-3 py-2 text-sm whitespace-pre-wrap ${v ? 'text-slate-800' : c.required ? 'text-amber-700' : 'text-slate-400'}`}>
-                {(v && sla ? plural(v, sla.unit) : v) || (c.required ? 'Not filled in yet' : '—')}
+                {(v && sla ? plural(v, sla.unit) : v) || (c.emptyValue ? `${c.emptyValue} (used when left empty)` : c.required ? 'Not filled in yet' : '—')}
               </p>
             )}
           </div>

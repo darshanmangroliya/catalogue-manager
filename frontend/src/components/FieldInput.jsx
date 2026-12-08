@@ -25,7 +25,7 @@ const multiStyles = (error) => ({
 
 // One template field: a searchable dropdown when the platform gives a list of allowed values, else a text box.
 // Fields that take several values (Flipkart "MULTI") let you pick more than one.
-export default function FieldInput({ column, value, onChange, error, compact = false }) {
+export default function FieldInput({ column, value, onChange, error, compact = false, placeholder }) {
   if (column.options?.length && column.multi) {
     const chosen = split(value)
     const all = [...chosen.filter((v) => !column.options.includes(v)), ...column.options]
@@ -58,7 +58,7 @@ export default function FieldInput({ column, value, onChange, error, compact = f
     )
   }
   const long = /address|description|details|keywords/i.test(column.header)
-  const hint = column.multi ? `Separate several with ${SEP}` : undefined
+  const hint = placeholder || (column.multi ? `Separate several with ${SEP}` : undefined)
   if (long && !compact) {
     return <textarea rows={2} className={`input ${error ? 'input-error' : ''}`} value={value || ''} placeholder={hint} maxLength={column.maxLength || undefined} onChange={(e) => onChange(e.target.value)} />
   }

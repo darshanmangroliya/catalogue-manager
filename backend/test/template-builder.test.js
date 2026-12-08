@@ -224,3 +224,14 @@ test('Flipkart Express: Procurement SLA is in hours, 1 or 2', async () => {
   col(t, 'Procurement SLA (DAY)').fixedValue = '3'
   assert.deepEqual(checkRows(t, sources, [flipkartSaree(1)]), [])
 })
+
+test('Flipkart Brand is optional: left empty, "Generic" is written', async () => {
+  const { file, t, sources } = await flipkartReady()
+  assert.equal(col(t, 'Brand').required, false)
+  const noBrand = { ...sources, accountValues: { ...flipkartAccountValues, Brand: '' } }
+  assert.deepEqual(checkRows(t, noBrand, [flipkartSaree(1)]), [])
+  const { rows } = await readSheet(await openWorkbook(await buildFile(t, file, noBrand, [flipkartSaree(1)])), 'sari')
+  assert.equal(rows.get(5).get('AH').value, 'Generic')
+  const branded = await readSheet(await openWorkbook(await buildFile(t, file, sources, [flipkartSaree(1)])), 'sari')
+  assert.equal(branded.rows.get(5).get('AH').value, 'Trendsphere')
+})
