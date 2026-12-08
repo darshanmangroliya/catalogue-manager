@@ -209,3 +209,18 @@ test('writes a Flipkart file: text stays text, numbers are numbers, other sheets
   const version = await readSheet(wb, 'template_version')
   assert.equal(version.rows.get(1).get('CW').value, 'TEMPTEST')
 })
+
+test('Flipkart Express: Procurement SLA is in hours, 1 or 2', async () => {
+  const { t, sources } = await flipkartReady()
+  t.columns.push(
+    { col: 'O', header: 'Procurement type', source: 'fixed', fixedValue: 'express', options: ['instock', 'express'], required: true },
+    { col: 'P', header: 'Procurement SLA (DAY)', source: 'fixed', fixedValue: '3', options: [], required: true, kind: 'integer' },
+  )
+  const msgs = checkRows(t, sources, [flipkartSaree(1)]).map((p) => p.message)
+  assert.ok(msgs.some((m) => /Express, Procurement SLA is in hours/.test(m)))
+  col(t, 'Procurement SLA (DAY)').fixedValue = '1'
+  assert.deepEqual(checkRows(t, sources, [flipkartSaree(1)]), [])
+  col(t, 'Procurement type').fixedValue = 'instock'
+  col(t, 'Procurement SLA (DAY)').fixedValue = '3'
+  assert.deepEqual(checkRows(t, sources, [flipkartSaree(1)]), [])
+})

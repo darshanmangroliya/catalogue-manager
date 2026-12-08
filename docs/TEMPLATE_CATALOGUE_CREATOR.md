@@ -94,7 +94,8 @@ How the app reads it:
 - Flipkart makes its own product title, so New Catalogue doesn't ask for a product name.
 
 Defaults (all changeable under Platform Templates → Same for every listing):
-Listing Status Active, Fullfilment by Seller, Procurement type instock, Procurement SLA 2 days,
+Listing Status Active, Fullfilment by Seller, Procurement type instock, Procurement SLA 2 days
+(switch Procurement type to express and the SLA becomes hours: 1 or 2; the file gets just the number),
 Shipping provider Flipkart, handling fees 0, HSN 5407, Country Of Origin India, Tax Code GST_5,
 MinOQ 1, Ideal For Women, Pack of 1, Brand Size Free / Regular, product Weight (kg) 0.495.
 Left for you to fill once: Stock, parcel Length / Breadth / Height (CM) and Weight (KG).

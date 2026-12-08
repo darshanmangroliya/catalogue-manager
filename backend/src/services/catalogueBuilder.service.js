@@ -87,6 +87,12 @@ export function checkRows(template, sources, rows) {
       if (!Number.isFinite(n) || n <= 0) problems.push({ row: i, field: c.header, source: 'row', message: `${c.header} must be a number above 0.` })
       else if (n > Number(row.price)) problems.push({ row: i, field: c.header, source: 'row', message: `${c.header} must not be more than the selling price.` })
     }
+    // Flipkart: with procurement type "express" the SLA is in hours and may only be 1 or 2.
+    const typeCol = template.columns.find((c) => c.header.toLowerCase() === 'procurement type')
+    const slaCol = template.columns.find((c) => /^procurement sla/i.test(c.header))
+    if (typeCol && slaCol && values.get(typeCol.header).toLowerCase() === 'express' && !['1', '2'].includes(values.get(slaCol.header))) {
+      problems.push({ row: i, field: slaCol.header, source: slaCol.source, message: 'With Express, Procurement SLA is in hours: use 1 or 2 (hours).' })
+    }
     const price = Number(row.price)
     const mrp = Number(row.mrp)
     if (Number.isFinite(price) && Number.isFinite(mrp) && price > mrp) {

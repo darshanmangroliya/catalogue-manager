@@ -49,7 +49,7 @@ export default function FieldInput({ column, value, onChange, error, compact = f
       <Select
         value={value || ''}
         onChange={onChange}
-        options={value && !column.options.includes(value) ? [value, ...column.options] : column.options}
+        options={value && !column.options.some((o) => (typeof o === 'object' ? o.value : o) === value) ? [value, ...column.options] : column.options}
         placeholder={compact ? 'Select…' : `Choose ${column.header}`}
         isClearable
         isSearchable
