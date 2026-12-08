@@ -85,6 +85,9 @@ export default function NewCatalogue() {
   const category = categories.find((c) => c.id === categoryId)
   const imageSlots = template ? template.columns.filter((c) => c.rowField?.startsWith('image')).length : 4
   const extraColumns = template ? template.columns.filter((c) => c.source === 'row' && !c.rowField && !c.hidden) : []
+  // Flipkart writes its own product title, so its template has no product name column.
+  const askName = !template || template.columns.some((c) => c.rowField === 'productName')
+  const skuLimit = template?.columns.find((c) => c.rowField === 'sku' && c.maxLength)?.maxLength
 
   const toggleAccount = (id) => {
     setAccountIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]))
@@ -277,8 +280,8 @@ export default function NewCatalogue() {
                 )}
               </div>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                <div><label className="label">SKU</label><input className="input" value={r.sku} onChange={(e) => setRow(i, { sku: e.target.value })} placeholder="e.g. NEW MORLO - BLUE 004" /></div>
-                <div className="lg:col-span-3"><label className="label">Product name</label><input className="input" value={r.productName} onChange={(e) => setRow(i, { productName: e.target.value })} placeholder="e.g. Royal Peacock Motif & Floral Border Saree" /></div>
+                <div><label className="label">SKU</label><input className="input" value={r.sku} maxLength={skuLimit || undefined} onChange={(e) => setRow(i, { sku: e.target.value })} placeholder="e.g. NEW MORLO - BLUE 004" /></div>
+                {askName && <div className="lg:col-span-3"><label className="label">Product name</label><input className="input" value={r.productName} onChange={(e) => setRow(i, { productName: e.target.value })} placeholder="e.g. Royal Peacock Motif & Floral Border Saree" /></div>}
                 <div><label className="label">Selling price (₹)</label><input className="input" inputMode="decimal" value={r.price} onChange={(e) => setRow(i, { price: e.target.value })} /></div>
                 <div><label className="label">MRP (₹)</label><input className="input" inputMode="decimal" value={r.mrp} onChange={(e) => setRow(i, { mrp: e.target.value })} /></div>
                 {extraColumns.map((c) => (

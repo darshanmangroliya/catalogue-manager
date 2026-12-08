@@ -59,6 +59,9 @@ const templateUpload = multer({
   limits: { fileSize: 25 * 1024 * 1024, files: 1, fields: 10 },
   fileFilter: (_req, file, cb) => {
     if (/\.xlsx$/i.test(file.originalname)) return cb(null, true)
+    if (/\.xls$/i.test(file.originalname)) {
+      return cb(ApiError.badRequest('This is an old Excel 97-2003 (.xls) file. Open it in Excel, choose File → Save As → “Excel Workbook (*.xlsx)”, and upload that copy.'))
+    }
     cb(ApiError.badRequest('Choose the .xlsx template file you downloaded from the seller panel.'))
   },
 })

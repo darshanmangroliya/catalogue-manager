@@ -230,7 +230,7 @@ export default function Templates() {
 
   return (
     <div>
-      <input ref={fileRef} type="file" accept=".xlsx" className="hidden" onChange={onFile} />
+      <input ref={fileRef} type="file" accept=".xlsx,.xls" className="hidden" onChange={onFile} />
       <PageHeader
         title="Platform Templates"
         subtitle="Upload each platform's bulk-listing template once, and fill in the details that never change."
@@ -244,7 +244,7 @@ export default function Templates() {
           <EmptyState
             icon={FileSpreadsheet}
             title="No templates yet"
-            message="In the Meesho Supplier Panel, open Catalog Uploads → Bulk Upload, choose the Sarees category and download the Excel template. Then upload that file here."
+            message="Meesho: in the Supplier Panel, open Catalog Uploads → Bulk Upload, choose Sarees and download the Excel template. Flipkart: in Seller Hub, open Listings → Add in bulk, choose Sarees and download the template; if it is an .xls file, open it in Excel and Save As “Excel Workbook (*.xlsx)” first. Then upload the file here."
             action={uploadButton}
           />
         </div>

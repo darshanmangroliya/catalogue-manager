@@ -26,7 +26,8 @@ const money = (label) =>
 
 export const builderRowSchema = z.object({
   sku: z.string().trim().min(1, 'Enter the SKU').max(100, 'Keep the SKU under 100 characters'),
-  productName: z.string().trim().min(1, 'Enter the product name').max(300, 'Keep the name under 300 characters'),
+  // Meesho needs a product name (the template marks it compulsory); Flipkart makes its own title.
+  productName: z.string().trim().max(300, 'Keep the name under 300 characters').default(''),
   price: money('Selling price'),
   mrp: money('MRP'),
   images: z.array(z.string().trim().url('Each image must be a web link').max(1000)).max(10).default([]),

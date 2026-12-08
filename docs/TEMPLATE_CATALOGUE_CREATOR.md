@@ -74,6 +74,33 @@ Per-saree row: SKU (also used as Meesho's Style code / Product ID), Product Name
 - Every saree in a made catalogue is recorded as a Pending listing of that account. Deleting a made
   catalogue (if it was never uploaded) frees its SKUs.
 
-## Still to do
+## Flipkart (saree template "sari")
 
-- Flipkart: needs Flipkart's bulk-listing template file.
+Flipkart Seller Hub hands out the listing template as an old `.xls` file. Open it in Excel and use
+File → Save As → "Excel Workbook (*.xlsx)", then upload the `.xlsx` on Platform Templates. Uploading the
+`.xls` itself shows that same instruction.
+
+How the app reads it:
+- The product sheet is the one whose row 1 has "Seller SKU ID". Row 1 = field names, row 2 = value type
+  (Text / Positive_integer / Decimal / MULTI), row 3 = example, row 4 = help, products from row 5.
+- Header colours: blue = mandatory, purple = conditionally mandatory, grey = filled by Flipkart,
+  green/yellow = optional. Grey columns and ones whose help says "To be filled later" are left empty.
+- Dropdowns come from the sheet's own checks (inline lists and the hidden `DropDownValuesForColumnNN` ranges)
+  and, for the MULTI fields, from the "Index" sheet. MULTI fields take several values joined with `::`
+  (e.g. `Festive::Wedding`); the forms let you pick more than one.
+- Seller SKU ID and Style Code = SKU. MRP and selling price must be whole numbers. SKU is at most 64 characters.
+- Brand Color is filled from Color unless typed separately.
+- Up to 8 photos per saree (Main Image URL + Other Image URL 1–7).
+- Flipkart makes its own product title, so New Catalogue doesn't ask for a product name.
+
+Defaults (all changeable under Platform Templates → Same for every listing):
+Listing Status Active, Fullfilment by Seller, Procurement type instock, Procurement SLA 2 days,
+Shipping provider Flipkart, handling fees 0, HSN 5407, Country Of Origin India, Tax Code GST_5,
+MinOQ 1, Ideal For Women, Pack of 1, Brand Size Free / Regular, product Weight (kg) 0.495.
+Left for you to fill once: Stock, parcel Length / Breadth / Height (CM) and Weight (KG).
+Per account: Brand, Manufacturer Details, Packer Details (Importer Details only if imported).
+Per category: Occasion, Fabric, Pattern, Type, Sari Purity, Sari Length, Blouse Piece Length, Sari Style,
+Blouse Piece Type and the optional attributes.
+
+The download is `.xlsx`. If Seller Hub only takes `.xls`, open the file in Excel and Save As
+"Excel 97-2003 Workbook (*.xls)" before uploading.

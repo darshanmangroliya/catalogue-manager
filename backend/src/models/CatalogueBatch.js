@@ -7,7 +7,7 @@ const rowSchema = new mongoose.Schema(
   {
     sku: { type: String, required: true, trim: true },
     skuKey: { type: String, required: true }, // SKU in capitals, for duplicate checks
-    productName: { type: String, required: true, trim: true },
+    productName: { type: String, default: '', trim: true }, // Flipkart has no product name column
     price: { type: Number, required: true },
     mrp: { type: Number, required: true },
     images: { type: [String], default: [] },

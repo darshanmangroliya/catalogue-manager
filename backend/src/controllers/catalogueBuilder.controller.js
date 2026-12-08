@@ -94,7 +94,7 @@ export async function generate(req, res) {
   })
   // Record each saree as a listing of the account, so future duplicate checks see it.
   await AccountCatalogue.insertMany(
-    req.body.rows.map((r) => ({ account: account._id, marketplace: account.marketplace, sellerSku: r.sku, sellerSkuKey: skuKey(r.sku), title: r.productName, status: 'Pending', source: 'app' })),
+    req.body.rows.map((r) => ({ account: account._id, marketplace: account.marketplace, sellerSku: r.sku, sellerSkuKey: skuKey(r.sku), title: r.productName || null, status: 'Pending', source: 'app' })),
   )
   res.status(201).json({ batch: serializeBatch(batch, { account, category, template }) })
 }
@@ -197,7 +197,7 @@ export async function generateAll(req, res) {
       createdBy: req.user._id,
     })
     await AccountCatalogue.insertMany(
-      req.body.rows.map((r) => ({ account: account._id, marketplace: account.marketplace, sellerSku: r.sku, sellerSkuKey: skuKey(r.sku), title: r.productName, status: 'Pending', source: 'app' })),
+      req.body.rows.map((r) => ({ account: account._id, marketplace: account.marketplace, sellerSku: r.sku, sellerSkuKey: skuKey(r.sku), title: r.productName || null, status: 'Pending', source: 'app' })),
     )
     batches.push(serializeBatch(batch, { account, category, template }))
   }
