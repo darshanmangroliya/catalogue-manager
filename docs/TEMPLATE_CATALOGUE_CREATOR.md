@@ -104,5 +104,4 @@ Per account: Brand (optional; left empty, "Generic" is written), Manufacturer De
 Per category: Occasion, Fabric, Pattern, Type, Sari Purity, Sari Length, Blouse Piece Length, Sari Style,
 Blouse Piece Type and the optional attributes.
 
-The download is `.xlsx`. If Seller Hub only takes `.xls`, open the file in Excel and Save As
-"Excel 97-2003 Workbook (*.xls)" before uploading.
+The download is `.xlsx`, and Seller Hub accepts it as is (checked by uploading one, Dec 2026).
