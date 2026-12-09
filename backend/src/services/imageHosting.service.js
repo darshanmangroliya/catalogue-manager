@@ -60,16 +60,18 @@ export async function removeCloudinaryConfig() {
   await AppSetting.deleteOne({ _id: SETTING_ID })
 }
 
-/** Processes one photo (checks, straightens, resizes) and uploads it. Returns its public link. */
-export async function hostImage(buffer, originalName) {
+/**
+ * Uploads an already processed JPEG to the user's Cloudinary account under catalogue-manager/<sha256>.
+ * The same photo always gets the same link. Returns the https link.
+ */
+export async function uploadJpeg(jpeg, sha256, label = 'photo') {
   const cfg = await getCloudinaryConfig({ withSecret: true })
   if (!cfg) {
     throw ApiError.badRequest('Photo uploads are not set up yet. Open Settings → Photo hosting and add your Cloudinary keys.')
   }
-  const img = await processImage(buffer, originalName)
-  const params = { overwrite: 'false', public_id: `${FOLDER}/${img.sha256.slice(0, 32)}`, timestamp: Math.floor(Date.now() / 1000) }
+  const params = { overwrite: 'false', public_id: `${FOLDER}/${sha256.slice(0, 32)}`, timestamp: Math.floor(Date.now() / 1000) }
   const form = new FormData()
-  form.append('file', new Blob([img.full], { type: 'image/jpeg' }), 'photo.jpg')
+  form.append('file', new Blob([jpeg], { type: 'image/jpeg' }), 'photo.jpg')
   for (const [k, v] of Object.entries(params)) form.append(k, String(v))
   form.append('api_key', cfg.apiKey)
   form.append('signature', sign(params, cfg.apiSecret))
@@ -81,11 +83,26 @@ export async function hostImage(buffer, originalName) {
       signal: AbortSignal.timeout(60000),
     })
   } catch {
-    throw ApiError.badRequest(`${originalName}: couldn't reach Cloudinary. Check your internet connection and try again.`)
+    throw ApiError.badRequest(`${label}: couldn't reach Cloudinary. Check your internet connection and try again.`)
   }
   const body = await res.json().catch(() => ({}))
   if (!res.ok || !body.secure_url) {
-    throw ApiError.badRequest(`${originalName}: Cloudinary refused the photo (${body.error?.message || res.status}).`)
+    throw ApiError.badRequest(`${label}: Cloudinary refused the photo (${body.error?.message || res.status}).`)
   }
-  return { url: body.secure_url, width: img.width, height: img.height, sha256: img.sha256, name: originalName }
+  return body.secure_url
+}
+
+/** A small (400 px wide) version of a Cloudinary photo link, made by Cloudinary on the fly. */
+export function cloudThumbUrl(url) {
+  return String(url).replace('/image/upload/', '/image/upload/c_limit,w_400,q_auto,f_auto/')
+}
+
+/** Processes one photo (checks, straightens, resizes) and uploads it. Returns its public link. */
+export async function hostImage(buffer, originalName) {
+  if (!(await getCloudinaryConfig())) {
+    throw ApiError.badRequest('Photo uploads are not set up yet. Open Settings → Photo hosting and add your Cloudinary keys.')
+  }
+  const img = await processImage(buffer, originalName)
+  const url = await uploadJpeg(img.full, img.sha256, originalName)
+  return { url, width: img.width, height: img.height, sha256: img.sha256, name: originalName }
 }

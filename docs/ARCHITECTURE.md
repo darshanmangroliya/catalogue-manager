@@ -110,7 +110,7 @@ The same seller ID can't be added twice on one marketplace (case-insensitive che
 3. It rotates the photo upright using its EXIF data and removes metadata (including GPS location).
 4. It resizes to fit 2000 × 2000 (never enlarges), flattens transparency onto white and saves a JPEG (quality 85, mozjpeg), plus a 400 px WEBP thumbnail.
 5. It records a sha256 of the original file (exact duplicates) and a 64-bit perceptual hash (pHash: DCT of a 32 × 32 greyscale copy). The duplicate check treats a photo as the same only when the sha256 or the pHash is identical.
-6. Files go to `backend/uploads/catalogues/<catalogueId>/` with random names and are served at `/api/uploads/...` to signed-in users only.
+6. Files go to `backend/uploads/catalogues/<catalogueId>/` with random names and are served at `/api/uploads/...` to signed-in users only. With `PHOTO_STORAGE=cloudinary` (the hosted copy, see [FREE_HOSTING.md](FREE_HOSTING.md)) they go to Cloudinary instead and the database keeps the https link.
 
 A catalogue can have up to 8 images. The first is the main image; you reorder and delete them on the edit page and changes save straight away. On a new catalogue the images wait in the browser and upload when you save.
 

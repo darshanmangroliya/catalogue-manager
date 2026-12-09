@@ -2,7 +2,7 @@ import crypto from 'node:crypto'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import sharp from 'sharp'
-import { paths } from '../config/env.js'
+import env, { paths } from '../config/env.js'
 import ApiError from '../utils/ApiError.js'
 
 // Image rules. Marketplaces reject small photos, so anything under 500 px on its shorter side is refused.
@@ -113,9 +113,17 @@ export function hammingDistance(a, b) {
   return n
 }
 
-// ---- Local storage ---------------------------------------------------------------------------------------
-// Files live in <uploads>/catalogues/<catalogueId>/<random>.jpg (+ _thumb.webp). The database stores the
-// path relative to the uploads folder with forward slashes, so it works the same on Windows.
+// ---- Storage ---------------------------------------------------------------------------------------------
+// On your own computer files live in <uploads>/catalogues/<catalogueId>/<random>.jpg (+ _thumb.webp), and the
+// database stores the path relative to the uploads folder with forward slashes, so it works the same on Windows.
+// With PHOTO_STORAGE=cloudinary (the hosted copy) the database stores the photo's https link on Cloudinary
+// instead, because online hosts wipe their disk on every restart. A stored name that starts with https:// is a
+// Cloudinary link; anything else is a file in the uploads folder.
+
+export const isCloudPhoto = (name) => /^https:\/\//i.test(String(name || ''))
+
+/** The address the browser loads a stored photo from. */
+export const photoUrl = (name) => (isCloudPhoto(name) ? name : `/api/uploads/${name}`)
 
 const catalogueDir = (catalogueId) => path.join(paths.uploads, 'catalogues', String(catalogueId))
 const abs = (rel) => {
@@ -124,7 +132,15 @@ const abs = (rel) => {
   return full
 }
 
+/** Uploads a processed photo to Cloudinary and returns its full-size and thumbnail links. */
+export async function savePhotoToCloud(full, sha256, label) {
+  const { uploadJpeg, cloudThumbUrl } = await import('./imageHosting.service.js')
+  const fileName = await uploadJpeg(full, sha256, label)
+  return { fileName, thumbName: cloudThumbUrl(fileName) }
+}
+
 export async function saveImageFiles(catalogueId, processed) {
+  if (env.PHOTO_STORAGE === 'cloudinary') return savePhotoToCloud(processed.full, processed.sha256, 'Photo')
   const dir = catalogueDir(catalogueId)
   await fs.mkdir(dir, { recursive: true })
   const base = crypto.randomBytes(12).toString('hex')
@@ -136,6 +152,8 @@ export async function saveImageFiles(catalogueId, processed) {
 }
 
 export async function copyImageFiles(image, toCatalogueId) {
+  // A Cloudinary photo is named after its fingerprint, so a copy can simply share the same link.
+  if (isCloudPhoto(image.fileName)) return { fileName: image.fileName, thumbName: image.thumbName }
   await fs.mkdir(catalogueDir(toCatalogueId), { recursive: true })
   const base = crypto.randomBytes(12).toString('hex')
   const fileName = `catalogues/${toCatalogueId}/${base}.jpg`
@@ -145,8 +163,15 @@ export async function copyImageFiles(image, toCatalogueId) {
   return { fileName, thumbName }
 }
 
+/** Reads a photo saved in the uploads folder (used when moving old photos to Cloudinary). */
+export async function readImageFile(rel) {
+  return fs.readFile(abs(rel))
+}
+
 export async function removeImageFiles(image) {
-  await Promise.all([image.fileName, image.thumbName].filter(Boolean).map((f) => fs.rm(abs(f), { force: true })))
+  // Cloudinary photos are left in place: other catalogues (or New Catalogue) may use the same link.
+  const local = [image.fileName, image.thumbName].filter((f) => f && !isCloudPhoto(f))
+  await Promise.all(local.map((f) => fs.rm(abs(f), { force: true })))
 }
 
 export async function removeCatalogueFolder(catalogueId) {

@@ -1,0 +1,32 @@
+# Free online hosting on Render (https://render.com). One web service runs the backend and serves the website,
+# so the login cookie stays on one address and no CORS setup is needed.
+# Step-by-step guide: docs/FREE_HOSTING.md
+services:
+  - type: web
+    name: catalogue-manager
+    runtime: node
+    plan: free
+    region: singapore # closest Render region to India; can't be changed later
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start -w backend
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      # Asked for when you create the Blueprint. Paste your MongoDB Atlas connection string.
+      - key: MONGODB_URI
+        sync: false
+      # Asked for when you create the Blueprint. Paste the CREDENTIALS_KEY from backend\.env on your PC:
+      # it must be the same, or saved Cloudinary keys and seller account passwords can't be read.
+      - key: CREDENTIALS_KEY
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: TRUST_PROXY
+        value: "1"
+      - key: PHOTO_STORAGE
+        value: cloudinary
