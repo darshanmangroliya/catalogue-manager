@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { parseTemplate } from '../src/services/templateImport.service.js'
 import { buildFile, checkRows, evaluateFormula } from '../src/services/catalogueBuilder.service.js'
 import { openWorkbook, readSheet } from '../src/services/xlsx.service.js'
-import { meeshoTemplate, accountValues, categoryValues, saree } from './fixtures/meeshoTemplate.js'
+import { meeshoTemplate, meeshoOnceValues, accountValues, categoryValues, saree } from './fixtures/meeshoTemplate.js'
 import { flipkartTemplate, flipkartAccountValues, flipkartCategoryValues, flipkartSaree } from './fixtures/flipkartTemplate.js'
 
 const col = (t, header) => t.columns.find((c) => c.header === header)
@@ -34,6 +34,10 @@ test('reads a Meesho template: fields, required, dropdowns and where values come
   assert.deepEqual(col(t, 'Saree Fabric').options, ['Jacquard', 'Cotton'])
   assert.equal(col(t, 'Color').source, 'row')
   assert.equal(col(t, 'Blouse Color').source, 'row')
+  // Transparency, Blouse Length Size and Saree Length Size: asked once, with Meesho's own choices.
+  assert.deepEqual([col(t, 'Transparency').source, col(t, 'Transparency').required, col(t, 'Transparency').options], ['fixed', true, ['No', 'Yes']])
+  assert.deepEqual([col(t, 'Blouse Length Size').source, col(t, 'Blouse Length Size').options], ['fixed', ['0.8', '1']])
+  assert.deepEqual([col(t, 'Saree Length Size').source, col(t, 'Saree Length Size').options], ['fixed', ['5.5', '6.3']])
   assert.deepEqual([col(t, 'Included Components').source, col(t, 'Included Components').fixedValue, col(t, 'Included Components').hidden], ['fixed', 'Saree with Blouse Piece', true])
   assert.ok(!t.columns.some((c) => c.header === 'v2'))
 })
@@ -44,7 +48,7 @@ test('rejects files that are not templates', async () => {
 
 test('lists missing and not-allowed values per saree', async () => {
   const t = await parseTemplate(await meeshoTemplate())
-  col(t, 'Inventory').fixedValue = '10'
+  for (const [h, v] of Object.entries(meeshoOnceValues)) col(t, h).fixedValue = v
   const ok = checkRows(t, { accountValues, categoryValues }, [saree(1)])
   assert.deepEqual(ok, [])
   const bad = checkRows(t, { accountValues: {}, categoryValues }, [saree(1, { Color: 'Purple' }), { ...saree(2), images: [], price: 3000 }])
@@ -69,7 +73,7 @@ test('works out the template formulas', () => {
 test('writes sarees into the template and keeps everything else', async () => {
   const file = await meeshoTemplate()
   const t = await parseTemplate(file)
-  col(t, 'Inventory').fixedValue = '10'
+  for (const [h, v] of Object.entries(meeshoOnceValues)) col(t, h).fixedValue = v
   const out = await buildFile(t, file, { accountValues, categoryValues }, [saree(1), saree(2, { Color: 'Red', 'Blouse Color': 'Red', 'Wrong/Defective Returns Price': '750' })])
 
   const wb = await openWorkbook(out)

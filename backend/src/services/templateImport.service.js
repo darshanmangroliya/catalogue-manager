@@ -60,6 +60,10 @@ const MEESHO_COLUMNS = {
   color: { source: 'row' },
   'blouse color': { source: 'row' },
   brand: { source: 'account' },
+  // The same for every saree: asked once on "Same for every listing".
+  transparency: { source: 'fixed', fixedValue: '' },
+  'blouse length size': { source: 'fixed', fixedValue: '' },
+  'saree length size': { source: 'fixed', fixedValue: '' },
 }
 
 const clean = (s) => String(s ?? '').replace(/\s+/g, ' ').trim()
@@ -186,10 +190,13 @@ const FLIPKART_COLUMNS = {
   'product weight (kg)': { source: 'fixed', fixedValue: '0.495' },
 }
 
-// Saree length, blouse length, sari purity and blouse piece type: the same for every saree, so asked once on
-// "Same for every listing" (not per category). Matched by start of name so any "- Measuring Unit" columns move too.
-export const FLIPKART_ONCE_FIELDS = [/^(sari|saree) length\b/i, /^blouse (piece )?length\b/i, /^(sari|saree) purity\b/i, /^blouse piece type\b/i]
-export const isFlipkartOnceField = (header) => FLIPKART_ONCE_FIELDS.some((re) => re.test(clean(header)))
+// Fields that are the same for every saree, so asked once on "Same for every listing" (not per category).
+// Flipkart's are matched by start of name so any "- Measuring Unit" columns that go with them move too.
+export const ONCE_FIELDS = {
+  Meesho: [/^transparency$/i, /^blouse length size$/i, /^saree length size$/i],
+  Flipkart: [/^(sari|saree) length\b/i, /^blouse (piece )?length\b/i, /^(sari|saree) purity\b/i, /^blouse piece type\b/i],
+}
+export const isOnceField = (marketplace, header) => (ONCE_FIELDS[marketplace] || []).some((re) => re.test(clean(header)))
 
 // Header cell colours Flipkart uses: blue = mandatory, purple = conditionally mandatory, grey = Flipkart fills it.
 const isBlue = (rgb) => rgb === '0000FF' || rgb === '0066CC' || rgb === '3366FF'
@@ -270,7 +277,7 @@ async function parseFlipkart(wb) {
     seen.set(header.toLowerCase(), n)
     if (n > 1) header = /^weight \(kg\)$/i.test(header) ? 'Product Weight (kg)' : `${header} (${n})`
 
-    const known = FLIPKART_COLUMNS[header.toLowerCase()] || (isFlipkartOnceField(header) ? { source: 'fixed', fixedValue: '' } : {})
+    const known = FLIPKART_COLUMNS[header.toLowerCase()] || (isOnceField('Flipkart', header) ? { source: 'fixed', fixedValue: '' } : {})
     const fill = fills.get(cell.style) ?? null
     const typeText = clean(types.get(col)?.value)
     const helpText = clean(help.get(col)?.value)

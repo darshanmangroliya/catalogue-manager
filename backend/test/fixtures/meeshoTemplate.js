@@ -29,13 +29,16 @@ const FIELDS = [
   ['AN', 'SKU ID', 'Optional Field'],
   ['AO', 'Brand Name', 'Optional Field'],
   ['AR', 'Blouse Color', 'Optional Field', ['Blue', 'Red']],
+  ['AS', 'Transparency', '* Compulsory Field', ['No', 'Yes']],
+  ['AT', 'Blouse Length Size', '* Compulsory Field', ['0.8', '1']],
+  ['AU', 'Saree Length Size', '* Compulsory Field', ['5.5', '6.3']],
 ]
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 const strCell = (ref, v) => `<c r="${ref}" t="inlineStr"><is><t>${esc(v)}</t></is></c>`
 const row = (r, cells) => `<row r="${r}">${cells.join('')}</row>`
 const sheet = (rows, extra = '') =>
-  `<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><dimension ref="A1:AR${rows.length ? 12 : 1}"/><sheetData>${rows.join('')}</sheetData>${extra}</worksheet>`
+  `<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><dimension ref="A1:AU${rows.length ? 12 : 1}"/><sheetData>${rows.join('')}</sheetData>${extra}</worksheet>`
 
 export async function meeshoTemplate() {
   const fill = [
@@ -48,7 +51,7 @@ export async function meeshoTemplate() {
     fill.push(row(r, FIELDS.filter((f) => f[4]).map(([c, , , , f]) => `<c r="${c}${r}"><f>${esc(f.replace(/([A-Z])5\b/g, `$1${r}`))}</f></c>`)))
   }
   const maxOpts = Math.max(...FIELDS.map((f) => (f[3] || []).length))
-  const valid = [row(1, [strCell('A1', 'Field Type'), ...FIELDS.map(([c, n]) => strCell(`${c}1`, n)), strCell('AS1', 'v2')]), row(2, [strCell('A2', 'Field Names')])]
+  const valid = [row(1, [strCell('A1', 'Field Type'), ...FIELDS.map(([c, n]) => strCell(`${c}1`, n)), strCell('AV1', 'v2')]), row(2, [strCell('A2', 'Field Names')])]
   for (let i = 0; i < maxOpts; i++) {
     valid.push(row(3 + i, FIELDS.filter((f) => f[3]?.[i]).map(([c, , , o]) => strCell(`${c}${3 + i}`, o[i]))))
   }
@@ -63,6 +66,7 @@ export async function meeshoTemplate() {
 }
 
 // Values that make a row complete for the fixture template.
+export const meeshoOnceValues = { Inventory: '10', Transparency: 'No', 'Blouse Length Size': '0.8', 'Saree Length Size': '5.5' }
 export const accountValues = { 'Manufacturer Name': 'Trend Weaves', 'Brand Name': 'Trendsphere' }
 export const categoryValues = { Blouse: 'Running Blouse', 'Saree Fabric': 'Jacquard' }
 export const saree = (n, extra = {}) => ({

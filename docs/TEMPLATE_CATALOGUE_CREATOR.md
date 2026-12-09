@@ -55,9 +55,10 @@ Per-saree row: SKU (also used as Meesho's Style code / Product ID), Product Name
 2. **Platform Templates → Upload template**: upload Meesho's Sarees bulk template (.xlsx), downloaded from
    the Supplier Panel (Catalog Uploads → Bulk Upload → Sarees → download template).
 3. On that template fill in, once:
-   - **Same for every listing**: GST 5, HSN 5407, Net weight 495, Country India, Inventory.
+   - **Same for every listing**: GST 5, HSN 5407, Net weight 495, Country India, Inventory, Transparency,
+     Blouse Length Size and Saree Length Size (older uploads move the last three here once on start-up).
    - **Seller account details**: manufacturer/packer name, address, pincode, brand, for each Meesho account.
-   - **Category details**: blouse, border, fabric, type, lengths ... for Jamdani, Jacquard and 3D.
+   - **Category details**: blouse, border, fabric, type ... for Jamdani, Jacquard and 3D.
    - **All fields** shows where every column comes from and lets you switch any of them to "typed for each saree".
 4. **New Catalogue**: pick Meesho → account → category, add one block per saree (SKU, product name,
    selling price, MRP, Color, Blouse Color, photos) and press **Save & download**.

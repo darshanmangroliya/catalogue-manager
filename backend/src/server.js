@@ -20,7 +20,7 @@ async function main() {
   await import('./models/SareeCategory.js')
   await PlatformTemplate.applyHiddenDefaults()
   await PlatformTemplate.applyRowFormulaDefaults()
-  await PlatformTemplate.applyFlipkartOnceDefaults()
+  await PlatformTemplate.applyOnceDefaults()
 
   const app = createApp()
   const server = app.listen(env.PORT, () => {

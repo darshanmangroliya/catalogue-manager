@@ -2,7 +2,7 @@ import { test, before, after, beforeEach, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import request from 'supertest'
 import { startTestApp, stopTestApp, clearDB, owner, testImage } from './helpers.js'
-import { meeshoTemplate, accountValues, categoryValues, saree } from './fixtures/meeshoTemplate.js'
+import { meeshoTemplate, meeshoOnceValues, accountValues, categoryValues, saree } from './fixtures/meeshoTemplate.js'
 import { flipkartTemplate } from './fixtures/flipkartTemplate.js'
 
 let app
@@ -26,7 +26,7 @@ async function setup() {
   const up = await agent.post('/api/templates').attach('file', await meeshoTemplate(), 'Sarees-10003-MeeshoTemplate.xlsx')
   assert.equal(up.status, 201, JSON.stringify(up.body))
   const t = up.body.template
-  assert.equal((await agent.patch(`/api/templates/${t.id}`).send({ columns: [{ header: 'Inventory', fixedValue: '10' }] })).status, 200)
+  assert.equal((await agent.patch(`/api/templates/${t.id}`).send({ columns: Object.entries(meeshoOnceValues).map(([header, fixedValue]) => ({ header, fixedValue })) })).status, 200)
   for (const a of [a1, a2]) assert.equal((await agent.put(`/api/templates/${t.id}/accounts/${a.id}`).send({ values: accountValues })).status, 200)
   const cat = (await agent.get('/api/saree-categories')).body.categories.find((c) => c.name === 'Jamdani')
   assert.equal((await agent.put(`/api/templates/${t.id}/categories/${cat.id}`).send({ values: categoryValues })).status, 200)
@@ -299,12 +299,25 @@ test('older Flipkart templates move the saree/blouse length, purity and blouse t
   await agent.put(`/api/templates/${t.id}/categories/${cats[1].id}`).send({ values: { 'Sari Length': '5.5 m', 'Blouse Piece Length': '1 m', 'Sari Purity': 'Pure' } })
 
   const PlatformTemplate = (await import('../src/models/PlatformTemplate.js')).default
-  assert.equal(await PlatformTemplate.applyFlipkartOnceDefaults(), 1)
+  assert.equal(await PlatformTemplate.applyOnceDefaults(), 1)
   const after = (await agent.get(`/api/templates/${t.id}`)).body.template.columns
   const c = (h) => after.find((x) => x.header === h)
   assert.deepEqual([c('Sari Length').source, c('Sari Length').fixedValue], ['fixed', '5.5 m']) // all categories agree
   assert.deepEqual([c('Sari Purity').source, c('Sari Purity').fixedValue], ['fixed', 'Pure'])
   assert.deepEqual([c('Blouse Piece Type').source, c('Blouse Piece Type').fixedValue], ['fixed', ''])
   assert.deepEqual([c('Blouse Piece Length').source, c('Blouse Piece Length').fixedValue], ['fixed', '']) // they differ: left to fill once
-  assert.equal(await PlatformTemplate.applyFlipkartOnceDefaults(), 0) // only once
+  assert.equal(await PlatformTemplate.applyOnceDefaults(), 0) // only once
+})
+
+test('older Meesho templates move Transparency, Blouse Length Size and Saree Length Size to "same for every listing" once', async () => {
+  const t = (await agent.post('/api/templates').attach('file', await meeshoTemplate(), 'Sarees.xlsx')).body.template
+  const once = ['Transparency', 'Blouse Length Size', 'Saree Length Size']
+  await agent.patch(`/api/templates/${t.id}`).send({ columns: once.map((header) => ({ header, source: 'category' })) })
+  const cat = (await agent.get('/api/saree-categories')).body.categories[0]
+  await agent.put(`/api/templates/${t.id}/categories/${cat.id}`).send({ values: { Transparency: 'No', 'Saree Length Size': '6.3' } })
+
+  const PlatformTemplate = (await import('../src/models/PlatformTemplate.js')).default
+  assert.equal(await PlatformTemplate.applyOnceDefaults(), 1)
+  const after = (await agent.get(`/api/templates/${t.id}`)).body.template.columns.filter((c) => once.includes(c.header))
+  assert.deepEqual(after.map((c) => [c.header, c.source, c.fixedValue]), [['Transparency', 'fixed', 'No'], ['Blouse Length Size', 'fixed', ''], ['Saree Length Size', 'fixed', '6.3']])
 })
