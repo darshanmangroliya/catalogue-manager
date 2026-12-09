@@ -1,6 +1,6 @@
 import mongoose from 'mongoose'
 import { MARKETPLACES } from '../validators/account.schemas.js'
-import { SOURCES, ROW_FIELDS, KINDS, emptyValueFor, HIDDEN_DEFAULTS, ROW_WITH_FORMULA, isFlipkartSizeField } from '../services/templateImport.service.js'
+import { SOURCES, ROW_FIELDS, KINDS, emptyValueFor, HIDDEN_DEFAULTS, ROW_WITH_FORMULA, isFlipkartOnceField } from '../services/templateImport.service.js'
 
 // A bulk-listing template file downloaded from a seller panel (e.g. Meesho "Sarees"), uploaded once and kept.
 // The original file is stored so the download keeps the platform's exact layout, sheets and dropdowns;
@@ -91,17 +91,18 @@ platformTemplateSchema.statics.applyHiddenDefaults = async function applyHiddenD
   }
 }
 
-// Flipkart templates uploaded before Sari Length / Blouse Piece Length were "same for every listing" move
+// Flipkart templates uploaded before Sari Length, Blouse Piece Length, Sari Purity and Blouse Piece Type were
+// "same for every listing" move
 // there once (start-up). The value is carried over when every category that has one agrees. Never throws.
-platformTemplateSchema.statics.applyFlipkartSizeDefaults = async function applyFlipkartSizeDefaults() {
+platformTemplateSchema.statics.applyFlipkartOnceDefaults = async function applyFlipkartOnceDefaults() {
   try {
     const Counter = mongoose.model('Counter')
-    const marker = 'migration:flipkart-size-fields-v1'
+    const marker = 'migration:flipkart-once-fields-v1'
     if (await Counter.exists({ _id: marker })) return 0
     const SareeCategory = mongoose.model('SareeCategory')
     let changed = 0
     for (const t of await this.find({ marketplace: 'Flipkart' })) {
-      const cols = t.columns.filter((c) => c.source === 'category' && isFlipkartSizeField(c.header))
+      const cols = t.columns.filter((c) => c.source === 'category' && isFlipkartOnceField(c.header))
       if (!cols.length) continue
       const categories = await SareeCategory.find({ 'presets.template': t._id })
       for (const c of cols) {
