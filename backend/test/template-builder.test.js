@@ -124,7 +124,7 @@ test('escapes special characters and refuses more rows than the template holds',
 const flipkartReady = async () => {
   const file = await flipkartTemplate()
   const t = await parseTemplate(file)
-  for (const [h, v] of [['Stock', '5'], ['Weight (KG)', '0.6']]) col(t, h).fixedValue = v
+  for (const [h, v] of [['Stock', '5'], ['Weight (KG)', '0.6'], ['Sari Length', '5.5 m']]) col(t, h).fixedValue = v
   return { file, t, sources: { accountValues: flipkartAccountValues, categoryValues: flipkartCategoryValues } }
 }
 
@@ -159,6 +159,9 @@ test('reads a Flipkart template: mandatory colours, dropdowns, several-value fie
   assert.equal(col(t, 'Weight (KG)').fixedValue, '')
   assert.deepEqual([col(t, 'Product Weight (kg)').col, col(t, 'Product Weight (kg)').fixedValue], ['BU', '0.495'])
   assert.ok(!t.columns.some((c) => c.rowField === 'productName')) // Flipkart writes its own title
+  // Saree and blouse sizes are asked once, on "Same for every listing", with Flipkart's own choices.
+  assert.deepEqual([col(t, 'Sari Length').source, col(t, 'Sari Length').required, col(t, 'Sari Length').options], ['fixed', true, ['5.5 m', '6.3 m', '6.5 m']])
+  assert.deepEqual([col(t, 'Blouse Piece Length').source, col(t, 'Blouse Piece Length').required, col(t, 'Blouse Piece Length').options], ['fixed', false, ['0.8 m', '1 m', '1.2 m']])
 })
 
 test('an old .xls file gets a clear "save it as .xlsx" message', async () => {
@@ -201,6 +204,7 @@ test('writes a Flipkart file: text stays text, numbers are numbers, other sheets
   assert.equal(v(rows.get(6), 'AW'), 'Royal Blue')
   assert.equal(v(r5, 'AZ'), 'https://res.cloudinary.com/demo/image/upload/catalogue-manager/fk1b.jpg')
   assert.equal(v(r5, 'BU'), '0.495')
+  assert.equal(v(r5, 'AN'), '5.5 m') // Sari Length, same on every listing
   assert.equal(r5.get('A'), undefined) // Flipkart's own column left empty
   const xml = await wb.zip.file('xl/worksheets/sheet3.xml').async('string')
   assert.match(xml, /<c r="Z5"[^>]*t="inlineStr"/) // HSN written as text

@@ -1,6 +1,6 @@
 import mongoose from 'mongoose'
 import { MARKETPLACES } from '../validators/account.schemas.js'
-import { SOURCES, ROW_FIELDS, KINDS, emptyValueFor, HIDDEN_DEFAULTS, ROW_WITH_FORMULA } from '../services/templateImport.service.js'
+import { SOURCES, ROW_FIELDS, KINDS, emptyValueFor, HIDDEN_DEFAULTS, ROW_WITH_FORMULA, isFlipkartSizeField } from '../services/templateImport.service.js'
 
 // A bulk-listing template file downloaded from a seller panel (e.g. Meesho "Sarees"), uploaded once and kept.
 // The original file is stored so the download keeps the platform's exact layout, sheets and dropdowns;
@@ -82,6 +82,39 @@ platformTemplateSchema.statics.applyHiddenDefaults = async function applyHiddenD
         dirty = true
       }
       if (dirty) { await t.save(); changed++ }
+    }
+    await Counter.create({ _id: marker, seq: 1 }).catch(() => {})
+    return changed
+  } catch (err) {
+    console.warn('Could not update templates:', err.message)
+    return 0
+  }
+}
+
+// Flipkart templates uploaded before Sari Length / Blouse Piece Length were "same for every listing" move
+// there once (start-up). The value is carried over when every category that has one agrees. Never throws.
+platformTemplateSchema.statics.applyFlipkartSizeDefaults = async function applyFlipkartSizeDefaults() {
+  try {
+    const Counter = mongoose.model('Counter')
+    const marker = 'migration:flipkart-size-fields-v1'
+    if (await Counter.exists({ _id: marker })) return 0
+    const SareeCategory = mongoose.model('SareeCategory')
+    let changed = 0
+    for (const t of await this.find({ marketplace: 'Flipkart' })) {
+      const cols = t.columns.filter((c) => c.source === 'category' && isFlipkartSizeField(c.header))
+      if (!cols.length) continue
+      const categories = await SareeCategory.find({ 'presets.template': t._id })
+      for (const c of cols) {
+        const values = new Set()
+        for (const cat of categories) {
+          const v = String(cat.presets.find((p) => String(p.template) === String(t._id))?.values?.get(c.header) || '').trim()
+          if (v) values.add(v)
+        }
+        c.source = 'fixed'
+        if (!c.fixedValue && values.size === 1) c.fixedValue = [...values][0]
+      }
+      await t.save()
+      changed++
     }
     await Counter.create({ _id: marker, seq: 1 }).catch(() => {})
     return changed

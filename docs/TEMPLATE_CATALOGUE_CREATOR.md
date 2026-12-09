@@ -98,10 +98,13 @@ Listing Status Active, Fullfilment by Seller, Procurement type instock, Procurem
 (switch Procurement type to express and the SLA becomes hours: 1 or 2; the file gets just the number),
 Shipping provider Flipkart, handling fees 0, HSN 5407, Country Of Origin India, Tax Code GST_5,
 MinOQ 1, Ideal For Women, Pack of 1, Brand Size Free / Regular, product Weight (kg) 0.495.
-Left for you to fill once: Stock, parcel Length / Breadth / Height (CM) and Weight (KG).
+Left for you to fill once: Stock, parcel Length / Breadth / Height (CM) and Weight (KG), Sari Length and
+Blouse Piece Length (picked from Flipkart's own list of sizes). Templates uploaded before this had the two
+sizes per category; on start-up they move here once, keeping the value if all your categories had the same one.
+To have a size differ by category again, switch it back under All fields.
 Per account: Brand (optional; left empty, "Generic" is written), Manufacturer Details, Packer Details
 (Importer Details only if imported).
-Per category: Occasion, Fabric, Pattern, Type, Sari Purity, Sari Length, Blouse Piece Length, Sari Style,
+Per category: Occasion, Fabric, Pattern, Type, Sari Purity, Sari Style,
 Blouse Piece Type and the optional attributes.
 
 The download is `.xlsx`, and Seller Hub accepts it as is (checked by uploading one, Dec 2026).

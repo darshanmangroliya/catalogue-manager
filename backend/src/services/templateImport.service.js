@@ -186,6 +186,11 @@ const FLIPKART_COLUMNS = {
   'product weight (kg)': { source: 'fixed', fixedValue: '0.495' },
 }
 
+// Saree size fields: the same for every saree, so asked once on "Same for every listing" (not per category).
+// Matched by start of name so the "- Measuring Unit" columns that go with them, if any, move too.
+export const FLIPKART_SIZE_FIELDS = [/^(sari|saree) length\b/i, /^blouse (piece )?length\b/i]
+export const isFlipkartSizeField = (header) => FLIPKART_SIZE_FIELDS.some((re) => re.test(clean(header)))
+
 // Header cell colours Flipkart uses: blue = mandatory, purple = conditionally mandatory, grey = Flipkart fills it.
 const isBlue = (rgb) => rgb === '0000FF' || rgb === '0066CC' || rgb === '3366FF'
 const isGrey = (rgb) => rgb === 'C0C0C0' || rgb === '808080'
@@ -265,7 +270,7 @@ async function parseFlipkart(wb) {
     seen.set(header.toLowerCase(), n)
     if (n > 1) header = /^weight \(kg\)$/i.test(header) ? 'Product Weight (kg)' : `${header} (${n})`
 
-    const known = FLIPKART_COLUMNS[header.toLowerCase()] || {}
+    const known = FLIPKART_COLUMNS[header.toLowerCase()] || (isFlipkartSizeField(header) ? { source: 'fixed', fixedValue: '' } : {})
     const fill = fills.get(cell.style) ?? null
     const typeText = clean(types.get(col)?.value)
     const helpText = clean(help.get(col)?.value)

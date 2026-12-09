@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import request from 'supertest'
 import { startTestApp, stopTestApp, clearDB, owner, testImage } from './helpers.js'
 import { meeshoTemplate, accountValues, categoryValues, saree } from './fixtures/meeshoTemplate.js'
+import { flipkartTemplate } from './fixtures/flipkartTemplate.js'
 
 let app
 let agent
@@ -285,4 +286,23 @@ test('one SKU across platforms: a saree made here for Meesho may be made for Fli
   await AccountCatalogue.create({ account: f1.id, marketplace: 'Flipkart', sellerSku: saree(2).sku, source: 'imported' })
   assert.equal((await findDuplicates([saree(2)], { marketplace: 'Meesho' })).length, 1)
   assert.equal((await findDuplicates([saree(2)], { marketplace: 'Flipkart' })).length, 1)
+})
+
+test('older Flipkart templates move Sari Length and Blouse Piece Length to "same for every listing" once', async () => {
+  const t = (await agent.post('/api/templates').attach('file', await flipkartTemplate(), 'sari.xlsx')).body.template
+  const sizes = ['Sari Length', 'Blouse Piece Length']
+  assert.deepEqual(t.columns.filter((c) => sizes.includes(c.header)).map((c) => c.source), ['fixed', 'fixed'])
+  // As an older version had them: per category, with values saved for two categories.
+  await agent.patch(`/api/templates/${t.id}`).send({ columns: sizes.map((header) => ({ header, source: 'category' })) })
+  const cats = (await agent.get('/api/saree-categories')).body.categories.slice(0, 2)
+  await agent.put(`/api/templates/${t.id}/categories/${cats[0].id}`).send({ values: { 'Sari Length': '5.5 m', 'Blouse Piece Length': '0.8 m' } })
+  await agent.put(`/api/templates/${t.id}/categories/${cats[1].id}`).send({ values: { 'Sari Length': '5.5 m', 'Blouse Piece Length': '1 m' } })
+
+  const PlatformTemplate = (await import('../src/models/PlatformTemplate.js')).default
+  assert.equal(await PlatformTemplate.applyFlipkartSizeDefaults(), 1)
+  const after = (await agent.get(`/api/templates/${t.id}`)).body.template.columns
+  const c = (h) => after.find((x) => x.header === h)
+  assert.deepEqual([c('Sari Length').source, c('Sari Length').fixedValue], ['fixed', '5.5 m']) // all categories agree
+  assert.deepEqual([c('Blouse Piece Length').source, c('Blouse Piece Length').fixedValue], ['fixed', '']) // they differ: left to fill once
+  assert.equal(await PlatformTemplate.applyFlipkartSizeDefaults(), 0) // only once
 })

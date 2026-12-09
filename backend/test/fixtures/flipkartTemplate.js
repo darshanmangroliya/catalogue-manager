@@ -25,6 +25,8 @@ const FIELDS = [
   ['AI', 'Occasion', BLUE, 'MULTI - TEXT\nClick Here to get Allowed Values', 'Occasion'],
   ['AJ', 'Fabric', BLUE, 'MULTI - TEXT\nonly 2 values allowed\nClick Here to get Allowed Values', 'Fabric'],
   ['AL', 'Type', BLUE, 'SINGLE - TEXT\nClick Here to get Allowed Values', 'Type'],
+  ['AN', 'Sari Length', BLUE, 'SINGLE - TEXT\nClick Here to get Allowed Values', 'Length of the saree'],
+  ['AO', 'Blouse Piece Length', GREEN, 'SINGLE - TEXT\nClick Here to get Allowed Values', 'Length of the blouse piece'],
   ['AU', 'Style Code', BLUE, 'Single - Text\nUsed For: ID', 'Style code'],
   ['AV', 'Color', BLUE, 'MULTI - TEXT\nClick Here to get Allowed Values', 'Color'],
   ['AW', 'Brand Color', BLUE, 'Multi - Text', 'Brand colour'],
@@ -32,7 +34,7 @@ const FIELDS = [
   ['AZ', 'Other Image URL 1', GREEN, 'URL', 'Back'],
   ['BU', 'Weight (kg)', GREEN, 'Single - Decimal', 'Weight of the product only'],
 ]
-const INDEX = { Occasion: ['Casual', 'Festive', 'Wedding'], Fabric: ['Jacquard', 'Silk Blend', 'Cotton'], Color: ['Blue', 'Gold', 'Red'] }
+const INDEX = { Occasion: ['Casual', 'Festive', 'Wedding'], Fabric: ['Jacquard', 'Silk Blend', 'Cotton'], Color: ['Blue', 'Gold', 'Red'], 'Sari Length': ['5.5 m', '6.3 m', '6.5 m'], 'Blouse Piece Length': ['0.8 m', '1 m', '1.2 m'] }
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 const strCell = (ref, v, s) => `<c r="${ref}"${s ? ` s="${s}"` : ''} t="inlineStr"><is><t>${esc(v)}</t></is></c>`
@@ -55,8 +57,8 @@ export async function flipkartTemplate() {
     '<dataValidation type="textLength" operator="lessThanOrEqual" sqref="G5:G20"><formula1>64</formula1></dataValidation>' +
     '<dataValidation type="list" sqref="G5:G20"><formula1>"Individual FSN"</formula1></dataValidation>' +
     '</dataValidations>'
-  const index = [row(1, [strCell('D1', 'Sari')]), row(2, [strCell('A2', 'sari'), strCell('D2', 'Occasion'), strCell('E2', 'Fabric'), strCell('F2', 'Color'), strCell('G2', 'Occasion')])]
-  for (let i = 0; i < 3; i++) index.push(row(3 + i, [strCell(`D${3 + i}`, INDEX.Occasion[i]), strCell(`E${3 + i}`, INDEX.Fabric[i]), strCell(`F${3 + i}`, INDEX.Color[i]), strCell(`G${3 + i}`, 'Other block')]))
+  const index = [row(1, [strCell('D1', 'Sari')]), row(2, [strCell('A2', 'sari'), strCell('D2', 'Occasion'), strCell('E2', 'Fabric'), strCell('F2', 'Color'), strCell('G2', 'Occasion'), strCell('H2', 'Sari Length'), strCell('I2', 'Blouse Piece Length')])]
+  for (let i = 0; i < 3; i++) index.push(row(3 + i, [strCell(`D${3 + i}`, INDEX.Occasion[i]), strCell(`E${3 + i}`, INDEX.Fabric[i]), strCell(`F${3 + i}`, INDEX.Color[i]), strCell(`G${3 + i}`, 'Other block'), strCell(`H${3 + i}`, INDEX['Sari Length'][i]), strCell(`I${3 + i}`, INDEX['Blouse Piece Length'][i])]))
   const countries = [row(1, [strCell('A1', 'India')]), row(2, [strCell('A2', 'Nepal')])]
   const types = [row(1, [strCell('A1', 'Banarasi')]), row(2, [strCell('A2', 'Jamdani')])]
 
