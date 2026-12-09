@@ -69,7 +69,7 @@ export default function ListingImportModal({ open, account, onClose, onImported 
         <li className="rounded-lg border border-slate-200 p-3">
           <p className="font-medium text-slate-800">1. Export from the seller panel</p>
           <p className="mt-0.5 text-xs text-slate-500">
-            {account?.marketplace === 'Meesho' ? 'Meesho: Catalog / Inventory → download.' : 'Flipkart: Listings → Download listings.'} Or fill in our template.
+            {account?.marketplace === 'Meesho' ? 'Meesho: Catalog / Inventory → download.' : 'Flipkart: Seller Hub → Listings → download the listings file (CSV). It can be imported as it is.'} Or fill in our template.
           </p>
           <a className="btn-secondary mt-2 w-full" href={listingsApi.templateUrl} download>
             <Download className="h-4 w-4" /> Download template

@@ -41,7 +41,20 @@ export function mapListingStatus(value) {
   return 'Uploaded'
 }
 
-function parseListingsCsv(buffer) {
+/**
+ * Flipkart's Seller Hub listings export has a second header row that explains each column
+ * ("Your Identifier for a product", "Status of your product", ...). It is not a listing, so it is skipped.
+ */
+export function isColumnHelpRow(r) {
+  return (
+    /^your (identifier|sku)\b/i.test(r.sellerSku || '') ||
+    /identifier of the (listing|product)/i.test(r.listingId || '') ||
+    /identifier of the product/i.test(r.marketplaceProductId || '') ||
+    /^status of your/i.test(r.status || '')
+  )
+}
+
+export function parseListingsCsv(buffer) {
   let records
   try {
     records = parse(buffer, { bom: true, skip_empty_lines: true, relax_column_count: true, trim: true })
@@ -74,7 +87,7 @@ function parseListingsCsv(buffer) {
       r.empty = cells.every((c) => String(c).trim() === '')
       return r
     })
-    .filter((r) => !r.empty)
+    .filter((r, i) => !r.empty && !(i < 2 && isColumnHelpRow(r)))
   return { rows: parsed, ignoredColumns }
 }
 
