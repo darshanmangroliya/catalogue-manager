@@ -17,8 +17,10 @@ async function main() {
   await SellerAccount.useStoreNamesAsLabels()
   const { default: PlatformTemplate } = await import('./models/PlatformTemplate.js')
   await import('./models/Counter.js')
+  await import('./models/SareeCategory.js')
   await PlatformTemplate.applyHiddenDefaults()
   await PlatformTemplate.applyRowFormulaDefaults()
+  await PlatformTemplate.applyOnceDefaults()
 
   const app = createApp()
   const server = app.listen(env.PORT, () => {

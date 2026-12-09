@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { parseTemplate } from '../src/services/templateImport.service.js'
 import { buildFile, checkRows, evaluateFormula } from '../src/services/catalogueBuilder.service.js'
 import { openWorkbook, readSheet } from '../src/services/xlsx.service.js'
-import { meeshoTemplate, accountValues, categoryValues, saree } from './fixtures/meeshoTemplate.js'
+import { meeshoTemplate, meeshoOnceValues, accountValues, categoryValues, saree } from './fixtures/meeshoTemplate.js'
 import { flipkartTemplate, flipkartAccountValues, flipkartCategoryValues, flipkartSaree } from './fixtures/flipkartTemplate.js'
 
 const col = (t, header) => t.columns.find((c) => c.header === header)
@@ -34,6 +34,10 @@ test('reads a Meesho template: fields, required, dropdowns and where values come
   assert.deepEqual(col(t, 'Saree Fabric').options, ['Jacquard', 'Cotton'])
   assert.equal(col(t, 'Color').source, 'row')
   assert.equal(col(t, 'Blouse Color').source, 'row')
+  // Transparency, Blouse Length Size and Saree Length Size: asked once, with Meesho's own choices.
+  assert.deepEqual([col(t, 'Transparency').source, col(t, 'Transparency').required, col(t, 'Transparency').options], ['fixed', true, ['No', 'Yes']])
+  assert.deepEqual([col(t, 'Blouse Length Size').source, col(t, 'Blouse Length Size').options], ['fixed', ['0.8', '1']])
+  assert.deepEqual([col(t, 'Saree Length Size').source, col(t, 'Saree Length Size').options], ['fixed', ['5.5', '6.3']])
   assert.deepEqual([col(t, 'Included Components').source, col(t, 'Included Components').fixedValue, col(t, 'Included Components').hidden], ['fixed', 'Saree with Blouse Piece', true])
   assert.ok(!t.columns.some((c) => c.header === 'v2'))
 })
@@ -44,7 +48,7 @@ test('rejects files that are not templates', async () => {
 
 test('lists missing and not-allowed values per saree', async () => {
   const t = await parseTemplate(await meeshoTemplate())
-  col(t, 'Inventory').fixedValue = '10'
+  for (const [h, v] of Object.entries(meeshoOnceValues)) col(t, h).fixedValue = v
   const ok = checkRows(t, { accountValues, categoryValues }, [saree(1)])
   assert.deepEqual(ok, [])
   const bad = checkRows(t, { accountValues: {}, categoryValues }, [saree(1, { Color: 'Purple' }), { ...saree(2), images: [], price: 3000 }])
@@ -69,7 +73,7 @@ test('works out the template formulas', () => {
 test('writes sarees into the template and keeps everything else', async () => {
   const file = await meeshoTemplate()
   const t = await parseTemplate(file)
-  col(t, 'Inventory').fixedValue = '10'
+  for (const [h, v] of Object.entries(meeshoOnceValues)) col(t, h).fixedValue = v
   const out = await buildFile(t, file, { accountValues, categoryValues }, [saree(1), saree(2, { Color: 'Red', 'Blouse Color': 'Red', 'Wrong/Defective Returns Price': '750' })])
 
   const wb = await openWorkbook(out)
@@ -124,7 +128,7 @@ test('escapes special characters and refuses more rows than the template holds',
 const flipkartReady = async () => {
   const file = await flipkartTemplate()
   const t = await parseTemplate(file)
-  for (const [h, v] of [['Stock', '5'], ['Weight (KG)', '0.6']]) col(t, h).fixedValue = v
+  for (const [h, v] of [['Stock', '5'], ['Weight (KG)', '0.6'], ['Sari Length', '5.5 m'], ['Sari Purity', 'Pure'], ['Blouse Piece Type', 'Unstitched']]) col(t, h).fixedValue = v
   return { file, t, sources: { accountValues: flipkartAccountValues, categoryValues: flipkartCategoryValues } }
 }
 
@@ -159,6 +163,11 @@ test('reads a Flipkart template: mandatory colours, dropdowns, several-value fie
   assert.equal(col(t, 'Weight (KG)').fixedValue, '')
   assert.deepEqual([col(t, 'Product Weight (kg)').col, col(t, 'Product Weight (kg)').fixedValue], ['BU', '0.495'])
   assert.ok(!t.columns.some((c) => c.rowField === 'productName')) // Flipkart writes its own title
+  assert.deepEqual([col(t, 'Sari Purity').source, col(t, 'Sari Purity').options], ['fixed', ['Pure', 'Blend', 'Art']])
+  assert.deepEqual([col(t, 'Blouse Piece Type').source, col(t, 'Blouse Piece Type').options], ['fixed', ['Unstitched', 'Stitched', 'Running']])
+  // Saree and blouse sizes are asked once, on "Same for every listing", with Flipkart's own choices.
+  assert.deepEqual([col(t, 'Sari Length').source, col(t, 'Sari Length').required, col(t, 'Sari Length').options], ['fixed', true, ['5.5 m', '6.3 m', '6.5 m']])
+  assert.deepEqual([col(t, 'Blouse Piece Length').source, col(t, 'Blouse Piece Length').required, col(t, 'Blouse Piece Length').options], ['fixed', false, ['0.8 m', '1 m', '1.2 m']])
 })
 
 test('an old .xls file gets a clear "save it as .xlsx" message', async () => {
@@ -201,6 +210,8 @@ test('writes a Flipkart file: text stays text, numbers are numbers, other sheets
   assert.equal(v(rows.get(6), 'AW'), 'Royal Blue')
   assert.equal(v(r5, 'AZ'), 'https://res.cloudinary.com/demo/image/upload/catalogue-manager/fk1b.jpg')
   assert.equal(v(r5, 'BU'), '0.495')
+  assert.equal(v(r5, 'AN'), '5.5 m') // Sari Length, same on every listing
+  assert.deepEqual([v(r5, 'AP'), v(r5, 'AQ')], ['Pure', 'Unstitched']) // Sari Purity, Blouse Piece Type
   assert.equal(r5.get('A'), undefined) // Flipkart's own column left empty
   const xml = await wb.zip.file('xl/worksheets/sheet3.xml').async('string')
   assert.match(xml, /<c r="Z5"[^>]*t="inlineStr"/) // HSN written as text
