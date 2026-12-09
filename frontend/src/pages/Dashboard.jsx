@@ -42,7 +42,7 @@ export default function Dashboard() {
 
   const stats = data && [
     { label: 'Total Products', value: data.products, icon: Package, tone: 'indigo', to: '/products' },
-    { label: 'Total Catalogues', value: data.counts.All ?? 0, icon: Layers, tone: 'sky', to: '/catalogues', hint: `${data.counts.Ready ?? 0} ready · ${data.counts.Draft ?? 0} drafts` },
+    { label: 'Total Catalogues', value: data.counts.All ?? 0, icon: Layers, tone: 'sky', to: '/products', hint: `${data.counts.Ready ?? 0} ready · ${data.counts.Draft ?? 0} drafts` },
     { label: 'Seller Accounts', value: accounts.length, icon: Store, tone: 'violet', to: '/accounts', hint: `${accounts.filter((a) => a.status === 'active').length} active` },
     { label: 'Live Listings', value: count('Uploaded'), icon: CheckCircle2, tone: 'green', to: '/listings', hint: 'Uploaded or imported' },
     { label: 'Failed / Rejected', value: count('Failed', 'Rejected'), icon: XCircle, tone: 'red', to: '/listings' },
@@ -67,7 +67,7 @@ export default function Dashboard() {
         actions={
           <>
             <Link to="/bulk-upload" className="btn-secondary"><UploadCloud className="h-4 w-4" /> Bulk upload</Link>
-            <Link to="/catalogues/new" className="btn-primary"><Plus className="h-4 w-4" /> New catalogue</Link>
+            <Link to="/new-catalogue" className="btn-primary"><Plus className="h-4 w-4" /> New catalogue</Link>
           </>
         }
       />

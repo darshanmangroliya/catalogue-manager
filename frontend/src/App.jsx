@@ -6,8 +6,6 @@ import Login from './pages/Login.jsx'
 import Dashboard from './pages/Dashboard.jsx'
 import SellerAccounts from './pages/SellerAccounts.jsx'
 import Products from './pages/Products.jsx'
-import CreateCatalogue from './pages/CreateCatalogue.jsx'
-import Catalogues from './pages/Catalogues.jsx'
 import BulkUpload from './pages/BulkUpload.jsx'
 import DuplicateDetection from './pages/DuplicateDetection.jsx'
 import ExistingListings from './pages/ExistingListings.jsx'
@@ -39,9 +37,8 @@ export default function App() {
         <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/accounts" element={<SellerAccounts />} />
         <Route path="/products" element={<Products />} />
-        <Route path="/catalogues/new" element={<CreateCatalogue />} />
-        <Route path="/catalogues/:id/edit" element={<CreateCatalogue />} />
-        <Route path="/catalogues" element={<Catalogues />} />
+        {/* The old single-saree form and its list were removed. Old links go to New Catalogue. */}
+        <Route path="/catalogues/*" element={<Navigate to="/new-catalogue" replace />} />
         <Route path="/categories" element={<SareeCategories />} />
         <Route path="/templates" element={<Templates />} />
         <Route path="/new-catalogue" element={<NewCatalogue />} />
