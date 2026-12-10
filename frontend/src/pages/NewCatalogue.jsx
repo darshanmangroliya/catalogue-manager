@@ -399,9 +399,9 @@ export default function NewCatalogue() {
                           )}
                         </div>
                         {cz.images.length > 1 && (
-                          <button className="btn-ghost mt-2 px-2 text-xs text-indigo-700" onClick={() => makeListingPerPhoto(d, c)}
-                            title="Adds the same saree again with each other photo first and the next SKU number, e.g. … 001 → … 002 with photos 2,1,3,4">
-                            <Copy className="h-4 w-4" /> Make a listing for each photo ({cz.images.length - 1} more, each with another main photo)
+                          <button className="btn-secondary mt-3 px-4 py-2.5 text-indigo-700" onClick={() => makeListingPerPhoto(d, c)}
+                            title={`Adds ${cz.images.length - 1} more listing${cz.images.length === 2 ? '' : 's'} of this saree, each with another photo first and the next SKU number (… 001 → … 002)`}>
+                            <Copy className="h-5 w-5" /> Make photo listings
                           </button>
                         )}
                       </div>
