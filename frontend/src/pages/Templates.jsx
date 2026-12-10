@@ -324,6 +324,12 @@ export default function Templates() {
                     <TabHeader bar={<EditBar editing={editing} onEdit={() => setEditing(true)} onCancel={leaveEdit} onSave={saveFixed} saving={saving} disabled={!cols.fixed.length} />}>
                       These are the same on every listing, whichever account or category you pick.
                     </TabHeader>
+                    {template.marketplace === 'Flipkart' && (
+                      <p className="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                        Looking for <b>Brand</b>? It can differ by account, so it's under{' '}
+                        <button type="button" className="font-medium underline" onClick={() => { setTab('account'); leaveEdit() }}>Seller account details</button>.
+                      </p>
+                    )}
                     <ValuesForm editing={editing} columns={cols.fixed} values={fixedValues} onChange={setFixedValues} emptyText="No fields are set to “same for every listing”." />
                   </>
                 )}
@@ -344,6 +350,12 @@ export default function Templates() {
                       <TabHeader bar={<EditBar editing={editing} onEdit={() => setEditing(true)} onCancel={leaveEdit} onSave={saveAccount} saving={saving} disabled={!accountId || !cols.account.length} />}>
                         Details for <b>{account?.storeName}</b>. They're used for every category on this account.
                       </TabHeader>
+                      {template.marketplace === 'Flipkart' && (
+                        <p className="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                          <b>Brand</b> must be one Flipkart has approved for this account for sarees, spelled exactly the same
+                          (Seller Hub → Listings → Add listings in bulk shows your approvals). Left empty, “Generic” is written.
+                        </p>
+                      )}
                       <ValuesForm editing={editing} columns={cols.account} values={accountValues} onChange={setAccountValues} emptyText="No fields are set to “seller account details”." />
                     </>
                   )
