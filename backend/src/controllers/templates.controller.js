@@ -4,6 +4,7 @@ import SareeCategory from '../models/SareeCategory.js'
 import CatalogueBatch from '../models/CatalogueBatch.js'
 import ApiError from '../utils/ApiError.js'
 import { parseTemplate } from '../services/templateImport.service.js'
+import { isOldExcel, xlsToXlsx } from '../services/xlsConvert.service.js'
 import { toMap, toMapKey } from '../utils/mapKeys.js'
 
 async function findOr404(id, select) {
@@ -28,9 +29,21 @@ export async function getOne(req, res) {
 // POST /api/templates (multipart: file)
 export async function upload(req, res) {
   if (!req.file) throw ApiError.badRequest('Choose the .xlsx template file you downloaded from the seller panel.')
+  // A real Excel 97-2003 file (Flipkart sometimes hands these out) is turned into an .xlsx first. Its name
+  // keeps Flipkart's part and ends in .xlsx, which is how Flipkart takes the filled file back.
+  let file = req.file.buffer
+  let fileName = req.file.originalname
+  if (isOldExcel(file)) {
+    try {
+      file = await xlsToXlsx(file)
+    } catch {
+      throw ApiError.badRequest('This old-format Excel (.xls) file could not be read. Open it in Excel, choose File → Save As, pick “Excel Workbook (.xlsx)”, keep the same name, and upload that copy.')
+    }
+    fileName = fileName.replace(/\.xls$/i, '.xlsx')
+  }
   let parsed
   try {
-    parsed = await parseTemplate(req.file.buffer)
+    parsed = await parseTemplate(file)
   } catch (err) {
     if (err.code === 'NOT_XLSX' || err.code === 'BAD_TEMPLATE') throw ApiError.badRequest(err.message)
     throw err
@@ -43,11 +56,11 @@ export async function upload(req, res) {
       const o = old.get(c.header.toLowerCase())
       return o && c.source !== 'system' && c.source !== 'formula' ? { ...c, source: o.source, fixedValue: o.fixedValue, hidden: Boolean(o.hidden) } : c
     })
-    existing.set({ ...parsed, fileName: req.file.originalname, file: req.file.buffer })
+    existing.set({ ...parsed, fileName, file })
     await existing.save()
     return res.json({ template: existing.toPublic(), replaced: true })
   }
-  const t = await PlatformTemplate.create({ ...parsed, fileName: req.file.originalname, file: req.file.buffer, createdBy: req.user._id })
+  const t = await PlatformTemplate.create({ ...parsed, fileName, file, createdBy: req.user._id })
   res.status(201).json({ template: t.toPublic(), replaced: false })
 }
 
