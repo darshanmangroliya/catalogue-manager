@@ -3,7 +3,7 @@ import CatalogueBatch from '../models/CatalogueBatch.js'
 import Product from '../models/Product.js'
 import SellerAccount from '../models/SellerAccount.js'
 import { writeCells } from './xlsx.service.js'
-import { emptyValueFor } from './templateImport.service.js'
+import { emptyValueFor, isDescriptionHeader } from './templateImport.service.js'
 
 // Builds the upload-ready file for a "New Catalogue": the platform template, filled with
 //   fixed values (same on every listing) < seller account details < saree category details < what was typed per saree.
@@ -28,9 +28,13 @@ export function valuesFor(template, { accountValues = {}, categoryValues = {} },
         else if (c.rowField === 'mrp') v = row.mrp
         else if (c.rowField?.startsWith('image')) v = row.images?.[Number(c.rowField.slice(5)) - 1]
         else v = row.extra?.[c.header]
+        // A description saved on the category before it was typed per saree is still used when left empty.
+        if (!str(v) && isDescriptionHeader(c.header)) v = categoryValues[c.header]
         break
       default: v = '' // formula / system columns are left to the template
     }
+    // Colours of one design: Flipkart shows them as one product with colour choices when they share a Group ID.
+    if (GROUP_HEADERS.includes(c.header.toLowerCase()) && str(row.group)) v = row.group
     if (!str(v) && !['formula', 'system'].includes(c.source)) v = emptyValueFor(template.marketplace, c.header)
     out.set(c.header, str(v))
   }
@@ -44,6 +48,7 @@ export function valuesFor(template, { accountValues = {}, categoryValues = {} },
 }
 
 const FALLBACKS = { 'brand color': 'color' }
+export const GROUP_HEADERS = ['group id']
 
 // Flipkart takes several values in one cell, joined with "::" (e.g. "Casual::Wedding").
 export const MULTI_SEPARATOR = '::'
@@ -62,7 +67,8 @@ export function checkRows(template, sources, rows) {
         if (c.required) problems.push({ row: i, field: c.header, source: c.source, message: `${c.header} is required (fill it in ${where}).` })
         continue
       }
-      if (c.options.length) {
+      // Group ID is a code we make up (the first colour's SKU); Flipkart's file lists example values for it, not a rule.
+      if (c.options.length && !GROUP_HEADERS.includes(c.header.toLowerCase())) {
         for (const part of partsOf(c, v)) {
           if (!c.options.some((o) => o.toLowerCase() === part.toLowerCase())) {
             problems.push({ row: i, field: c.header, source: c.source, message: `“${part}” is not an allowed ${c.header}. Pick one from the list.` })
@@ -222,7 +228,7 @@ export async function buildFile(template, fileBuffer, sources, rows) {
       // or the template says the column is text.
       let value = v
       if (c.kind === 'integer' || c.kind === 'decimal') value = NUMERIC.test(v) ? Number(v) : v
-      else if (c.kind !== 'text') value = NUMERIC.test(v) && !c.options.length && !/^0\d/.test(v) ? Number(v) : v
+      else if (c.kind !== 'text') value = NUMERIC.test(v) && (!c.options.length || GROUP_HEADERS.includes(c.header.toLowerCase())) && !/^0\d/.test(v) ? Number(v) : v
       byCol.set(c.col, value)
       rowCells.set(c.col, value)
     }

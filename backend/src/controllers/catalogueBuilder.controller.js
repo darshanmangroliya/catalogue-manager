@@ -57,7 +57,7 @@ function serializeBatch(b, { account, category, template } = {}) {
     category: cat?.name ? { id: String(cat._id), name: cat.name } : { id: String(b.category) },
     template: tpl?.name ? { id: String(tpl._id), name: tpl.name } : { id: String(b.template) },
     fileName: b.fileName,
-    rows: b.rows.map((r) => ({ sku: r.sku, productName: r.productName, price: r.price, mrp: r.mrp, images: r.images, extra: fromMap(r.extra) })),
+    rows: b.rows.map((r) => ({ sku: r.sku, productName: r.productName, price: r.price, mrp: r.mrp, images: r.images, extra: fromMap(r.extra), group: r.group || '' })),
     createdAt: b.createdAt,
   }
 }
@@ -87,7 +87,7 @@ export async function generate(req, res) {
     account: account._id,
     category: category._id,
     template: template._id,
-    rows: req.body.rows.map((r) => ({ ...r, skuKey: skuKey(r.sku), extra: toMap(r.extra) })),
+    rows: req.body.rows.map(({ where: _where, ...r }) => ({ ...r, skuKey: skuKey(r.sku), extra: toMap(r.extra) })),
     fileName,
     file,
     createdBy: req.user._id,
@@ -191,7 +191,7 @@ export async function generateAll(req, res) {
       account: account._id,
       category: category._id,
       template: template._id,
-      rows: req.body.rows.map((r) => ({ ...r, skuKey: skuKey(r.sku), extra: toMap(r.extra) })),
+      rows: req.body.rows.map(({ where: _where, ...r }) => ({ ...r, skuKey: skuKey(r.sku), extra: toMap(r.extra) })),
       fileName: `${safeName(`${batchCode} ${account.label} ${category.name}`)}.xlsx`,
       file: files[i],
       createdBy: req.user._id,

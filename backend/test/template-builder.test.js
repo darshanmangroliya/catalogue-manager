@@ -246,3 +246,59 @@ test('Flipkart Brand is optional: left empty, "Generic" is written', async () =>
   const branded = await readSheet(await openWorkbook(await buildFile(t, file, sources, [flipkartSaree(1)])), 'sari')
   assert.equal(branded.rows.get(5).get('AH').value, 'Trendsphere')
 })
+
+// ---- Colours of one saree design ----
+
+test('Flipkart: colours of one design share the Group ID, each keeps its own SKU and Style Code', async () => {
+  const { file, t, sources } = await flipkartReady()
+  assert.deepEqual([col(t, 'Group ID').source, col(t, 'Group ID').hidden, col(t, 'Group ID').options], ['fixed', true, []])
+  const blue = { ...flipkartSaree(1), group: 'TS-JAQ-001' }
+  const red = { ...flipkartSaree(2, { Color: 'Red' }), group: 'TS-JAQ-001' }
+  const other = flipkartSaree(3) // a design with one colour: no Group ID
+  assert.deepEqual(checkRows(t, sources, [blue, red, other]), [])
+  const { rows } = await readSheet(await openWorkbook(await buildFile(t, file, sources, [blue, red, other])), 'sari')
+  const v = (r, c) => rows.get(r).get(c)?.value
+  assert.deepEqual([v(5, 'H'), v(6, 'H'), v(7, 'H')], ['TS-JAQ-001', 'TS-JAQ-001', undefined])
+  assert.deepEqual([v(5, 'G'), v(6, 'G')], ['TS-JAQ-001', 'TS-JAQ-002'])
+  assert.deepEqual([v(5, 'AU'), v(6, 'AU')], ['TS-JAQ-001', 'TS-JAQ-002']) // Style Code changes per colour
+  // A template saved before this fix still has a list on Group ID: the design code is allowed anyway.
+  col(t, 'Group ID').options = ['Group 1', 'Group 2']
+  assert.deepEqual(checkRows(t, sources, [{ ...flipkartSaree(4), sku: 'DOT SQUARE - NAVY BLUE 001', group: 'DOT SQUARE - NAVY BLUE 001' }]), [])
+  assert.deepEqual([v(5, 'AV'), v(6, 'AV')], ['Blue::Gold', 'Red'])
+})
+
+test('Meesho: colours of one design go in the same file (one catalog), each its own product', async () => {
+  const file = await meeshoTemplate()
+  const t = await parseTemplate(file)
+  for (const [h, v] of Object.entries(meeshoOnceValues)) col(t, h).fixedValue = v
+  const sources = { accountValues, categoryValues }
+  const blue = { ...saree(1, { 'Blouse Color': 'Blue' }), group: saree(1).sku }
+  const red = { ...saree(2, { Color: 'Red', 'Blouse Color': 'Red' }), productName: saree(1).productName, group: saree(1).sku }
+  assert.deepEqual(checkRows(t, sources, [blue, red]), [])
+  const { rows } = await readSheet(await openWorkbook(await buildFile(t, file, sources, [blue, red])), 'Sarees-Fill this')
+  const v = (r, c) => rows.get(r).get(c)?.value
+  assert.deepEqual([v(5, 'AM'), v(6, 'AM')], [blue.sku, red.sku]) // Product ID / Style ID: one per colour
+  assert.deepEqual([v(5, 'Y'), v(6, 'Y'), v(5, 'AR'), v(6, 'AR')], ['Blue', 'Red', 'Blue', 'Red'])
+  assert.equal(v(5, 'D'), v(6, 'D')) // same product name
+})
+
+test('a saree row takes an optional design code and screen label', async () => {
+  const { builderRowSchema } = await import('../src/validators/builder.schemas.js')
+  const plain = builderRowSchema.parse(saree(1))
+  assert.equal(plain.group, '')
+  const r = builderRowSchema.parse({ ...saree(1), group: ' D-1 ', where: 'design 1, colour 2' })
+  assert.deepEqual([r.group, r.where], ['D-1', 'design 1, colour 2'])
+})
+
+test('the description is typed per saree; one saved on the category is used when it is left empty', async () => {
+  const file = await meeshoTemplate()
+  const t = await parseTemplate(file)
+  assert.equal(col(t, 'Product Description').source, 'row')
+  for (const [h, v] of Object.entries(meeshoOnceValues)) col(t, h).fixedValue = v
+  const sources = { accountValues, categoryValues: { ...categoryValues, 'Product Description': 'Old category text' } }
+  const navy = saree(1, { 'Product Description': 'Navy Blue saree with pink blouse' })
+  const red = saree(2, { 'Product Description': 'Red saree with black blouse' })
+  const none = saree(3)
+  const { rows } = await readSheet(await openWorkbook(await buildFile(t, file, sources, [navy, red, none])), 'Sarees-Fill this')
+  assert.deepEqual([5, 6, 7].map((r) => rows.get(r).get('AQ')?.value), ['Navy Blue saree with pink blouse', 'Red saree with black blouse', 'Old category text'])
+})

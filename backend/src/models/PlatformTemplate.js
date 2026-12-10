@@ -1,6 +1,6 @@
 import mongoose from 'mongoose'
 import { MARKETPLACES } from '../validators/account.schemas.js'
-import { SOURCES, ROW_FIELDS, KINDS, emptyValueFor, HIDDEN_DEFAULTS, ROW_WITH_FORMULA, isOnceField } from '../services/templateImport.service.js'
+import { SOURCES, ROW_FIELDS, KINDS, emptyValueFor, HIDDEN_DEFAULTS, ROW_WITH_FORMULA, isOnceField, isDescriptionHeader } from '../services/templateImport.service.js'
 
 // A bulk-listing template file downloaded from a seller panel (e.g. Meesho "Sarees"), uploaded once and kept.
 // The original file is stored so the download keeps the platform's exact layout, sheets and dropdowns;
@@ -53,6 +53,27 @@ platformTemplateSchema.statics.applyRowFormulaDefaults = async function applyRow
     let changed = 0
     for (const t of await this.find()) {
       const cols = t.columns.filter((c) => ROW_WITH_FORMULA.includes(c.header.toLowerCase()) && c.source === 'formula')
+      for (const c of cols) c.source = 'row'
+      if (cols.length) { await t.save(); changed++ }
+    }
+    await Counter.create({ _id: marker, seq: 1 }).catch(() => {})
+    return changed
+  } catch (err) {
+    console.warn('Could not update templates:', err.message)
+    return 0
+  }
+}
+
+// Templates uploaded before the description was typed per saree design move it there once (start-up).
+// A description already saved on a category is still used for sarees whose description is left empty.
+platformTemplateSchema.statics.applyDescriptionDefaults = async function applyDescriptionDefaults() {
+  try {
+    const Counter = mongoose.model('Counter')
+    const marker = 'migration:description-per-saree-v1'
+    if (await Counter.exists({ _id: marker })) return 0
+    let changed = 0
+    for (const t of await this.find()) {
+      const cols = t.columns.filter((c) => isDescriptionHeader(c.header) && c.source === 'category')
       for (const c of cols) c.source = 'row'
       if (cols.length) { await t.save(); changed++ }
     }

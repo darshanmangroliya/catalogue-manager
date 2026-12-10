@@ -13,6 +13,7 @@ const FIELDS = [
   ['A', 'Flipkart Serial Number', GREY, ' ', 'To be filled by Flipkart'],
   ['E', 'Product Data Status', BLUE, 'Dropdown', 'To be filled later - after QC processing.'],
   ['G', 'Seller SKU ID', BLUE, 'Text - limited to 64 characters (including spaces)', 'Seller SKU ID'],
+  ['H', 'Group ID', GREEN, 'Single - Text', 'Same value for the colours of one design'],
   ['K', 'Listing Status', PURPLE, 'Single - Text', 'Inactive listings are not available'],
   ['L', 'MRP (INR)', BLUE, 'Single - Positive_integer', 'MRP'],
   ['M', 'Your selling price (INR)', BLUE, 'Single - Positive_integer', 'Price'],
@@ -52,7 +53,9 @@ export async function flipkartTemplate() {
     row(4, FIELDS.map(([c, , , , h]) => strCell(`${c}4`, h))),
   ]
   const validations =
-    '<dataValidations count="5">' +
+    '<dataValidations count="6">' +
+    // Flipkart's real file puts a list on Group ID too; it is not a rule for the codes sellers make up.
+    '<dataValidation type="list" sqref="H5:H20"><formula1>"Group 1,Group 2"</formula1></dataValidation>' +
     '<dataValidation type="list" sqref="K5:K20"><formula1>"Active,Inactive"</formula1></dataValidation>' +
     '<dataValidation type="list" sqref="AB5:AB20"><formula1>DropDownValuesForColumn27</formula1></dataValidation>' +
     '<dataValidation type="list" sqref="AL5:AL20"><formula1>DropDownValuesForColumn37</formula1></dataValidation>' +
