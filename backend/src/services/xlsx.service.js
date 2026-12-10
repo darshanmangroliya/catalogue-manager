@@ -33,9 +33,10 @@ const textOf = (xml) => [...xml.matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g)].map
 
 export async function openWorkbook(buffer) {
   let zip
-  // Old Excel 97-2003 (.xls) files start with this signature. Flipkart hands out templates in that format.
+  // Old Excel 97-2003 (.xls) files start with this signature. Flipkart's templates are named .xls but are
+  // usually .xlsx inside (fine); only a really old-format file, e.g. one re-saved as "Excel 97-2004", ends here.
   if (Buffer.isBuffer(buffer) && buffer.subarray(0, 4).toString('hex') === 'd0cf11e0') {
-    const err = new Error('This is an old Excel 97-2003 (.xls) file. Open it in Excel, choose File → Save As → “Excel Workbook (*.xlsx)”, and upload that copy.')
+    const err = new Error('This file is saved in the old Excel 97-2003 format. Open it in Excel, choose File → Save As, pick “Excel Workbook (.xlsx)” as the format, keep the same name, and upload that copy.')
     err.code = 'NOT_XLSX'
     throw err
   }

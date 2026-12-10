@@ -92,9 +92,9 @@ Per-saree row: SKU (also used as Meesho's Style code / Product ID), Product Name
 
 ## Flipkart (saree template "sari")
 
-Flipkart Seller Hub hands out the listing template as an old `.xls` file. Open it in Excel and use
-File → Save As → "Excel Workbook (*.xlsx)", then upload the `.xlsx` on Platform Templates. Uploading the
-`.xls` itself shows that same instruction.
+Flipkart Seller Hub hands out the listing template named `.xls`, but it is usually an `.xlsx` inside: upload
+it on Platform Templates as it is. Filled files download under the template's exact name (Flipkart refuses a
+renamed file). Only a file really saved in the old Excel 97-2003 format is refused, with steps to re-save it.
 
 How the app reads it:
 - The product sheet is the one whose row 1 has "Seller SKU ID". Row 1 = field names, row 2 = value type

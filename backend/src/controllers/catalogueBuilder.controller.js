@@ -48,10 +48,11 @@ const safeName = (s) => s.replace(/[^a-z0-9 _-]+/gi, '').trim().replace(/\s+/g, 
 // Flipkart only takes a filled template back under the exact name it was downloaded with ("The uploaded file
 // is incorrect. Please download a new template and upload without changing the name."), so Flipkart files are
 // downloaded under the name of the template file that was uploaded on Platform Templates. A " (1)" that the
-// browser adds when the same file is downloaded twice is taken off.
+// browser adds when the same file is downloaded twice is taken off. The ending stays as it was too: Flipkart
+// names its templates .xls even though they are .xlsx inside, and takes them back that way.
 export function marketplaceFileName(marketplace, templateFileName, fallback) {
   if (marketplace !== 'Flipkart' || !templateFileName) return fallback
-  return templateFileName.replace(/[\\/]/g, '').replace(/\s*\(\d+\)(?=\.xlsx?$)/i, '').replace(/\.xls$/i, '.xlsx')
+  return templateFileName.replace(/[\\/]/g, '').replace(/\s*\(\d+\)(?=\.xlsx?$)/i, '')
 }
 const downloadName = (b, template) => marketplaceFileName(b.marketplace, template?.fileName, b.fileName)
 

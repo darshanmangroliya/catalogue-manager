@@ -422,9 +422,9 @@ test('older templates move the description from the category to "per saree" once
 test('Flipkart files download under the template file name that Flipkart gave', async () => {
   const { marketplaceFileName } = await import('../src/controllers/catalogueBuilder.controller.js')
   assert.equal(marketplaceFileName('Flipkart', 'sari_8f3a1c2b.xlsx', 'NC-3003-Luxaro-Jacquard.xlsx'), 'sari_8f3a1c2b.xlsx')
-  // A " (1)" added by the browser on a second download is taken off; an .xls name becomes .xlsx.
+  // A " (1)" added by the browser on a second download is taken off; Flipkart's own .xls name is kept as it is.
   assert.equal(marketplaceFileName('Flipkart', 'sari_8f3a1c2b (1).xlsx', 'x.xlsx'), 'sari_8f3a1c2b.xlsx')
-  assert.equal(marketplaceFileName('Flipkart', 'sari_8f3a1c2b.xls', 'x.xlsx'), 'sari_8f3a1c2b.xlsx')
+  assert.equal(marketplaceFileName('Flipkart', 'C_sari_c3496b2f539d4a81_1012-1720FK_REQ8L2FXI3L66 (1).xls', 'x.xlsx'), 'C_sari_c3496b2f539d4a81_1012-1720FK_REQ8L2FXI3L66.xls')
   // Meesho keeps the app's own name.
   assert.equal(marketplaceFileName('Meesho', 'Sarees-10003-MeeshoTemplate.xlsx', 'NC-3001-A-B.xlsx'), 'NC-3001-A-B.xlsx')
 })
