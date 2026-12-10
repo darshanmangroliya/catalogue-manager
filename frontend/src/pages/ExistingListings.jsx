@@ -210,7 +210,7 @@ export default function ExistingListings() {
                     <td className="td">
                       {l.catalogue ? (
                         <div>
-                          <Link to={`/catalogues/${l.catalogue.id}/edit`} className="font-medium text-indigo-600 hover:underline">{l.catalogue.catalogueCode}</Link>
+                          <p className="font-medium text-slate-900">{l.catalogue.catalogueCode}</p>
                           <p className="max-w-[200px] truncate text-xs text-slate-500">{l.catalogue.name}</p>
                         </div>
                       ) : editable ? (

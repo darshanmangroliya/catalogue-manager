@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
-import { Plus, Download, Trash2, Eye, Pencil, Package, RefreshCw } from 'lucide-react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { Plus, Download, Trash2, Eye, Package, RefreshCw } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import { useToast } from '../context/ToastContext.jsx'
 import { productsApi } from '../api/products.js'
@@ -33,8 +33,11 @@ const dash = (v, unit = '') => (v === null || v === undefined || v === '' ? '—
 export default function Products() {
   const { accounts, accountById } = useApp()
   const toast = useToast()
-  const navigate = useNavigate()
-  const [q, setQ] = useState('')
+  const [params] = useSearchParams()
+  const urlQ = params.get('q') || ''
+  const [q, setQ] = useState(urlQ)
+  // The top search box sends people here with ?q=
+  useEffect(() => { setQ(urlQ); setPage(1) }, [urlQ])
   const [fabric, setFabric] = useState('')
   const [listed, setListed] = useState('')
   const [sort, setSort] = useState('newest')
@@ -98,7 +101,7 @@ export default function Products() {
       <PageHeader
         title="Products"
         subtitle="One central record per saree. Marketplace listings are kept separately for each account."
-        actions={<Link to="/catalogues/new" className="btn-primary"><Plus className="h-4 w-4" /> Add product</Link>}
+        actions={<Link to="/new-catalogue" className="btn-primary"><Plus className="h-4 w-4" /> New catalogue</Link>}
       />
 
       <div className="card overflow-hidden">
@@ -154,7 +157,7 @@ export default function Products() {
                 <tr>
                   <td colSpan={8}>
                     {data.total === 0 && !search && !fabric && !listed ? (
-                      <EmptyState icon={Package} title="No products yet" message="Create your first catalogue, or add many at once from a CSV file on the Catalogues page." action={<Link to="/catalogues/new" className="btn-primary"><Plus className="h-4 w-4" /> Add product</Link>} />
+                      <EmptyState icon={Package} title="No products yet" message="Sarees you make on the New Catalogue page and imported listings show here." action={<Link to="/new-catalogue" className="btn-primary"><Plus className="h-4 w-4" /> New catalogue</Link>} />
                     ) : (
                       <EmptyState icon={Package} title="No products match" message="Change the search or filters." />
                     )}
@@ -214,7 +217,6 @@ export default function Products() {
                     <td className="td">
                       <div className="flex justify-end gap-1">
                         <button className="btn-ghost px-2" title="View" onClick={() => setViewing(p)}><Eye className="h-4 w-4" /></button>
-                        <button className="btn-ghost px-2" title="Edit" disabled={!p.catalogue} onClick={() => navigate(`/catalogues/${p.catalogue.id}/edit`)}><Pencil className="h-4 w-4" /></button>
                       </div>
                     </td>
                   </tr>

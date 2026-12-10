@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
-  LayoutDashboard, Store, Package, PlusSquare, Layers, UploadCloud, ScanSearch, History, Settings,
+  LayoutDashboard, Store, Package, UploadCloud, ScanSearch, History, Settings,
   Menu, X, Bell, LogOut, ChevronDown, Search, ListChecks, Tags, FilePlus2, FileSpreadsheet,
 } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
@@ -16,8 +16,6 @@ const nav = [
       { to: '/new-catalogue', label: 'New Catalogue', icon: FilePlus2 },
       { to: '/templates', label: 'Platform Templates', icon: FileSpreadsheet },
       { to: '/products', label: 'Products', icon: Package },
-      { to: '/catalogues/new', label: 'Create Catalogue', icon: PlusSquare },
-      { to: '/catalogues', label: 'Catalogues', icon: Layers, end: true },
       { to: '/categories', label: 'Saree Categories', icon: Tags },
     ],
   },
@@ -116,13 +114,13 @@ export default function AdminLayout() {
             className="relative hidden max-w-md flex-1 sm:block"
             onSubmit={(e) => {
               e.preventDefault()
-              navigate(`/catalogues?q=${encodeURIComponent(q)}`)
+              navigate(`/products?q=${encodeURIComponent(q)}`)
             }}
           >
             <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
               className="input bg-slate-50 pl-9"
-              placeholder="Search catalogues by name or SKU…"
+              placeholder="Search products by name or SKU…"
               value={q}
               onChange={(e) => setQ(e.target.value)}
             />

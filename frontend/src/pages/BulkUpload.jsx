@@ -117,7 +117,7 @@ export default function BulkUpload() {
           {!list && !listError && <table className="w-full"><tbody><SkeletonRows rows={5} cols={3} /></tbody></table>}
           {list && list.catalogues.length === 0 && (
             <p className="px-4 py-10 text-center text-sm text-slate-500">
-              No Ready catalogues{search ? ' match your search' : ''}. Finish a draft (all details and 3 photos) and mark it Ready on the <Link className="text-indigo-600 hover:underline" to="/catalogues">Catalogues</Link> page.
+              No Ready catalogues{search ? ' match your search' : ''}. For new sarees, use the <Link className="text-indigo-600 hover:underline" to="/new-catalogue">New Catalogue</Link> page and upload its file on Meesho or Flipkart.
             </p>
           )}
           <div className="max-h-[480px] divide-y divide-slate-100 overflow-y-auto">
