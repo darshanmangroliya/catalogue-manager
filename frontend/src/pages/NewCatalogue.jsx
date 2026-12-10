@@ -270,7 +270,7 @@ export default function NewCatalogue() {
         <h2 className="font-semibold text-slate-900">4. Sarees <span className="font-normal text-slate-500">({designs.length} design{designs.length === 1 ? '' : 's'}, {countSarees(designs)} saree{countSarees(designs) === 1 ? '' : 's'})</span></h2>
         <div className="flex items-center gap-3">
           {template && <span className="text-xs text-slate-500">Up to {template.maxRows} per file</span>}
-          <button className="btn-ghost px-2.5 text-sm text-slate-600 hover:text-red-600" onClick={() => setClearing(true)}><Eraser className="h-4 w-4" /> Clear form</button>
+          <button className="inline-flex items-center gap-1.5 rounded-lg border-2 border-red-300 bg-red-50 px-3 py-1.5 text-sm font-semibold text-red-700 shadow-sm transition hover:border-red-500 hover:bg-red-100" onClick={() => setClearing(true)}><Eraser className="h-4 w-4" /> Clear form</button>
         </div>
       </div>
 
