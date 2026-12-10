@@ -62,3 +62,22 @@ export const cloudinarySchema = z.object({
   apiKey: z.string().trim().min(1, 'Enter the API Key').max(100),
   apiSecret: z.string().trim().min(1, 'Enter the API Secret').max(200),
 })
+
+// Flipkart rate card for the bank settlement estimate (rupees and percents).
+const rupees = z.coerce.number({ message: 'Enter a number' }).min(0, 'Cannot be below 0').max(100000, 'Too large')
+const percent = z.coerce.number({ message: 'Enter a number' }).min(0, 'Cannot be below 0').max(100, 'At most 100')
+const zones = z.object({ local: rupees, zonal: rupees, national: rupees })
+export const flipkartFeesSchema = z.object({
+  commissionPct: percent,
+  fixedFee: z
+    .array(z.object({ upTo: rupees.nullable(), fee: rupees }))
+    .min(1, 'Add at least one price slab')
+    .max(20),
+  collectionPct: percent,
+  shipping: z.object({ first: zones, extra: zones }),
+  weightKg: z.coerce.number({ message: 'Enter a number' }).positive('Must be more than 0').max(100),
+  gstOnFeesPct: percent,
+  productGstPct: percent,
+  tcsPct: percent,
+  tdsPct: percent,
+})
