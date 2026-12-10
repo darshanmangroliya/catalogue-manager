@@ -118,7 +118,8 @@ Left for you to fill once: Stock, parcel Length / Breadth / Height (CM) and Weig
 Blouse Piece Length, Sari Purity and Blouse Piece Type (picked from Flipkart's own lists). Templates uploaded
 before this had these per category; on start-up they move here once, keeping the value if all your categories
 had the same one. To have one differ by category again, switch it back under All fields.
-Per account: Brand (optional; left empty, "Generic" is written), Manufacturer Details, Packer Details
+Per account: Brand (required: a brand Flipkart approved for that account in Sarees, spelled exactly the same;
+any other brand, "Generic" included, fails QC with "You Are Not Approved To Sell In This Vertical/Brand"), Manufacturer Details, Packer Details
 (Importer Details only if imported).
 Per category: Occasion, Fabric, Pattern, Type, Sari Style
 and the optional attributes.

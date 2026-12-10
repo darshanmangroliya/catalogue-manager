@@ -353,7 +353,7 @@ export default function Templates() {
                       {template.marketplace === 'Flipkart' && (
                         <p className="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
                           <b>Brand</b> must be one Flipkart has approved for this account for sarees, spelled exactly the same
-                          (Seller Hub → Listings → Add listings in bulk shows your approvals). Left empty, “Generic” is written.
+                          (Seller Hub → Listings → Add listings in bulk shows your approvals), for example Luxaro Enterprise. Don't use “Generic” unless Flipkart approved it for you.
                         </p>
                       )}
                       <ValuesForm editing={editing} columns={cols.account} values={accountValues} onChange={setAccountValues} emptyText="No fields are set to “seller account details”." />

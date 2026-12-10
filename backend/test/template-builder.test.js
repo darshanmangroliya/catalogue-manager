@@ -236,13 +236,15 @@ test('Flipkart Express: Procurement SLA is in hours, 1 or 2', async () => {
   assert.deepEqual(checkRows(t, sources, [flipkartSaree(1)]), [])
 })
 
-test('Flipkart Brand is optional: left empty, "Generic" is written', async () => {
+test('Flipkart Brand is required: nothing is written in its place', async () => {
   const { file, t, sources } = await flipkartReady()
-  assert.equal(col(t, 'Brand').required, false)
+  assert.equal(col(t, 'Brand').required, true)
   const noBrand = { ...sources, accountValues: { ...flipkartAccountValues, Brand: '' } }
-  assert.deepEqual(checkRows(t, noBrand, [flipkartSaree(1)]), [])
-  const { rows } = await readSheet(await openWorkbook(await buildFile(t, file, noBrand, [flipkartSaree(1)])), 'sari')
-  assert.equal(rows.get(5).get('AH').value, 'Generic')
+  const problems = checkRows(t, noBrand, [flipkartSaree(1)])
+  assert.deepEqual(problems.map((p) => [p.field, p.source]), [['Brand', 'account']])
+  // Templates saved when Brand was optional still ask for it.
+  const old = { ...t, columns: t.columns.map((c) => (c.header === 'Brand' ? { ...c, required: false } : c)) }
+  assert.equal(checkRows(old, noBrand, [flipkartSaree(1)]).length, 1)
   const branded = await readSheet(await openWorkbook(await buildFile(t, file, sources, [flipkartSaree(1)])), 'sari')
   assert.equal(branded.rows.get(5).get('AH').value, 'Trendsphere')
 })
