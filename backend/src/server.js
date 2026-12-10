@@ -4,7 +4,9 @@ import { connectDB, disconnectDB } from './config/db.js'
 import { createApp } from './app.js'
 
 async function main() {
-  console.log(`Settings: ${envFileFound ? envFilePath : `${envFilePath} (NOT FOUND, using defaults)`}`)
+  // Online hosts (Render) have no backend/.env; their settings come from the host's environment variables.
+  const fromHost = !envFileFound && process.env.MONGODB_URI
+  console.log(`Settings: ${envFileFound ? envFilePath : fromHost ? "the host's environment variables" : `${envFilePath} (NOT FOUND, using defaults)`}`)
   console.log(`Database: ${isLocalUri(env.MONGODB_URI) ? 'local MongoDB' : 'cloud (Atlas)'} ${redactUri(env.MONGODB_URI)}`)
   try {
     await connectDB(env.MONGODB_URI)
@@ -24,7 +26,8 @@ async function main() {
 
   const app = createApp()
   const server = app.listen(env.PORT, () => {
-    console.log(`API running at http://localhost:${env.PORT}/api (${env.NODE_ENV})`)
+    const where = process.env.RENDER_EXTERNAL_URL || `http://localhost:${env.PORT}`
+    console.log(`API running at ${where}/api (${env.NODE_ENV})`)
   })
 
   const shutdown = async () => {

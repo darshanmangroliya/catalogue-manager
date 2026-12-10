@@ -31,6 +31,13 @@ const schema = z.object({
   UPLOADS_DIR: z.string().default('uploads'),
   // Largest photo you can upload, in MB. Images are compressed after upload, so they take far less space on disk.
   MAX_IMAGE_MB: z.coerce.number().positive().max(50).default(10),
+  // Where photos from the older Create Catalogue form are kept: "disk" (the uploads folder, the default on your
+  // own computer) or "cloudinary" (your free Cloudinary account). Online hosts wipe their disk on every restart,
+  // so the hosted copy (render.yaml) uses "cloudinary".
+  PHOTO_STORAGE: z.enum(['disk', 'cloudinary']).default('disk'),
+  // Number of proxies in front of the app. Online hosts like Render put one in front, so the real visitor IP is
+  // used for the sign-in limit. Leave at 0 on your own computer.
+  TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(0),
 })
 
 const parsed = schema.safeParse(process.env)

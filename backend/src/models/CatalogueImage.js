@@ -1,6 +1,8 @@
 import mongoose from 'mongoose'
+import { photoUrl } from '../services/image.service.js'
 
-// One processed product photo, stored on your disk under backend/uploads/catalogues/<catalogueId>/.
+// One processed product photo, stored on your disk under backend/uploads/catalogues/<catalogueId>/, or on
+// Cloudinary when PHOTO_STORAGE=cloudinary (then fileName and thumbName are https links).
 const catalogueImageSchema = new mongoose.Schema(
   {
     catalogue: { type: mongoose.Schema.Types.ObjectId, ref: 'Catalogue', required: true, immutable: true },
@@ -34,8 +36,8 @@ catalogueImageSchema.methods.toPublic = function toPublic() {
     id,
     position: this.position,
     originalName: this.originalName,
-    url: `/api/uploads/${this.fileName}`,
-    thumbUrl: `/api/uploads/${this.thumbName}`,
+    url: photoUrl(this.fileName),
+    thumbUrl: photoUrl(this.thumbName),
     width: this.width,
     height: this.height,
     size: this.size,

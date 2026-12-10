@@ -18,7 +18,8 @@
     "reset-password": "npm run reset-password -w backend",
     "seed:demo-accounts": "npm run seed:demo-accounts -w backend",
     "seed:demo-catalogues": "npm run seed:demo-catalogues -w backend",
-    "clear:demo-data": "npm run clear:demo-data -w backend"
+    "clear:demo-data": "npm run clear:demo-data -w backend",
+    "photos:move-to-cloud": "npm run photos:move-to-cloud -w backend"
   },
   "devDependencies": {
     "concurrently": "^10.1.0"

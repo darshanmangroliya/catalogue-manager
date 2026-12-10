@@ -12,8 +12,20 @@ import { errorHandler, notFound } from './middleware/errorHandler.js'
 export function createApp() {
   const app = express()
   app.disable('x-powered-by')
+  // Online hosts put a proxy in front of the app; trusting it gives the real visitor IP to the sign-in limit.
+  if (env.TRUST_PROXY) app.set('trust proxy', env.TRUST_PROXY)
 
-  app.use(helmet())
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        directives: {
+          // Product photos are shown from Cloudinary and from links pasted into New Catalogue (always https),
+          // and photo previews use blob: links. Everything else stays limited to this site.
+          'img-src': ["'self'", 'data:', 'blob:', 'https:'],
+        },
+      },
+    }),
+  )
   // In development the React app runs on another port (3006). Vite proxies /api, so CORS is only
   // needed if you open the API from a different origin; it is limited to CLIENT_ORIGIN.
   app.use(cors({ origin: env.CLIENT_ORIGIN, credentials: true }))

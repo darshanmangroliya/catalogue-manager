@@ -3,6 +3,7 @@ import Catalogue from '../models/Catalogue.js'
 import CatalogueImage from '../models/CatalogueImage.js'
 import AccountCatalogue from '../models/AccountCatalogue.js'
 import ApiError from '../utils/ApiError.js'
+import { photoUrl } from '../services/image.service.js'
 import {
   assertSkuFree,
   createProductWithCatalogue,
@@ -39,7 +40,7 @@ async function withCatalogueInfo(products) {
             catalogueCode: c.catalogueCode,
             status: c.status,
             imageCount: c.imageCount,
-            coverThumbUrl: c.coverImage ? `/api/uploads/${c.coverImage.thumbName}` : null,
+            coverThumbUrl: c.coverImage ? photoUrl(c.coverImage.thumbName) : null,
           }
         : null,
       listings: (listingsByProduct.get(p._id.toString()) || []).map((l) => l.toPublic()),

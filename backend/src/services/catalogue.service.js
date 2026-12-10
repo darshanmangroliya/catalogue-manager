@@ -5,7 +5,7 @@ import AccountCatalogue from '../models/AccountCatalogue.js'
 import { nextSequence } from '../models/Counter.js'
 import ApiError from '../utils/ApiError.js'
 import { MIN_READY_IMAGES, readinessProblems } from '../validators/catalogue.schemas.js'
-import { copyImageFiles, removeCatalogueFolder, removeImageFiles } from './image.service.js'
+import { copyImageFiles, photoUrl, removeCatalogueFolder, removeImageFiles } from './image.service.js'
 
 export const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
@@ -46,7 +46,7 @@ export function serializeCatalogue(cat, { product, images, listings = [], cover 
     },
     notes: cat.notes,
     imageCount,
-    coverImage: coverImg ? { id: coverImg._id.toString(), url: `/api/uploads/${coverImg.fileName}`, thumbUrl: `/api/uploads/${coverImg.thumbName}` } : null,
+    coverImage: coverImg ? { id: coverImg._id.toString(), url: photoUrl(coverImg.fileName), thumbUrl: photoUrl(coverImg.thumbName) } : null,
     ...(images ? { images: images.map((i) => i.toPublic()) } : {}),
     listings: listings.map((l) => l.toPublic()),
     readiness: { ready: Object.keys(problems).length === 0, problems },

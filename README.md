@@ -6,6 +6,7 @@ Flipkart and Meesho seller accounts, with a duplicate check for each account bef
 JavaScript only (no TypeScript). Everything runs on your own Windows computer (or Mac) with free, open-source tools.
 To use the same data on two computers, you can move the database to the free MongoDB Atlas cluster:
 see **[docs/SHARED_DATABASE_ATLAS.md](docs/SHARED_DATABASE_ATLAS.md)**.
+To put the app online for free (Render + Atlas + Cloudinary), see **[docs/FREE_HOSTING.md](docs/FREE_HOSTING.md)**.
 
 ## Status
 
@@ -38,6 +39,7 @@ The browser opens at http://localhost:3006. The first time, create your owner ac
 | `npm run setup` | Creates `backend\.env` with random secrets (one time) |
 | `npm run setup:shared` | Chooses the database (local or free MongoDB Atlas) and the photos folder, to share data between PCs |
 | `npm run db:copy-to-atlas` | Copies your existing local data into Atlas (one time, asks first, never deletes) |
+| `npm run photos:move-to-cloud` | Copies photos from the older Create Catalogue form to Cloudinary, so the online copy can show them (never deletes) |
 | `npm start` | Builds the website and serves everything from http://localhost:4000 |
 | `npm test` | Runs the backend tests against a temporary database |
 | `npm run reset-password` | Sets a new password if you forget it |
