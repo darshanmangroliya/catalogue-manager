@@ -26,15 +26,20 @@ The full step-by-step guide, including installing MongoDB, is in **[docs/WINDOWS
 ```bat
 git clone https://github.com/darshanmangroliya/catalogue-manager.git
 cd catalogue-manager
-npm install
+npm ci
 npm run setup
 npm run dev
 ```
+
+To get the latest version later: `git pull`, then `npm ci`. (`npm ci` installs exactly what `package-lock.json`
+lists and never changes that file, so the next `git pull` isn't blocked. If a pull says your local changes to
+`package-lock.json` would be overwritten, run `git checkout -- package-lock.json` and pull again.)
 
 The browser opens at http://localhost:3006. The first time, create your owner account. Press `Ctrl + C` to stop.
 
 | Command (run in the project folder) | What it does |
 |---|---|
+| `npm ci` | Installs the libraries exactly as listed in `package-lock.json` (after cloning and after each `git pull`) |
 | `npm run dev` | Starts the backend (port 4000) and the website (port 3006) together |
 | `npm run setup` | Creates `backend\.env` with random secrets (one time) |
 | `npm run setup:shared` | Chooses the database (local or free MongoDB Atlas) and the photos folder, to share data between PCs |
