@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { AlertTriangle, Check, CheckCircle2, Download, ImagePlus, Link2, Palette, Plus, Trash2, X } from 'lucide-react'
+import { AlertTriangle, Check, CheckCircle2, Download, Eraser, ImagePlus, Link2, Palette, Plus, Trash2, X } from 'lucide-react'
 import PageHeader from '../components/ui/PageHeader.jsx'
 import ConfirmDialog from '../components/ui/ConfirmDialog.jsx'
 import Spinner from '../components/ui/Spinner.jsx'
@@ -54,6 +54,7 @@ export default function NewCatalogue() {
   const [saving, setSaving] = useState(false)
   const [uploadingKey, setUploadingKey] = useState(null)
   const [removing, setRemoving] = useState(null)
+  const [clearing, setClearing] = useState(false)
 
   const loadBatches = useCallback(() => builderApi.batches().then(setBatches).catch(() => {}), [])
   useEffect(() => {
@@ -170,7 +171,9 @@ export default function NewCatalogue() {
       })
       toast(`${made.length} file${made.length === 1 ? '' : 's'} ready: ${made.map((b) => `${b.account.label} (${b.rows.length})`).join(', ')}. Downloading…`, 'success', 'All clear')
       download(made.length === 1 ? builderApi.batchFileUrl(made[0].id) : builderApi.zipUrl(made.map((b) => b.id)))
+      // Saved: start the next catalogue with an empty form (the browser's saved copy is cleared too).
       setDesignsState([blankDesign()])
+      window.scrollTo({ top: 0, behavior: 'smooth' })
       loadBatches()
     } catch (err) {
       const data = err.response?.data
@@ -265,7 +268,10 @@ export default function NewCatalogue() {
 
       <div className="mb-3 flex items-center justify-between">
         <h2 className="font-semibold text-slate-900">4. Sarees <span className="font-normal text-slate-500">({designs.length} design{designs.length === 1 ? '' : 's'}, {countSarees(designs)} saree{countSarees(designs) === 1 ? '' : 's'})</span></h2>
-        {template && <span className="text-xs text-slate-500">Up to {template.maxRows} per file</span>}
+        <div className="flex items-center gap-3">
+          {template && <span className="text-xs text-slate-500">Up to {template.maxRows} per file</span>}
+          <button className="btn-ghost px-2.5 text-sm text-slate-600 hover:text-red-600" onClick={() => setClearing(true)}><Eraser className="h-4 w-4" /> Clear form</button>
+        </div>
       </div>
 
       {blocked && (
@@ -443,6 +449,10 @@ export default function NewCatalogue() {
           </div>
         </div>
       )}
+
+      <ConfirmDialog open={clearing} onClose={() => setClearing(false)} danger title="Clear the form?" confirmLabel="Clear form"
+        onConfirm={() => { setDesigns(() => [blankDesign()]); setClearing(false); toast('Form cleared.') }}
+        message="This removes every design, colour, name, description and photo typed below, so you can start fresh. Your platform, account and category stay chosen. Files already made are not touched." />
 
       <ConfirmDialog open={Boolean(removing)} onClose={() => setRemoving(null)} onConfirm={removeBatch} danger title="Delete this catalogue?" confirmLabel="Delete"
         message={`Only do this if ${removing?.batchCode} was NOT uploaded (for example the marketplace rejected the file). Its SKUs become free to use again.`} />
