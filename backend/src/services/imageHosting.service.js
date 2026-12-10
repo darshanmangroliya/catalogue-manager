@@ -71,22 +71,29 @@ export async function uploadJpeg(jpeg, sha256, label = 'photo') {
   if (!cfg) {
     throw ApiError.badRequest('Photo uploads are not set up yet. Open Settings → Photo hosting and add your Cloudinary keys.')
   }
-  const params = { overwrite: 'false', public_id: `${FOLDER}/${sha256.slice(0, 32)}`, timestamp: Math.floor(Date.now() / 1000) }
-  const form = new FormData()
-  form.append('file', new Blob([jpeg], { type: 'image/jpeg' }), 'photo.jpg')
-  for (const [k, v] of Object.entries(params)) form.append(k, String(v))
-  form.append('api_key', cfg.apiKey)
-  form.append('signature', sign(params, cfg.apiSecret))
-  let res
-  try {
-    res = await fetch(`https://api.cloudinary.com/v1_1/${encodeURIComponent(cfg.cloudName)}/image/upload`, {
-      method: 'POST',
-      body: form,
-      signal: AbortSignal.timeout(60000),
-    })
-  } catch {
-    throw ApiError.badRequest(`${label}: couldn't reach Cloudinary. Check your internet connection and try again.`)
+  // public_id keeps every link the same as before (…/catalogue-manager/<fingerprint>.jpg). In Cloudinary's newer
+  // "dynamic folders" mode the Media Library folder is set separately by asset_folder, so it is sent too; an
+  // account in the older "fixed folders" mode already files the photo by its public_id and may refuse
+  // asset_folder, so then the upload is sent again without it.
+  const base = { overwrite: 'false', public_id: `${FOLDER}/${sha256.slice(0, 32)}`, timestamp: Math.floor(Date.now() / 1000) }
+  const send = async (params) => {
+    const form = new FormData()
+    form.append('file', new Blob([jpeg], { type: 'image/jpeg' }), 'photo.jpg')
+    for (const [k, v] of Object.entries(params)) form.append(k, String(v))
+    form.append('api_key', cfg.apiKey)
+    form.append('signature', sign(params, cfg.apiSecret))
+    try {
+      return await fetch(`https://api.cloudinary.com/v1_1/${encodeURIComponent(cfg.cloudName)}/image/upload`, {
+        method: 'POST',
+        body: form,
+        signal: AbortSignal.timeout(60000),
+      })
+    } catch {
+      throw ApiError.badRequest(`${label}: couldn't reach Cloudinary. Check your internet connection and try again.`)
+    }
   }
+  let res = await send({ ...base, asset_folder: FOLDER })
+  if (res.status === 400 && /asset_folder|folder/i.test(await res.clone().text().catch(() => ''))) res = await send(base)
   const body = await res.json().catch(() => ({}))
   if (!res.ok || !body.secure_url) {
     throw ApiError.badRequest(`${label}: Cloudinary refused the photo (${body.error?.message || res.status}).`)

@@ -181,6 +181,19 @@ test('photo hosting: keys are checked with Cloudinary, stored encrypted, and pho
   const upload = calls.find((c) => c.url.endsWith('/image/upload'))
   assert.ok(upload.opts.body.get('signature'))
   assert.equal(upload.opts.body.get('api_secret'), null) // the secret itself is never sent
+  // Filed in the catalogue-manager folder in both Cloudinary folder modes; links stay …/catalogue-manager/<fingerprint>.
+  assert.equal(upload.opts.body.get('asset_folder'), 'catalogue-manager')
+  assert.match(upload.opts.body.get('public_id'), /^catalogue-manager\/[0-9a-f]{32}$/)
+
+  // An account in the older fixed-folders mode that refuses asset_folder: sent again without it.
+  globalThis.fetch = async (url, opts = {}) => {
+    calls.push({ url: String(url), opts })
+    if (opts.body.get('asset_folder')) return new Response(JSON.stringify({ error: { message: 'Invalid parameter asset_folder' } }), { status: 400 })
+    return new Response(JSON.stringify({ secure_url: `https://res.cloudinary.com/demo/image/upload/${opts.body.get('public_id')}.jpg` }), { status: 200 })
+  }
+  const fixed = await agent.post('/api/catalogue-builder/images').attach('images', await testImage({ colour: 'teal' }), 'c.jpg')
+  assert.equal(fixed.status, 200, JSON.stringify(fixed.body))
+  assert.match(fixed.body.images[0].url, /\/catalogue-manager\/[0-9a-f]{32}\.jpg$/)
 })
 
 test('hidden fields: Included Components is hidden with a fixed value; older templates get it hidden once', async () => {
