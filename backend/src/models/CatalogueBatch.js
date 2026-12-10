@@ -12,6 +12,7 @@ const rowSchema = new mongoose.Schema(
     mrp: { type: Number, required: true },
     images: { type: [String], default: [] },
     extra: { type: Map, of: String, default: {} }, // other "per saree" columns, by header (e.g. Color)
+    group: { type: String, default: '' }, // colours of one design share this (Flipkart Group ID)
   },
   { _id: false },
 )

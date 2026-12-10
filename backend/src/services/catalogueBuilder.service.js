@@ -31,6 +31,8 @@ export function valuesFor(template, { accountValues = {}, categoryValues = {} },
         break
       default: v = '' // formula / system columns are left to the template
     }
+    // Colours of one design: Flipkart shows them as one product with colour choices when they share a Group ID.
+    if (GROUP_HEADERS.includes(c.header.toLowerCase()) && str(row.group)) v = row.group
     if (!str(v) && !['formula', 'system'].includes(c.source)) v = emptyValueFor(template.marketplace, c.header)
     out.set(c.header, str(v))
   }
@@ -44,6 +46,7 @@ export function valuesFor(template, { accountValues = {}, categoryValues = {} },
 }
 
 const FALLBACKS = { 'brand color': 'color' }
+export const GROUP_HEADERS = ['group id']
 
 // Flipkart takes several values in one cell, joined with "::" (e.g. "Casual::Wedding").
 export const MULTI_SEPARATOR = '::'

@@ -321,3 +321,21 @@ test('older Meesho templates move Transparency, Blouse Length Size and Saree Len
   const after = (await agent.get(`/api/templates/${t.id}`)).body.template.columns.filter((c) => once.includes(c.header))
   assert.deepEqual(after.map((c) => [c.header, c.source, c.fixedValue]), [['Transparency', 'fixed', 'No'], ['Blouse Length Size', 'fixed', ''], ['Saree Length Size', 'fixed', '6.3']])
 })
+
+test('colours of one design: saved with their design code, and a repeated SKU names the design and colour', async () => {
+  const { a1, t, cat } = await setup()
+  const blue = { ...saree(1), group: saree(1).sku, where: 'design 1, colour 1' }
+  const red = { ...saree(2, { Color: 'Red' }), group: saree(1).sku, where: 'design 1, colour 2' }
+  const same = await agent.post('/api/catalogue-builder/generate-all').send({ templateId: t.id, categoryId: cat.id, accountIds: [a1.id], rows: [blue, { ...red, sku: blue.sku }] })
+  assert.equal(same.status, 409)
+  assert.equal(same.body.duplicates[0].row, 1)
+  assert.match(same.body.duplicates[0].message, /used twice in this catalogue \(also design 1, colour 1\)/)
+
+  const made = await agent.post('/api/catalogue-builder/generate-all').send({ templateId: t.id, categoryId: cat.id, accountIds: [a1.id], rows: [blue, red] })
+  assert.equal(made.status, 201, JSON.stringify(made.body))
+  assert.deepEqual(made.body.batches[0].rows.map((r) => r.group), [blue.sku, blue.sku])
+  // The SKUs are taken now, colour by colour.
+  const again = await agent.post('/api/catalogue-builder/check-all').send({ templateId: t.id, categoryId: cat.id, accountIds: [a1.id], rows: [{ ...saree(3), sku: red.sku }] })
+  assert.equal(again.body.ok, false)
+  assert.match(again.body.duplicates[0].message, /already exists/)
+})

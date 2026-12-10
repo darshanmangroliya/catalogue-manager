@@ -32,6 +32,10 @@ export const builderRowSchema = z.object({
   mrp: money('MRP'),
   images: z.array(z.string().trim().url('Each image must be a web link').max(1000)).max(10).default([]),
   extra: values.default({}),
+  // Colours of one saree design share this (the first colour's SKU). Flipkart's Group ID gets it.
+  group: z.string().trim().max(100, 'Keep the design code under 100 characters').default(''),
+  // How the screen names this saree in messages, e.g. "design 2, colour 3". Not saved.
+  where: z.string().trim().max(80).optional(),
 })
 
 export const builderSchema = z.object({

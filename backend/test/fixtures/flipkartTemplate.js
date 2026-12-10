@@ -13,6 +13,7 @@ const FIELDS = [
   ['A', 'Flipkart Serial Number', GREY, ' ', 'To be filled by Flipkart'],
   ['E', 'Product Data Status', BLUE, 'Dropdown', 'To be filled later - after QC processing.'],
   ['G', 'Seller SKU ID', BLUE, 'Text - limited to 64 characters (including spaces)', 'Seller SKU ID'],
+  ['H', 'Group ID', GREEN, 'Single - Text', 'Same value for the colours of one design'],
   ['K', 'Listing Status', PURPLE, 'Single - Text', 'Inactive listings are not available'],
   ['L', 'MRP (INR)', BLUE, 'Single - Positive_integer', 'MRP'],
   ['M', 'Your selling price (INR)', BLUE, 'Single - Positive_integer', 'Price'],
