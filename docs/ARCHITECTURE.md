@@ -85,6 +85,7 @@ The same seller ID can't be added twice on one marketplace (case-insensitive che
 | `products` | The saree itself: name, internal SKU, fabric, colour, pattern, length, blouse piece, description, price, MRP, HSN, GST, weight, package size. Readable code `PRD-1001` | `sku` unique (stored in capitals, so case never matters), `productCode` unique, `{fabric, createdAt}`, `createdAt` |
 | `catalogues` | The product prepared for upload: status, marketplace attributes, notes, image count, cover image. Code `CAT-2001` | `product` unique (one catalogue per product), `catalogueCode` unique, `{status, updatedAt}` |
 | `catalogueimages` | One processed photo: position (0 = main), file paths, size, width/height, `sha256` (exact copy) and `phash` (looks the same) | `{catalogue, sha256}` unique (same photo can't be added twice), `{catalogue, position}`, `phash`, `sha256` |
+| `photofingerprints` | What a photo link looks like, for the New Catalogue "same main photo" check: `url`, `phash` (shapes) and `colour` (4 × 4 colour grid). Saved when the app uploads a photo, or once from a typed-in link | `url` unique |
 | `accountcatalogues` | One record per catalogue per seller account: seller SKU, marketplace listing ID, listing status, source (app / imported) | `{account, catalogue}` unique, `{account, sellerSkuKey}` unique (case-insensitive), `{account, listingId}` unique when set. The same product can be in many accounts but never twice in one |
 | `counters` | Running numbers for the readable codes (atomic, so two saves never get the same number) | |
 
@@ -125,9 +126,9 @@ The rules are strict and there are only two:
 | Rule | Blocks when |
 |---|---|
 | Same SKU | A listing in the account has the catalogue's internal SKU as its seller SKU (letter case ignored), or a listing there is linked to this catalogue. |
-| Same photo | One of the catalogue's photos is identical to a photo of another catalogue listed in the account: the same file (sha256), or the same picture saved again (identical perceptual hash). |
+| Same main photo | The catalogue's main (first) photo is identical to the main photo of another catalogue listed in the account: the same file (sha256), or the same picture saved again (identical perceptual hash). The other photos may be reused. |
 
-A match means **Already Exists**: the upload to that account is blocked and the page shows a red warning with the reason. No match means **New Catalogue**. Similar names, similar SKUs (`SR_KNJ_001` vs `SR-KNJ-001`) and similar-looking photos are never duplicates. If two catalogues in the same check share a photo, the first stays allowed and the others are blocked in each account.
+A match means **Already Exists**: the upload to that account is blocked and the page shows a red warning with the reason. No match means **New Catalogue**. Similar names, similar SKUs (`SR_KNJ_001` vs `SR-KNJ-001`) and similar-looking photos are never duplicates. If two catalogues in the same check share a main photo, the first stays allowed and the others are blocked in each account.
 
 A listing that is **Uploaded, Pending, Processing or Duplicate**, or has a listing ID, counts as existing. A **Failed or Rejected** attempt without a listing ID never went live, so it doesn't block a retry (the same record is reused).
 

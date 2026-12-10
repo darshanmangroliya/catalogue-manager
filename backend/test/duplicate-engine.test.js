@@ -2,7 +2,7 @@
 import './env.js'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { DUP, blockSamePhotoInBatch, buildAccountContext, checkPair } from '../src/services/duplicate.service.js'
+import { DUP, blockSamePhotoInBatch, buildAccountContext, checkPair, mainPhotos } from '../src/services/duplicate.service.js'
 import { mapListingStatus } from '../src/services/listingImport.service.js'
 
 let n = 0
@@ -84,7 +84,7 @@ test('engine: the same photo as another catalogue listed in the account → Alre
 
   const sameFile = checkPair(cat, [photo('aaa', '1111111111111111')], ctx, codes)
   assert.equal(sameFile.status, DUP.EXISTS)
-  assert.match(sameFile.detail, new RegExp(`Same photo as ${other.catalogueCode} \\(listed here as seller SKU SR-KNJ-001\\)`))
+  assert.match(sameFile.detail, new RegExp(`Same main photo as ${other.catalogueCode} \\(listed here as seller SKU SR-KNJ-001\\)`))
 
   // Saved again (different file) but the identical picture.
   assert.equal(checkPair(cat, [photo('bbb', 'f0f0f0f0f0f0f0f0')], ctx, codes).status, DUP.EXISTS)
@@ -117,7 +117,7 @@ test('engine: two catalogues with the same photo in one check: the second is blo
   blockSamePhotoInBatch(rows, images)
   assert.equal(rows[0].status, DUP.NEW)
   assert.equal(rows[1].status, DUP.EXISTS)
-  assert.match(rows[1].detail, new RegExp(`Same photo as ${a.catalogueCode}, which is in this same check`))
+  assert.match(rows[1].detail, new RegExp(`Same main photo as ${a.catalogueCode}, which is in this same check`))
   assert.equal(rows[2].status, DUP.EXISTS) // blocked by its own SKU
 })
 
@@ -133,4 +133,14 @@ test('helpers: marketplace listing status text', () => {
   assert.equal(mapListingStatus(''), 'Uploaded')
   assert.equal(mapListingStatus('QC Pending'), 'Pending')
   assert.equal(mapListingStatus('QC Failed'), 'Rejected')
+})
+
+test('engine: only each catalogue\'s main (first) photo is compared', () => {
+  const imgs = [
+    { catalogue: 'a', position: 2, sha256: 'a3' },
+    { catalogue: 'a', position: 0, sha256: 'a1' },
+    { catalogue: 'b', position: 1, sha256: 'b2' },
+    { catalogue: 'a', position: 1, sha256: 'a2' },
+  ]
+  assert.deepEqual(mainPhotos(imgs).map((i) => i.sha256).sort(), ['a1', 'b2'])
 })

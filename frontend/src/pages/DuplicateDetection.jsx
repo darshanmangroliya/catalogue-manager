@@ -98,7 +98,7 @@ export default function DuplicateDetection() {
 
         <div className="flex flex-col gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-xs text-slate-500">
-            Blocked if the account already has the <b>same SKU</b> or the <b>same photo</b>. Each account is checked on its own, against its{' '}
+            Blocked if the account already has the <b>same SKU</b> or the <b>same main (first) photo</b>. Each account is checked on its own, against its{' '}
             <Link to="/listings" className="text-indigo-600 hover:underline">imported listings</Link> and the catalogues uploaded there from this app.
           </p>
           <button className="btn-primary shrink-0" onClick={run} disabled={running || !picked.length || !selected.length}>

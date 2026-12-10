@@ -4,6 +4,7 @@ import Product from '../models/Product.js'
 import SellerAccount from '../models/SellerAccount.js'
 import { writeCells } from './xlsx.service.js'
 import { emptyValueFor, isDescriptionHeader } from './templateImport.service.js'
+import { fingerprintsFor, samePhoto } from './photoMatch.service.js'
 
 // Builds the upload-ready file for a "New Catalogue": the platform template, filled with
 //   fixed values (same on every listing) < seller account details < saree category details < what was typed per saree.
@@ -111,9 +112,9 @@ export function checkRows(template, sources, rows) {
 }
 
 /**
- * The strict duplicate check on Save: every SKU and image link is checked against ALL seller accounts
- * (imported/recorded listings, earlier catalogues made here, existing products) and against the other rows.
- * Any clash blocks the whole batch.
+ * The strict duplicate check on Save: every SKU, and the main (first) photo of every saree, is checked against
+ * ALL seller accounts (imported/recorded listings, earlier catalogues made here, existing products) and against
+ * the other rows. Any clash blocks the whole batch. Photos after the first one are never a clash.
  *
  * One SKU per saree across platforms: when `marketplace` is given, a saree made in this app (New Catalogue)
  * for the OTHER platform may be made again with the same SKU and photos. Everything else still blocks:
@@ -166,30 +167,40 @@ export async function findDuplicates(rows, { exceptBatchId, marketplace } = {}) 
     }
   }
 
-  // Same photo (image link) as another saree, here or in any account.
-  const firstImage = new Map()
-  rows.forEach((r, i) => (r.images || []).forEach((url) => {
-    const u = str(url)
-    if (!u) return
-    if (firstImage.has(u) && firstImage.get(u) !== i) {
-      duplicates.push({ row: i, kind: 'photo', sku: r.sku, message: `A photo of SKU ${r.sku} is the same as ${rows[firstImage.get(u)].where || `saree ${firstImage.get(u) + 1}`} (SKU ${rows[firstImage.get(u)].sku}).`, accounts: [] })
-    } else firstImage.set(u, i)
-  }))
-  const urls = [...firstImage.keys()]
-  if (urls.length) {
-    const batches = await CatalogueBatch.find({ 'rows.images': { $in: urls }, ...(exceptBatchId ? { _id: { $ne: exceptBatchId } } : {}) }).select('account marketplace rows.sku rows.skuKey rows.images').lean()
-    const reported = new Set()
-    for (const b of batches) for (const old of b.rows) for (const u of old.images) {
-      if (!firstImage.has(u)) continue
-      const i = firstImage.get(u)
-      // The same saree (same SKU) made for the other platform may use the same photos.
-      if (otherPlatform(b.marketplace) && old.skuKey === skuKey(rows[i].sku)) continue
-      const label = accounts.get(String(b.account)) || 'a deleted account'
-      const key = `${i}:${old.sku}:${label}`
-      if (reported.has(key)) continue
-      reported.add(key)
-      duplicates.push({ row: i, kind: 'photo', sku: rows[i].sku, message: `A photo of SKU ${rows[i].sku} is already used by SKU ${old.sku} in ${label}.`, accounts: [label] })
+  // Same MAIN (first) photo as another saree, here or in any account. Only the first photo counts: the
+  // other photos may be shared, so one design can be listed several times with its photos in a different
+  // order and a different first photo. "Same" means the same link, or the same picture (same shot and angle,
+  // even saved again, resized or slightly cropped), but not the same pose in another colour.
+  const mains = rows.map((r) => str(r.images?.[0]))
+  if (mains.some(Boolean)) {
+    const batches = await CatalogueBatch.find(exceptBatchId ? { _id: { $ne: exceptBatchId } } : {}).select('account marketplace rows.sku rows.skuKey rows.images').lean()
+    const older = []
+    for (const b of batches) for (const old of b.rows) {
+      const url = str(old.images?.[0])
+      if (url) older.push({ url, sku: old.sku, skuKey: old.skuKey, marketplace: b.marketplace, label: accounts.get(String(b.account)) || 'a deleted account' })
     }
+    const prints = await fingerprintsFor([...mains, ...older.map((o) => o.url)])
+    const same = (a, b) => a === b || samePhoto(prints.get(a), prints.get(b))
+
+    mains.forEach((u, i) => {
+      if (!u) return
+      // Same main photo as an earlier saree in this catalogue (the same SKU twice is reported above).
+      const j = mains.findIndex((v, k) => k < i && v && keys[k] !== keys[i] && same(v, u))
+      if (j >= 0) {
+        duplicates.push({ row: i, kind: 'photo', sku: rows[i].sku, message: `The main (first) photo of SKU ${rows[i].sku} is the same as the main photo of ${rows[j].where || `saree ${j + 1}`} (SKU ${rows[j].sku}). Put a different photo first.`, accounts: [] })
+        return
+      }
+      const reported = new Set()
+      for (const old of older) {
+        // The same saree (same SKU) made for the other platform may use the same photos.
+        if (otherPlatform(old.marketplace) && old.skuKey === keys[i]) continue
+        if (!same(old.url, u)) continue
+        const key = `${old.sku}:${old.label}`
+        if (reported.has(key)) continue
+        reported.add(key)
+        duplicates.push({ row: i, kind: 'photo', sku: rows[i].sku, message: `The main (first) photo of SKU ${rows[i].sku} is the same as the main photo of SKU ${old.sku} in ${old.label}. Put a different photo first.`, accounts: [old.label] })
+      }
+    })
   }
   return duplicates.sort((a, b) => a.row - b.row)
 }

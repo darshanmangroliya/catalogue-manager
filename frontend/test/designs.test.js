@@ -1,7 +1,7 @@
 // One saree design in several colours (New Catalogue): what is sent on Save.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { addColour, blankDesign, countSarees, designsFromDraft, flattenDesigns, isColourField } from '../src/utils/designs.js'
+import { addColour, blankDesign, copySku, countSarees, designsFromDraft, flattenDesigns, isColourField, listingPerPhoto } from '../src/utils/designs.js'
 
 const design = (over = {}) => ({ ...blankDesign(), productName: 'Royal Peacock Saree', price: '809', mrp: '1999', extra: { 'Wrong/Defective Returns Price': '780' }, ...over })
 
@@ -82,4 +82,32 @@ test('on Save, colour 1 keeps the name and description as written and the others
   const { rows } = flattenDesigns([d])
   assert.deepEqual(rows.map((r) => r.extra['Product Description']), ['Navy Blue saree with pink blouse', 'Red saree with black blouse'])
   assert.deepEqual(rows.map((r) => r.productName), ['Dot Square Navy Blue Georgette Saree', 'Dot Square Red Georgette Saree'])
+})
+
+test('one listing per photo: each other photo goes first, the rest keep their order, SKUs count on from the first', () => {
+  const P = (n) => `https://x/${n}.jpg`
+  const d = design({ colours: [
+    { key: 'a', sku: 'DOT SQUARE - BLACK 001', images: [P(1), P(2), P(3), P(4)], extra: { Color: 'Red' } },
+    { key: 'b', sku: 'dot square - black 003', images: [P(9)], extra: { Color: 'Blue' } },
+  ] })
+  const out = listingPerPhoto([d], 0, 0)
+  const cs = out[0].colours
+  // 003 is already on the page (letter case ignored), so it is skipped.
+  assert.deepEqual(cs.map((c) => c.sku), ['DOT SQUARE - BLACK 001', 'DOT SQUARE - BLACK 002', 'DOT SQUARE - BLACK 004', 'DOT SQUARE - BLACK 005', 'dot square - black 003'])
+  assert.deepEqual(cs.slice(0, 4).map((c) => c.images.map((u) => u.slice(-5, -4)).join('')), ['1234', '2134', '3124', '4123'])
+  assert.deepEqual(cs.slice(0, 4).map((c) => c.extra.Color), ['Red', 'Red', 'Red', 'Red'])
+  assert.equal(new Set(cs.map((c) => c.key)).size, 5)
+  // The first photo of every listing is different, so the duplicate check lets them through.
+  assert.equal(new Set(cs.map((c) => c.images[0])).size, 5)
+  assert.equal(d.colours.length, 2) // the original list is not changed
+})
+
+test('copy SKUs: a number at the end counts on and keeps its zeros, otherwise -2, -3 …', () => {
+  assert.deepEqual([1, 2, 3].map((n) => copySku('DOT SQUARE - BLACK 001', n)), ['DOT SQUARE - BLACK 002', 'DOT SQUARE - BLACK 003', 'DOT SQUARE - BLACK 004'])
+  assert.equal(copySku('A1', 1), 'A2')
+  assert.equal(copySku('RED 099', 1), 'RED 100')
+  assert.equal(copySku('MORLO-RED', 1), 'MORLO-RED-2')
+  assert.equal(copySku('MORLO-RED', 3), 'MORLO-RED-4')
+  // Cut to fit the SKU length limit.
+  assert.equal(copySku('ABCDEFGH', 1, 8), 'ABCDEF-2')
 })

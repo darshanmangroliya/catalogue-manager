@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { AlertTriangle, Check, CheckCircle2, Download, Eraser, ImagePlus, Link2, Palette, Plus, Trash2, X } from 'lucide-react'
+import { AlertTriangle, Check, CheckCircle2, Copy, Download, Eraser, ImagePlus, Link2, Palette, Plus, Trash2, X } from 'lucide-react'
 import PageHeader from '../components/ui/PageHeader.jsx'
 import ConfirmDialog from '../components/ui/ConfirmDialog.jsx'
 import Spinner from '../components/ui/Spinner.jsx'
@@ -11,7 +11,7 @@ import { useToast } from '../context/ToastContext.jsx'
 import { apiError } from '../api/client.js'
 import { builderApi, photoHostingApi, templatesApi } from '../api/templates.js'
 import { sareeCategoriesApi } from '../api/sareeCategories.js'
-import { addColour, blankDesign, countSarees, designsFromDraft, flattenDesigns, isColourField, isDescriptionField, swapColourNames } from '../utils/designs.js'
+import { addColour, blankDesign, countSarees, designsFromDraft, flattenDesigns, isColourField, isDescriptionField, listingPerPhoto, swapColourNames } from '../utils/designs.js'
 
 const DRAFT_KEY = 'cm:new-catalogue-draft'
 
@@ -140,6 +140,15 @@ export default function NewCatalogue() {
     } finally {
       setUploadingKey(null)
     }
+  }
+  // One listing per photo: the same saree again with each other photo first and its own SKU (… 001 → 002, 003 …).
+  const makeListingPerPhoto = (d, c) => {
+    const cz = designs[d].colours[c]
+    if (!cz.sku.trim()) return toast('Type the SKU first, e.g. DOT SQUARE - BLACK 001. The new listings get 002, 003 …', 'info')
+    const next = listingPerPhoto(designs, d, c, skuLimit)
+    const made = next[d].colours.slice(c + 1, c + cz.images.length).map((x) => x.sku)
+    setDesigns(() => next)
+    toast(`Added ${made.length} listing${made.length === 1 ? '' : 's'}: ${made.join(', ')}. Each has a different main photo. You can change the SKUs.`)
   }
   const pasteLink = (d, c) => {
     const url = window.prompt('Paste the image link (it must start with https://)')
@@ -279,7 +288,7 @@ export default function NewCatalogue() {
           <AlertTriangle className="h-5 w-5 shrink-0" />
           <div>
             <p className="font-semibold">Nothing was made for any account.</p>
-            <p>{result.duplicates.length ? `${result.duplicates.length} SKU or photo clash${result.duplicates.length === 1 ? '' : 'es'} found across your accounts. ` : ''}Fix the parts marked in red below and press Save again.</p>
+            <p>{result.duplicates.length ? `${result.duplicates.length} SKU or main photo clash${result.duplicates.length === 1 ? '' : 'es'} found across your accounts. ` : ''}Fix the parts marked in red below and press Save again.</p>
           </div>
         </div>
       )}
@@ -367,7 +376,7 @@ export default function NewCatalogue() {
                         )}
                       </div>
                       <div className={`mt-3 ${many ? 'sm:pl-9' : ''}`}>
-                        <p className="label">Photos <span className="font-normal text-slate-400">({cz.images.length}/{imageSlots}, the first is the front photo)</span></p>
+                        <p className="label">Photos <span className="font-normal text-slate-400">({cz.images.length}/{imageSlots}, the first is the main photo. Only the SKU and the main photo are checked for duplicates)</span></p>
                         <div className="flex flex-wrap items-center gap-2">
                           {cz.images.map((url, k) => (
                             <div key={url + k} className="relative h-20 w-16 overflow-hidden rounded-lg border border-slate-200 bg-slate-50">
@@ -389,6 +398,12 @@ export default function NewCatalogue() {
                             </>
                           )}
                         </div>
+                        {cz.images.length > 1 && (
+                          <button className="btn-secondary mt-3 px-4 py-2.5 text-indigo-700" onClick={() => makeListingPerPhoto(d, c)}
+                            title={`Adds ${cz.images.length - 1} more listing${cz.images.length === 2 ? '' : 's'} of this saree, each with another photo first and the next SKU number (… 001 → … 002)`}>
+                            <Copy className="h-5 w-5" /> Make photo listings
+                          </button>
+                        )}
                       </div>
                       {c > 0 && askName && dz.productName && (
                         <p className={`mt-3 truncate text-xs text-slate-500 ${many ? 'sm:pl-9' : ''}`}>

@@ -195,7 +195,7 @@ test('duplicates: the same photo as a catalogue listed in the account blocks, on
   assert.equal(r1.status, 'Already Exists')
   assert.equal(r1.action, 'Block')
   assert.equal(r1.reasons[0].type, 'photo')
-  assert.match(r1.detail, new RegExp(`Same photo as ${original.catalogueCode}`))
+  assert.match(r1.detail, new RegExp(`Same main photo as ${original.catalogueCode}`))
   assert.equal(row(res, copy.id, fk2.id).status, 'New Catalogue')
 
   // A catalogue with different photos is not blocked.
