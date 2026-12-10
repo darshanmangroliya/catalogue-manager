@@ -45,6 +45,16 @@ export async function check(req, res) {
 
 const safeName = (s) => s.replace(/[^a-z0-9 _-]+/gi, '').trim().replace(/\s+/g, '-')
 
+// Flipkart only takes a filled template back under the exact name it was downloaded with ("The uploaded file
+// is incorrect. Please download a new template and upload without changing the name."), so Flipkart files are
+// downloaded under the name of the template file that was uploaded on Platform Templates. A " (1)" that the
+// browser adds when the same file is downloaded twice is taken off.
+export function marketplaceFileName(marketplace, templateFileName, fallback) {
+  if (marketplace !== 'Flipkart' || !templateFileName) return fallback
+  return templateFileName.replace(/[\\/]/g, '').replace(/\s*\(\d+\)(?=\.xlsx?$)/i, '').replace(/\.xls$/i, '.xlsx')
+}
+const downloadName = (b, template) => marketplaceFileName(b.marketplace, template?.fileName, b.fileName)
+
 function serializeBatch(b, { account, category, template } = {}) {
   const acc = account || b.account
   const cat = category || b.category
@@ -57,6 +67,7 @@ function serializeBatch(b, { account, category, template } = {}) {
     category: cat?.name ? { id: String(cat._id), name: cat.name } : { id: String(b.category) },
     template: tpl?.name ? { id: String(tpl._id), name: tpl.name } : { id: String(b.template) },
     fileName: b.fileName,
+    downloadName: downloadName(b, tpl?.fileName ? tpl : null),
     rows: b.rows.map((r) => ({ sku: r.sku, productName: r.productName, price: r.price, mrp: r.mrp, images: r.images, extra: fromMap(r.extra), group: r.group || '' })),
     createdAt: b.createdAt,
   }
@@ -102,15 +113,15 @@ export async function generate(req, res) {
 // GET /api/catalogue-builder/batches
 export async function listBatches(_req, res) {
   const batches = await CatalogueBatch.find().sort({ createdAt: -1 }).limit(200)
-    .populate('account', 'label storeName').populate('category', 'name').populate('template', 'name')
+    .populate('account', 'label storeName').populate('category', 'name').populate('template', 'name fileName')
   res.json({ batches: batches.map((b) => serializeBatch(b)) })
 }
 
 // GET /api/catalogue-builder/batches/:id/file
 export async function downloadBatch(req, res) {
-  const b = await CatalogueBatch.findById(req.params.id).select('+file')
+  const b = await CatalogueBatch.findById(req.params.id).select('+file').populate('template', 'fileName')
   if (!b) throw ApiError.notFound('Catalogue not found.')
-  res.attachment(b.fileName).type(XLSX).send(b.file)
+  res.attachment(downloadName(b, b.template)).type(XLSX).send(b.file)
 }
 
 // DELETE /api/catalogue-builder/batches/:id  — e.g. the marketplace rejected the file; frees its SKUs again.
@@ -209,9 +220,15 @@ export async function downloadZip(req, res) {
   const ids = String(req.query.ids || '').split(',').filter((id) => /^[0-9a-f]{24}$/i.test(id)).slice(0, 50)
   if (!ids.length) throw ApiError.badRequest('Choose the catalogues to download.')
   const batches = await CatalogueBatch.find({ _id: { $in: ids } }).select('+file')
+    .populate('template', 'fileName').populate('account', 'label')
   if (!batches.length) throw ApiError.notFound('Catalogue not found.')
   const zip = new JSZip()
-  for (const b of batches) zip.file(b.fileName, b.file)
+  for (const b of batches) {
+    const name = downloadName(b, b.template)
+    // Flipkart files all keep the template's own name, so each goes in a folder named after its catalogue and account.
+    if (name !== b.fileName) zip.file(`${safeName(`${b.batchCode} ${b.account?.label || ''}`)}/${name}`, b.file)
+    else zip.file(b.fileName, b.file)
+  }
   const name = batches.length === 1 ? batches[0].fileName.replace(/\.xlsx$/, '.zip') : `${batches.map((b) => b.batchCode).join('_')}.zip`
   res.attachment(name).type('application/zip').send(await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' }))
 }
