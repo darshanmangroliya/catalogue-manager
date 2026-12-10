@@ -306,7 +306,8 @@ export default function NewCatalogue() {
 
               <p className="mb-2 text-xs font-medium tracking-wide text-slate-500 uppercase">Same for every colour</p>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                {askName && <div className="sm:col-span-2 lg:col-span-4"><label className="label">Product name</label><input className="input" value={dz.productName} onChange={(e) => setDesign(d, { productName: e.target.value })} placeholder="e.g. Royal Peacock Motif & Floral Border Saree" /></div>}
+                {askName && <div className="sm:col-span-2 lg:col-span-4"><label className="label">Product name</label><input className="input" value={dz.productName} onChange={(e) => setDesign(d, { productName: e.target.value })} placeholder="e.g. Royal Peacock Motif & Floral Border Saree" />
+                  {many && <p className="mt-1 text-xs text-slate-500">If it names colour 1's colour, each other colour gets its own colour name here too.</p>}</div>}
                 <div><label className="label">Selling price (₹)</label><input className="input" inputMode="decimal" value={dz.price} onChange={(e) => setDesign(d, { price: e.target.value })} /></div>
                 <div><label className="label">MRP (₹)</label><input className="input" inputMode="decimal" value={dz.mrp} onChange={(e) => setDesign(d, { mrp: e.target.value })} /></div>
                 {sharedColumns.map((c) => (
@@ -383,8 +384,13 @@ export default function NewCatalogue() {
                           )}
                         </div>
                       </div>
+                      {c > 0 && askName && dz.productName && (
+                        <p className={`mt-3 truncate text-xs text-slate-500 ${many ? 'sm:pl-9' : ''}`}>
+                          <span className="font-medium text-slate-600">Product name for this colour:</span> {swapColourNames(dz.productName, dz.colours[0].extra, cz.extra)}
+                        </p>
+                      )}
                       {c > 0 && descriptionColumn && dz.extra[descriptionColumn.header] && (
-                        <p className={`mt-3 line-clamp-2 text-xs text-slate-500 ${many ? 'sm:pl-9' : ''}`}>
+                        <p className={`mt-1 line-clamp-2 text-xs text-slate-500 ${many ? 'sm:pl-9' : ''}`}>
                           <span className="font-medium text-slate-600">{descriptionColumn.header} for this colour:</span> {swapColourNames(dz.extra[descriptionColumn.header], dz.colours[0].extra, cz.extra)}
                         </p>
                       )}

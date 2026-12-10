@@ -90,7 +90,8 @@ export function flattenDesigns(designs) {
       if (ci > 0) for (const k of Object.keys(shared)) if (isDescriptionField(k)) shared[k] = swapColourNames(shared[k], d.colours[0].extra, c.extra)
       rows.push({
         sku: c.sku,
-        productName: d.productName,
+        // The name is written for colour 1 too: the other colours get their own colour names in it.
+        productName: ci > 0 ? swapColourNames(d.productName, d.colours[0].extra, c.extra) : d.productName,
         price: d.price,
         mrp: d.mrp,
         images: c.images,

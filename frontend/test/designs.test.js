@@ -70,8 +70,9 @@ test('the description written for colour 1 names each colour’s own saree and b
   assert.equal(swapColourNames('', c1, { Color: 'Red' }), '')
 })
 
-test('on Save, colour 1 keeps the description as written and the others get theirs', () => {
+test('on Save, colour 1 keeps the name and description as written and the others get theirs', () => {
   const d = design({
+    productName: 'Dot Square Navy Blue Georgette Saree',
     extra: { 'Product Description': 'Navy Blue saree with pink blouse' },
     colours: [
       { key: 'a', sku: 'DS-NAVY', images: [], extra: { Color: 'Navy Blue', 'Blouse Color': 'Pink' } },
@@ -80,4 +81,5 @@ test('on Save, colour 1 keeps the description as written and the others get thei
   })
   const { rows } = flattenDesigns([d])
   assert.deepEqual(rows.map((r) => r.extra['Product Description']), ['Navy Blue saree with pink blouse', 'Red saree with black blouse'])
+  assert.deepEqual(rows.map((r) => r.productName), ['Dot Square Navy Blue Georgette Saree', 'Dot Square Red Georgette Saree'])
 })
