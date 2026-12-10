@@ -251,7 +251,7 @@ test('Flipkart Brand is optional: left empty, "Generic" is written', async () =>
 
 test('Flipkart: colours of one design share the Group ID, each keeps its own SKU and Style Code', async () => {
   const { file, t, sources } = await flipkartReady()
-  assert.deepEqual([col(t, 'Group ID').source, col(t, 'Group ID').hidden], ['fixed', true])
+  assert.deepEqual([col(t, 'Group ID').source, col(t, 'Group ID').hidden, col(t, 'Group ID').options], ['fixed', true, []])
   const blue = { ...flipkartSaree(1), group: 'TS-JAQ-001' }
   const red = { ...flipkartSaree(2, { Color: 'Red' }), group: 'TS-JAQ-001' }
   const other = flipkartSaree(3) // a design with one colour: no Group ID
@@ -261,6 +261,9 @@ test('Flipkart: colours of one design share the Group ID, each keeps its own SKU
   assert.deepEqual([v(5, 'H'), v(6, 'H'), v(7, 'H')], ['TS-JAQ-001', 'TS-JAQ-001', undefined])
   assert.deepEqual([v(5, 'G'), v(6, 'G')], ['TS-JAQ-001', 'TS-JAQ-002'])
   assert.deepEqual([v(5, 'AU'), v(6, 'AU')], ['TS-JAQ-001', 'TS-JAQ-002']) // Style Code changes per colour
+  // A template saved before this fix still has a list on Group ID: the design code is allowed anyway.
+  col(t, 'Group ID').options = ['Group 1', 'Group 2']
+  assert.deepEqual(checkRows(t, sources, [{ ...flipkartSaree(4), sku: 'DOT SQUARE - NAVY BLUE 001', group: 'DOT SQUARE - NAVY BLUE 001' }]), [])
   assert.deepEqual([v(5, 'AV'), v(6, 'AV')], ['Blue::Gold', 'Red'])
 })
 

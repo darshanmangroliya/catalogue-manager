@@ -285,7 +285,8 @@ async function parseFlipkart(wb) {
     if (isGrey(fill) || /^to be filled (by flipkart|later)/i.test(helpText) || (meta.hiddenCols.has(col) && !known.source)) source = 'system'
 
     let options = []
-    if (source !== 'system' && !known.rowField) {
+    // Group ID takes a code we make up for the colours of one design, so any list Flipkart attaches to it is ignored.
+    if (source !== 'system' && !known.rowField && header.toLowerCase() !== 'group id') {
       options = (await listOptions(col)) || indexOptions.get(header.toLowerCase()) || []
     }
     const lengthCheck = meta.validations.find((x) => x.type === 'textLength' && x.cols.has(col) && Number(x.formula1) > 0)

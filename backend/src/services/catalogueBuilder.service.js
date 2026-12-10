@@ -65,7 +65,8 @@ export function checkRows(template, sources, rows) {
         if (c.required) problems.push({ row: i, field: c.header, source: c.source, message: `${c.header} is required (fill it in ${where}).` })
         continue
       }
-      if (c.options.length) {
+      // Group ID is a code we make up (the first colour's SKU); Flipkart's file lists example values for it, not a rule.
+      if (c.options.length && !GROUP_HEADERS.includes(c.header.toLowerCase())) {
         for (const part of partsOf(c, v)) {
           if (!c.options.some((o) => o.toLowerCase() === part.toLowerCase())) {
             problems.push({ row: i, field: c.header, source: c.source, message: `“${part}” is not an allowed ${c.header}. Pick one from the list.` })
@@ -225,7 +226,7 @@ export async function buildFile(template, fileBuffer, sources, rows) {
       // or the template says the column is text.
       let value = v
       if (c.kind === 'integer' || c.kind === 'decimal') value = NUMERIC.test(v) ? Number(v) : v
-      else if (c.kind !== 'text') value = NUMERIC.test(v) && !c.options.length && !/^0\d/.test(v) ? Number(v) : v
+      else if (c.kind !== 'text') value = NUMERIC.test(v) && (!c.options.length || GROUP_HEADERS.includes(c.header.toLowerCase())) && !/^0\d/.test(v) ? Number(v) : v
       byCol.set(c.col, value)
       rowCells.set(c.col, value)
     }
