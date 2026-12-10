@@ -4,10 +4,12 @@ import AppSetting from '../models/AppSetting.js'
 import ApiError from '../utils/ApiError.js'
 import { decrypt, encrypt, mask } from './crypto.service.js'
 import { processImage } from './image.service.js'
+import { rememberPhoto } from './photoMatch.service.js'
 
 // Photos for marketplace files must be public web links. They are uploaded to the user's own free
 // Cloudinary account. Each photo is named after a fingerprint (sha256) of its file, so the same photo
-// always gets the same link, which is how the duplicate check spots a re-used photo.
+// always gets the same link. What the photo looks like is saved too (photoMatch.service.js), so the duplicate
+// check also spots the same main photo saved again, resized or slightly cropped.
 
 const SETTING_ID = 'cloudinary'
 const FOLDER = 'catalogue-manager'
@@ -104,5 +106,6 @@ export async function hostImage(buffer, originalName) {
   }
   const img = await processImage(buffer, originalName)
   const url = await uploadJpeg(img.full, img.sha256, originalName)
+  await rememberPhoto(url, img.full)
   return { url, width: img.width, height: img.height, sha256: img.sha256, name: originalName }
 }

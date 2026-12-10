@@ -191,8 +191,8 @@ export default function Settings() {
               <h2 className="font-semibold text-slate-900">Duplicate rules</h2>
               <p className="mt-1 text-sm text-slate-500">Fixed and strict. Each seller account is checked on its own, automatically before every upload and whenever you click Check now.</p>
               <Row title="Same SKU" desc="The account already has a listing with this catalogue's SKU as its seller SKU (letter case ignored). Upload blocked."><span className="text-sm font-medium text-red-700">Always blocks</span></Row>
-              <Row title="Same photo" desc="One of the photos is identical to a photo of a catalogue already listed in that account. Upload blocked."><span className="text-sm font-medium text-red-700">Always blocks</span></Row>
-              <Row title="Similar names, SKUs or photos" desc="Never treated as duplicates."><span className="text-sm text-slate-500">Ignored</span></Row>
+              <Row title="Same main photo" desc="The main (first) photo is the same picture as the main photo of a catalogue already listed. The other photos may be reused, so one design can be listed again with another photo first. Blocked."><span className="text-sm font-medium text-red-700">Always blocks</span></Row>
+              <Row title="Similar names or SKUs, other photos" desc="Never treated as duplicates. The same pose in another colour is not the same photo."><span className="text-sm text-slate-500">Ignored</span></Row>
             </>
           )}
 

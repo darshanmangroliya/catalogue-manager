@@ -15,8 +15,9 @@ import ApiError from '../utils/ApiError.js'
 // Only two rules, both strict:
 //   Same SKU    a listing in the account has the catalogue's internal SKU as its seller SKU (letter case ignored),
 //               or the listing is linked to this very catalogue.
-//   Same photo  one of the catalogue's photos is identical to a photo of another catalogue listed in the account
-//               (same file, or the same picture saved again: identical perceptual hash).
+//   Same photo  the catalogue's MAIN (first) photo is identical to the main photo of another catalogue listed in
+//               the account (same file, or the same picture saved again: identical perceptual hash).
+//               The other photos don't count: one design may be listed again with its photos in another order.
 // A match means Already Exists: the upload to that account is blocked. No match means New Catalogue.
 // Similar names, similar SKUs or similar-looking photos are NOT duplicates.
 
@@ -74,9 +75,20 @@ export async function loadAccountContext(account) {
   const listings = await AccountCatalogue.find({ account: account._id }).lean()
   const listed = listings.filter((l) => l.catalogue && blocks(l)).map((l) => l.catalogue)
   const images = listed.length
-    ? await CatalogueImage.find({ catalogue: { $in: listed } }, { catalogue: 1, phash: 1, sha256: 1 }).lean()
+    ? mainPhotos(await CatalogueImage.find({ catalogue: { $in: listed } }, { catalogue: 1, position: 1, phash: 1, sha256: 1 }).lean())
     : []
   return buildAccountContext(account, listings, images)
+}
+
+/** Keeps only each catalogue's main photo (the lowest position). */
+export function mainPhotos(images) {
+  const main = new Map()
+  for (const img of images) {
+    const cat = String(img.catalogue)
+    const cur = main.get(cat)
+    if (!cur || (img.position ?? 0) < (cur.position ?? 0)) main.set(cat, img)
+  }
+  return [...main.values()]
 }
 
 const photoKeys = (images) => images.flatMap((i) => [`sha:${i.sha256}`, `ph:${i.phash}`])
@@ -125,7 +137,7 @@ export function checkPair(cat, images, ctx, catalogueCodes = new Map()) {
     reasons.push({
       type: 'photo',
       catalogueId: other,
-      text: `Same photo as ${info?.code || 'another catalogue'}${l ? ` (listed here as seller SKU ${l.sellerSku})` : ''}`,
+      text: `Same main photo as ${info?.code || 'another catalogue'}${l ? ` (listed here as seller SKU ${l.sellerSku})` : ''}`,
     })
   }
 
@@ -168,7 +180,7 @@ export function blockSamePhotoInBatch(rows, imagesByCatalogue) {
       r.status = DUP.EXISTS
       r.action = ACTION[DUP.EXISTS]
       r.canUpload = false
-      r.reasons.push({ type: 'photo', text: `Same photo as ${clash}, which is in this same check` })
+      r.reasons.push({ type: 'photo', text: `Same main photo as ${clash}, which is in this same check` })
       r.detail = r.reasons.map((x) => x.text).join(' · ')
       continue
     }
@@ -180,7 +192,7 @@ export function blockSamePhotoInBatch(rows, imagesByCatalogue) {
 const loadCatalogues = (ids) => Catalogue.find({ _id: { $in: ids } }).populate('product', 'name sku').lean()
 
 async function loadImages(catalogueIds) {
-  const imgs = await CatalogueImage.find({ catalogue: { $in: catalogueIds } }, { catalogue: 1, phash: 1, sha256: 1 }).lean()
+  const imgs = mainPhotos(await CatalogueImage.find({ catalogue: { $in: catalogueIds } }, { catalogue: 1, position: 1, phash: 1, sha256: 1 }).lean())
   return Map.groupBy(imgs.map((i) => ({ catalogue: String(i.catalogue), sha256: i.sha256, phash: i.phash })), (i) => i.catalogue)
 }
 

@@ -253,7 +253,7 @@ export default function ExistingListings() {
 
       <p className="mt-3 flex items-start gap-1.5 text-xs text-slate-500">
         <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-        A listing whose seller SKU equals one of your internal SKUs is linked to that catalogue automatically. Link the others yourself when you know which catalogue they are. The duplicate check blocks a catalogue in an account that has its SKU, or a linked catalogue with the same photo.
+        A listing whose seller SKU equals one of your internal SKUs is linked to that catalogue automatically. Link the others yourself when you know which catalogue they are. The duplicate check blocks a catalogue in an account that has its SKU, or a linked catalogue with the same main (first) photo.
       </p>
 
       <ListingImportModal open={importing} account={account} onClose={() => setImporting(false)} onImported={load} />

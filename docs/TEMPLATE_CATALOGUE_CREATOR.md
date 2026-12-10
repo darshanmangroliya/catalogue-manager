@@ -29,8 +29,16 @@ dropdowns stay exactly as the platform gave them.
 
 ## Duplicate check on Save (whole batch)
 
-When the user presses Save, every SKU (and photo) in the batch is checked against ALL seller
-accounts, not only the one selected, and against the other rows of the same batch.
+When the user presses Save, every SKU, and the main (first) photo of every saree, is checked against
+ALL seller accounts, not only the one selected, and against the other rows of the same batch.
+
+Only the main photo counts. The other photos may be reused, so one design can be listed several times
+(each with its own SKU) using the same photos in another order with a different photo first.
+"Same main photo" means the same link, or the same picture: same shot and angle, even saved again,
+resized, as PNG, slightly cropped or slightly brighter (perceptual hash at most 12 bits apart out of 64
+and every square of a 4 × 4 colour grid within 12 of 255). The same pose in another colour is not the same
+photo. Photos uploaded through the app have their look saved on upload (`photofingerprints`); a link typed
+in by hand is downloaded once (public https links only) the first time it is checked.
 If anything clashes, the whole batch is blocked: no file is generated for any account. The screen
 lists each clashing SKU/photo and the account(s) it is already in; the user fixes those rows and
 presses Save again. Only a fully clear batch moves on to file generation.
@@ -71,7 +79,8 @@ Per-saree row: SKU (also used as Meesho's Style code / Product ID), Product Name
   and get their calculated answer too, so the file is right even if it isn't opened in Excel first.
 - SKU fills both "Product ID / Style ID" and "SKU ID".
 - Photos are uploaded to Cloudinary under a name made from the photo's fingerprint, so the same photo
-  always gets the same link; that's how a re-used photo is caught by the duplicate check.
+  always gets the same link. What each photo looks like is saved too, so a main photo used again is
+  caught even when it was saved again or resized.
 - Every saree in a made catalogue is recorded as a Pending listing of that account. Deleting a made
   catalogue (if it was never uploaded) frees its SKUs.
 

@@ -4,6 +4,7 @@ import request from 'supertest'
 import { startTestApp, stopTestApp, clearDB, owner, testImage } from './helpers.js'
 import { meeshoTemplate, meeshoOnceValues, accountValues, categoryValues, saree } from './fixtures/meeshoTemplate.js'
 import { flipkartTemplate } from './fixtures/flipkartTemplate.js'
+import sharp from 'sharp'
 
 let app
 let agent
@@ -286,6 +287,60 @@ test('one SKU across platforms: a saree made here for Meesho may be made for Fli
   await AccountCatalogue.create({ account: f1.id, marketplace: 'Flipkart', sellerSku: saree(2).sku, source: 'imported' })
   assert.equal((await findDuplicates([saree(2)], { marketplace: 'Meesho' })).length, 1)
   assert.equal((await findDuplicates([saree(2)], { marketplace: 'Flipkart' })).length, 1)
+})
+
+const photoLink = (name) => `https://res.cloudinary.com/demo/image/upload/catalogue-manager/${name}.jpg`
+
+test('only the main (first) photo counts: the same photos in another order with a new SKU are fine', async () => {
+  const { a1, t, cat } = await setup()
+  const body = { templateId: t.id, accountId: a1.id, categoryId: cat.id }
+  const P = (n) => photoLink(`set${n}`)
+  assert.equal((await agent.post('/api/catalogue-builder/generate').send({ ...body, rows: [{ ...saree(1), images: [P(1), P(2), P(3), P(4)] }] })).status, 201)
+
+  // One colour listed again in the same account: new SKU, same 4 photos, another photo first. Allowed.
+  let res = await agent.post('/api/catalogue-builder/check').send({ ...body, rows: [{ ...saree(2), images: [P(2), P(1), P(3), P(4)] }, { ...saree(3), images: [P(3), P(4), P(1), P(2)] }] })
+  assert.equal(res.body.ok, true, JSON.stringify(res.body))
+
+  // The same first photo under a new SKU is a duplicate.
+  res = await agent.post('/api/catalogue-builder/check').send({ ...body, rows: [{ ...saree(4), images: [P(1), P(4)] }] })
+  assert.deepEqual(res.body.duplicates.map((d) => [d.row, d.kind, d.accounts]), [[0, 'photo', ['Meesho Store 1']]])
+  assert.match(res.body.duplicates[0].message, /main \(first\) photo of SKU .* is the same as the main photo of SKU/)
+
+  // Two sarees in this list with the same first photo: the second one is a duplicate.
+  res = await agent.post('/api/catalogue-builder/check').send({ ...body, rows: [{ ...saree(5), images: [P(5), P(1)] }, { ...saree(6), images: [P(5), P(2)] }] })
+  assert.deepEqual(res.body.duplicates.map((d) => [d.row, d.kind]), [[1, 'photo']])
+})
+
+test('main photo: the same picture under another link is caught, the same pose in another colour is not', async (t) => {
+  const { a1, t: tpl, cat } = await setup()
+  const body = { templateId: tpl.id, accountId: a1.id, categoryId: cat.id }
+  const { rememberPhoto, setPhotoDownloader } = await import('../src/services/photoMatch.service.js')
+  const red = await testImage({ colour: 'maroon' })
+  await rememberPhoto(photoLink('red'), red)
+  assert.equal((await agent.post('/api/catalogue-builder/generate').send({ ...body, rows: [{ ...saree(1), images: [photoLink('red')] }] })).status, 201)
+
+  // The same photo made smaller and saved again, uploaded through the app (its look is saved on upload).
+  await rememberPhoto(photoLink('red-again'), await sharp(red).resize(600).jpeg({ quality: 70 }).toBuffer())
+  let res = await agent.post('/api/catalogue-builder/check').send({ ...body, rows: [{ ...saree(2), images: [photoLink('red-again')] }] })
+  assert.deepEqual(res.body.duplicates.map((d) => d.kind), ['photo'])
+
+  // Links typed in by hand are downloaded once to see what they show.
+  const files = {
+    'https://photos.example.com/red-copy.png': await sharp(red).png().toBuffer(),
+    'https://photos.example.com/pink.jpg': await testImage({ colour: 'deeppink' }),
+    'https://photos.example.com/side.jpg': await testImage({ colour: 'maroon', shape: 1 }),
+  }
+  const asked = []
+  setPhotoDownloader(async (url) => (asked.push(url), files[url] ?? null))
+  t.after(() => setPhotoDownloader(async () => null))
+  res = await agent.post('/api/catalogue-builder/check').send({ ...body, rows: [{ ...saree(3), images: ['https://photos.example.com/red-copy.png'] }] })
+  assert.deepEqual(res.body.duplicates.map((d) => d.kind), ['photo'])
+  res = await agent.post('/api/catalogue-builder/check').send({ ...body, rows: [{ ...saree(4), images: ['https://photos.example.com/pink.jpg'] }, { ...saree(5), images: ['https://photos.example.com/side.jpg'] }] })
+  assert.equal(res.body.ok, true, JSON.stringify(res.body))
+  // Each link was downloaded only once; links that aren't public https are never downloaded.
+  await agent.post('/api/catalogue-builder/check').send({ ...body, rows: [{ ...saree(4), images: ['https://photos.example.com/pink.jpg'] }, { ...saree(6), images: ['http://127.0.0.1/x.jpg'] }] })
+  assert.equal(asked.filter((u) => u.endsWith('pink.jpg')).length, 1)
+  assert.ok(!asked.some((u) => u.includes('127.0.0.1')))
 })
 
 test('older Flipkart templates move the saree/blouse length, purity and blouse type to "same for every listing" once', async () => {

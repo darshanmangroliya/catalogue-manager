@@ -279,7 +279,7 @@ export default function NewCatalogue() {
           <AlertTriangle className="h-5 w-5 shrink-0" />
           <div>
             <p className="font-semibold">Nothing was made for any account.</p>
-            <p>{result.duplicates.length ? `${result.duplicates.length} SKU or photo clash${result.duplicates.length === 1 ? '' : 'es'} found across your accounts. ` : ''}Fix the parts marked in red below and press Save again.</p>
+            <p>{result.duplicates.length ? `${result.duplicates.length} SKU or main photo clash${result.duplicates.length === 1 ? '' : 'es'} found across your accounts. ` : ''}Fix the parts marked in red below and press Save again.</p>
           </div>
         </div>
       )}
@@ -367,7 +367,7 @@ export default function NewCatalogue() {
                         )}
                       </div>
                       <div className={`mt-3 ${many ? 'sm:pl-9' : ''}`}>
-                        <p className="label">Photos <span className="font-normal text-slate-400">({cz.images.length}/{imageSlots}, the first is the front photo)</span></p>
+                        <p className="label">Photos <span className="font-normal text-slate-400">({cz.images.length}/{imageSlots}, the first is the main photo. Only the SKU and the main photo are checked for duplicates)</span></p>
                         <div className="flex flex-wrap items-center gap-2">
                           {cz.images.map((url, k) => (
                             <div key={url + k} className="relative h-20 w-16 overflow-hidden rounded-lg border border-slate-200 bg-slate-50">
