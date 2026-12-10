@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { AlertTriangle, Check, CheckCircle2, Download, Eraser, ImagePlus, Link2, Palette, Plus, Trash2, X } from 'lucide-react'
+import { AlertTriangle, Check, CheckCircle2, Copy, Download, Eraser, ImagePlus, Link2, Palette, Plus, Trash2, X } from 'lucide-react'
 import PageHeader from '../components/ui/PageHeader.jsx'
 import ConfirmDialog from '../components/ui/ConfirmDialog.jsx'
 import Spinner from '../components/ui/Spinner.jsx'
@@ -11,7 +11,7 @@ import { useToast } from '../context/ToastContext.jsx'
 import { apiError } from '../api/client.js'
 import { builderApi, photoHostingApi, templatesApi } from '../api/templates.js'
 import { sareeCategoriesApi } from '../api/sareeCategories.js'
-import { addColour, blankDesign, countSarees, designsFromDraft, flattenDesigns, isColourField, isDescriptionField, swapColourNames } from '../utils/designs.js'
+import { addColour, blankDesign, countSarees, designsFromDraft, flattenDesigns, isColourField, isDescriptionField, listingPerPhoto, swapColourNames } from '../utils/designs.js'
 
 const DRAFT_KEY = 'cm:new-catalogue-draft'
 
@@ -140,6 +140,15 @@ export default function NewCatalogue() {
     } finally {
       setUploadingKey(null)
     }
+  }
+  // One listing per photo: the same saree again with each other photo first and its own SKU (A1-2, A1-3 …).
+  const makeListingPerPhoto = (d, c) => {
+    const cz = designs[d].colours[c]
+    if (!cz.sku.trim()) return toast('Type the SKU first. The new listings get it with -2, -3 … added.', 'info')
+    const next = listingPerPhoto(designs, d, c, skuLimit)
+    const made = next[d].colours.slice(c + 1, c + cz.images.length).map((x) => x.sku)
+    setDesigns(() => next)
+    toast(`Added ${made.length} listing${made.length === 1 ? '' : 's'}: ${made.join(', ')}. Each has a different main photo. You can change the SKUs.`)
   }
   const pasteLink = (d, c) => {
     const url = window.prompt('Paste the image link (it must start with https://)')
@@ -389,6 +398,12 @@ export default function NewCatalogue() {
                             </>
                           )}
                         </div>
+                        {cz.images.length > 1 && (
+                          <button className="btn-ghost mt-2 px-2 text-xs text-indigo-700" onClick={() => makeListingPerPhoto(d, c)}
+                            title="Adds the same saree again with each other photo first and its own SKU, e.g. 2,1,3,4 as SKU-2">
+                            <Copy className="h-4 w-4" /> Make a listing for each photo ({cz.images.length - 1} more, each with another main photo)
+                          </button>
+                        )}
                       </div>
                       {c > 0 && askName && dz.productName && (
                         <p className={`mt-3 truncate text-xs text-slate-500 ${many ? 'sm:pl-9' : ''}`}>

@@ -1,7 +1,7 @@
 // One saree design in several colours (New Catalogue): what is sent on Save.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { addColour, blankDesign, countSarees, designsFromDraft, flattenDesigns, isColourField } from '../src/utils/designs.js'
+import { addColour, blankDesign, copySku, countSarees, designsFromDraft, flattenDesigns, isColourField, listingPerPhoto } from '../src/utils/designs.js'
 
 const design = (over = {}) => ({ ...blankDesign(), productName: 'Royal Peacock Saree', price: '809', mrp: '1999', extra: { 'Wrong/Defective Returns Price': '780' }, ...over })
 
@@ -82,4 +82,26 @@ test('on Save, colour 1 keeps the name and description as written and the others
   const { rows } = flattenDesigns([d])
   assert.deepEqual(rows.map((r) => r.extra['Product Description']), ['Navy Blue saree with pink blouse', 'Red saree with black blouse'])
   assert.deepEqual(rows.map((r) => r.productName), ['Dot Square Navy Blue Georgette Saree', 'Dot Square Red Georgette Saree'])
+})
+
+test('one listing per photo: each other photo goes first, the rest keep their order, SKUs A1-2, A1-3 …', () => {
+  const P = (n) => `https://x/${n}.jpg`
+  const d = design({ colours: [
+    { key: 'a', sku: 'A1', images: [P(1), P(2), P(3), P(4)], extra: { Color: 'Red' } },
+    { key: 'b', sku: 'A1-3', images: [P(9)], extra: { Color: 'Blue' } },
+  ] })
+  const out = listingPerPhoto([d], 0, 0)
+  const cs = out[0].colours
+  assert.deepEqual(cs.map((c) => c.sku), ['A1', 'A1-2', 'A1-4', 'A1-5', 'A1-3']) // A1-3 is taken, so skipped
+  assert.deepEqual(cs.slice(0, 4).map((c) => c.images.map((u) => u.slice(-5, -4)).join('')), ['1234', '2134', '3124', '4123'])
+  assert.deepEqual(cs.slice(0, 4).map((c) => c.extra.Color), ['Red', 'Red', 'Red', 'Red'])
+  assert.equal(new Set(cs.map((c) => c.key)).size, 5)
+  // The first photo of every listing is different, so the duplicate check lets them through.
+  assert.equal(new Set(cs.map((c) => c.images[0])).size, 5)
+  assert.equal(d.colours.length, 2) // the original list is not changed
+})
+
+test('copy SKUs are cut to fit the SKU length limit', () => {
+  assert.equal(copySku('ABCDEFGH', 2, 8), 'ABCDEF-2')
+  assert.equal(copySku('A1', 12), 'A1-12')
 })

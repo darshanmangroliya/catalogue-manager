@@ -39,6 +39,11 @@ resized, as PNG, slightly cropped or slightly brighter (perceptual hash at most 
 and every square of a 4 × 4 colour grid within 12 of 255). The same pose in another colour is not the same
 photo. Photos uploaded through the app have their look saved on upload (`photofingerprints`); a link typed
 in by hand is downloaded once (public https links only) the first time it is checked.
+
+**Make a listing for each photo** (button under a saree's photos): adds the same saree again for each
+other photo, with that photo first and the rest in their order (1,2,3,4 → 2,1,3,4 · 3,1,2,4 · 4,1,2,3),
+and SKUs made from the first one (A1 → A1-2, A1-3, A1-4; a SKU already on the page is skipped). The SKUs
+can be changed before Save. Every listing has a different main photo, so they pass the duplicate check.
 If anything clashes, the whole batch is blocked: no file is generated for any account. The screen
 lists each clashing SKU/photo and the account(s) it is already in; the user fixes those rows and
 presses Save again. Only a fully clear batch moves on to file generation.
