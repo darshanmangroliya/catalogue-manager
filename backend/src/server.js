@@ -23,6 +23,7 @@ async function main() {
   await PlatformTemplate.applyHiddenDefaults()
   await PlatformTemplate.applyRowFormulaDefaults()
   await PlatformTemplate.applyOnceDefaults()
+  await PlatformTemplate.applyDescriptionDefaults()
 
   const app = createApp()
   const server = app.listen(env.PORT, () => {

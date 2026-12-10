@@ -289,3 +289,16 @@ test('a saree row takes an optional design code and screen label', async () => {
   const r = builderRowSchema.parse({ ...saree(1), group: ' D-1 ', where: 'design 1, colour 2' })
   assert.deepEqual([r.group, r.where], ['D-1', 'design 1, colour 2'])
 })
+
+test('the description is typed per saree; one saved on the category is used when it is left empty', async () => {
+  const file = await meeshoTemplate()
+  const t = await parseTemplate(file)
+  assert.equal(col(t, 'Product Description').source, 'row')
+  for (const [h, v] of Object.entries(meeshoOnceValues)) col(t, h).fixedValue = v
+  const sources = { accountValues, categoryValues: { ...categoryValues, 'Product Description': 'Old category text' } }
+  const navy = saree(1, { 'Product Description': 'Navy Blue saree with pink blouse' })
+  const red = saree(2, { 'Product Description': 'Red saree with black blouse' })
+  const none = saree(3)
+  const { rows } = await readSheet(await openWorkbook(await buildFile(t, file, sources, [navy, red, none])), 'Sarees-Fill this')
+  assert.deepEqual([5, 6, 7].map((r) => rows.get(r).get('AQ')?.value), ['Navy Blue saree with pink blouse', 'Red saree with black blouse', 'Old category text'])
+})

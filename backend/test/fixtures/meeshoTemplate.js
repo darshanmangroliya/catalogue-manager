@@ -28,6 +28,7 @@ const FIELDS = [
   ['AM', 'Product ID / Style ID', 'Optional Field'],
   ['AN', 'SKU ID', 'Optional Field'],
   ['AO', 'Brand Name', 'Optional Field'],
+  ['AQ', 'Product Description', 'Optional Field'],
   ['AR', 'Blouse Color', 'Optional Field', ['Blue', 'Red']],
   ['AS', 'Transparency', '* Compulsory Field', ['No', 'Yes']],
   ['AT', 'Blouse Length Size', '* Compulsory Field', ['0.8', '1']],

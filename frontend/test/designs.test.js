@@ -52,3 +52,32 @@ test('an older saved draft (one saree per row) becomes one design per saree', ()
   assert.equal(designsFromDraft({}).length, 1)
   assert.equal(designsFromDraft({ designs: [{ productName: 'Q', colours: [] }] })[0].colours.length, 1)
 })
+
+test('the description written for colour 1 names each colour’s own saree and blouse colours', async () => {
+  const { swapColourNames } = await import('../src/utils/designs.js')
+  const c1 = { Color: 'Navy Blue', 'Blouse Color': 'Pink' }
+  const text = 'Navy Blue Dot Square saree with a contrast pink blouse. NAVY BLUE looks rich. Blueberry stays.'
+  assert.equal(swapColourNames(text, c1, { Color: 'Maroon', 'Blouse Color': 'Gold' }),
+    'Maroon Dot Square saree with a contrast gold blouse. MAROON looks rich. Blueberry stays.')
+  // Saree and blouse colours swapped between colours: done in one go, not twice.
+  assert.equal(swapColourNames('Blue saree, Red blouse', { Color: 'Blue', 'Blouse Color': 'Red' }, { Color: 'Red', 'Blouse Color': 'Blue' }), 'Red saree, Blue blouse')
+  // Longer names first: "Blue" alone doesn't break "Navy Blue".
+  assert.equal(swapColourNames('Navy Blue with Blue border', { Color: 'Navy Blue', 'Blouse Color': 'Blue' }, { Color: 'Green', 'Blouse Color': 'Gold' }), 'Green with Gold border')
+  // Flipkart: several colours in one cell, the first is the saree colour.
+  assert.equal(swapColourNames('A Blue saree', { Color: 'Blue::Gold' }, { Color: 'Red::Gold' }), 'A Red saree')
+  // Nothing to swap: unchanged.
+  assert.equal(swapColourNames('Plain text', c1, {}), 'Plain text')
+  assert.equal(swapColourNames('', c1, { Color: 'Red' }), '')
+})
+
+test('on Save, colour 1 keeps the description as written and the others get theirs', () => {
+  const d = design({
+    extra: { 'Product Description': 'Navy Blue saree with pink blouse' },
+    colours: [
+      { key: 'a', sku: 'DS-NAVY', images: [], extra: { Color: 'Navy Blue', 'Blouse Color': 'Pink' } },
+      { key: 'b', sku: 'DS-RED', images: [], extra: { Color: 'Red', 'Blouse Color': 'Black' } },
+    ],
+  })
+  const { rows } = flattenDesigns([d])
+  assert.deepEqual(rows.map((r) => r.extra['Product Description']), ['Navy Blue saree with pink blouse', 'Red saree with black blouse'])
+})

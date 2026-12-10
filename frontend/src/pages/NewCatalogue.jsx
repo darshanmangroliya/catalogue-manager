@@ -11,7 +11,7 @@ import { useToast } from '../context/ToastContext.jsx'
 import { apiError } from '../api/client.js'
 import { builderApi, photoHostingApi, templatesApi } from '../api/templates.js'
 import { sareeCategoriesApi } from '../api/sareeCategories.js'
-import { addColour, blankDesign, countSarees, designsFromDraft, flattenDesigns, isColourField } from '../utils/designs.js'
+import { addColour, blankDesign, countSarees, designsFromDraft, flattenDesigns, isColourField, isDescriptionField, swapColourNames } from '../utils/designs.js'
 
 const DRAFT_KEY = 'cm:new-catalogue-draft'
 
@@ -89,6 +89,7 @@ export default function NewCatalogue() {
   // Typed once per design, and typed for each colour (saree colour, blouse colour …).
   const sharedColumns = extraColumns.filter((c) => !isColourField(c.header))
   const colourColumns = extraColumns.filter((c) => isColourField(c.header))
+  const descriptionColumn = sharedColumns.find((c) => isDescriptionField(c.header))
   // Fields whose problems belong to one colour rather than the whole design.
   const colourHeaders = new Set(['sku', 'images', ...(template ? template.columns.filter((c) => c.rowField === 'sku' || c.rowField?.startsWith('image') || (c.source === 'row' && isColourField(c.header))).map((c) => c.header) : [])])
   // Flipkart writes its own product title, so its template has no product name column.
@@ -309,8 +310,14 @@ export default function NewCatalogue() {
                 <div><label className="label">Selling price (₹)</label><input className="input" inputMode="decimal" value={dz.price} onChange={(e) => setDesign(d, { price: e.target.value })} /></div>
                 <div><label className="label">MRP (₹)</label><input className="input" inputMode="decimal" value={dz.mrp} onChange={(e) => setDesign(d, { mrp: e.target.value })} /></div>
                 {sharedColumns.map((c) => (
-                  <div key={c.header}><label className="label">{c.hasFormula ? `${c.header} (₹)` : c.header}{c.required && <span className="text-red-500"> *</span>}</label>
-                    {c.hasFormula ? (
+                  <div key={c.header} className={isDescriptionField(c.header) ? 'sm:col-span-2 lg:col-span-4' : ''}><label className="label">{c.hasFormula ? `${c.header} (₹)` : c.header}{c.required && <span className="text-red-500"> *</span>}</label>
+                    {isDescriptionField(c.header) ? (
+                      <>
+                        <FieldInput column={c} value={dz.extra[c.header]} onChange={(v) => setDesignExtra(d, c.header, v)}
+                          placeholder={`Write it for colour 1, e.g. “${dz.colours[0].extra.Color?.split('::')[0] || 'Navy Blue'} saree with …”`} />
+                        {many && <p className="mt-1 text-xs text-slate-500">Write it for colour 1. Each other colour gets the same text with its own saree and blouse colour names in place of colour 1's.</p>}
+                      </>
+                    ) : c.hasFormula ? (
                       // Typed per design; left empty, the template works it out (Meesho: selling price - 28).
                       <input className="input" inputMode="decimal" value={dz.extra[c.header] || ''}
                         placeholder={Number(dz.price) > 28 ? `Auto: ${Number(dz.price) - 28}` : 'Auto'}
@@ -376,6 +383,11 @@ export default function NewCatalogue() {
                           )}
                         </div>
                       </div>
+                      {c > 0 && descriptionColumn && dz.extra[descriptionColumn.header] && (
+                        <p className={`mt-3 line-clamp-2 text-xs text-slate-500 ${many ? 'sm:pl-9' : ''}`}>
+                          <span className="font-medium text-slate-600">{descriptionColumn.header} for this colour:</span> {swapColourNames(dz.extra[descriptionColumn.header], dz.colours[0].extra, cz.extra)}
+                        </p>
+                      )}
                       {issues.length > 0 && (
                         <ul className="mt-3 space-y-1 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
                           {issues.map((x, k) => <li key={k}>{x.dup ? '⛔ ' : '• '}{x.message}</li>)}

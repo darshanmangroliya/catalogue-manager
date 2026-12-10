@@ -3,7 +3,7 @@ import CatalogueBatch from '../models/CatalogueBatch.js'
 import Product from '../models/Product.js'
 import SellerAccount from '../models/SellerAccount.js'
 import { writeCells } from './xlsx.service.js'
-import { emptyValueFor } from './templateImport.service.js'
+import { emptyValueFor, isDescriptionHeader } from './templateImport.service.js'
 
 // Builds the upload-ready file for a "New Catalogue": the platform template, filled with
 //   fixed values (same on every listing) < seller account details < saree category details < what was typed per saree.
@@ -28,6 +28,8 @@ export function valuesFor(template, { accountValues = {}, categoryValues = {} },
         else if (c.rowField === 'mrp') v = row.mrp
         else if (c.rowField?.startsWith('image')) v = row.images?.[Number(c.rowField.slice(5)) - 1]
         else v = row.extra?.[c.header]
+        // A description saved on the category before it was typed per saree is still used when left empty.
+        if (!str(v) && isDescriptionHeader(c.header)) v = categoryValues[c.header]
         break
       default: v = '' // formula / system columns are left to the template
     }

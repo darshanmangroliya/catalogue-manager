@@ -13,6 +13,10 @@ export const ROW_WITH_FORMULA = ['wrong/defective returns price']
 
 export const HIDDEN_DEFAULTS = { 'included components': 'Saree with Blouse Piece' }
 
+// The description is written once per saree design (it names the colour, so it is typed per saree, not per category).
+export const DESCRIPTION_HEADERS = ['product description', 'description']
+export const isDescriptionHeader = (header) => DESCRIPTION_HEADERS.includes(String(header || '').trim().toLowerCase())
+
 export const SOURCES = ['row', 'fixed', 'account', 'category', 'formula', 'system']
 
 // The per-saree fields the New Catalogue screen always asks for.
@@ -59,6 +63,8 @@ const MEESHO_COLUMNS = {
   // Colour usually changes from saree to saree.
   color: { source: 'row' },
   'blouse color': { source: 'row' },
+  // Written once per design; each colour gets it with its own colour name.
+  'product description': { source: 'row' },
   brand: { source: 'account' },
   // The same for every saree: asked once on "Same for every listing".
   transparency: { source: 'fixed', fixedValue: '' },
@@ -172,6 +178,7 @@ const FLIPKART_COLUMNS = {
   'brand size - measuring unit': { source: 'fixed', fixedValue: 'Regular' },
   'style code': { source: 'row', rowField: 'sku' },
   color: { source: 'row' },
+  description: { source: 'row' },
   // Left empty, it is filled with the saree's Color.
   'brand color': { source: 'row', required: false },
   'main image url': { source: 'row', rowField: 'image1' },

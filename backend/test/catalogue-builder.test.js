@@ -339,3 +339,14 @@ test('colours of one design: saved with their design code, and a repeated SKU na
   assert.equal(again.body.ok, false)
   assert.match(again.body.duplicates[0].message, /already exists/)
 })
+
+test('older templates move the description from the category to "per saree" once', async () => {
+  const t = (await agent.post('/api/templates').attach('file', await meeshoTemplate(), 'Sarees.xlsx')).body.template
+  assert.equal(t.columns.find((c) => c.header === 'Product Description').source, 'row')
+  await agent.patch(`/api/templates/${t.id}`).send({ columns: [{ header: 'Product Description', source: 'category' }] })
+  const PlatformTemplate = (await import('../src/models/PlatformTemplate.js')).default
+  assert.equal(await PlatformTemplate.applyDescriptionDefaults(), 1)
+  const after = (await agent.get(`/api/templates/${t.id}`)).body.template.columns.find((c) => c.header === 'Product Description')
+  assert.equal(after.source, 'row')
+  assert.equal(await PlatformTemplate.applyDescriptionDefaults(), 0) // only once
+})
