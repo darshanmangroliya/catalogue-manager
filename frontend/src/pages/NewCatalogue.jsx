@@ -141,10 +141,10 @@ export default function NewCatalogue() {
       setUploadingKey(null)
     }
   }
-  // One listing per photo: the same saree again with each other photo first and its own SKU (A1-2, A1-3 …).
+  // One listing per photo: the same saree again with each other photo first and its own SKU (… 001 → 002, 003 …).
   const makeListingPerPhoto = (d, c) => {
     const cz = designs[d].colours[c]
-    if (!cz.sku.trim()) return toast('Type the SKU first. The new listings get it with -2, -3 … added.', 'info')
+    if (!cz.sku.trim()) return toast('Type the SKU first, e.g. DOT SQUARE - BLACK 001. The new listings get 002, 003 …', 'info')
     const next = listingPerPhoto(designs, d, c, skuLimit)
     const made = next[d].colours.slice(c + 1, c + cz.images.length).map((x) => x.sku)
     setDesigns(() => next)
@@ -400,7 +400,7 @@ export default function NewCatalogue() {
                         </div>
                         {cz.images.length > 1 && (
                           <button className="btn-ghost mt-2 px-2 text-xs text-indigo-700" onClick={() => makeListingPerPhoto(d, c)}
-                            title="Adds the same saree again with each other photo first and its own SKU, e.g. 2,1,3,4 as SKU-2">
+                            title="Adds the same saree again with each other photo first and the next SKU number, e.g. … 001 → … 002 with photos 2,1,3,4">
                             <Copy className="h-4 w-4" /> Make a listing for each photo ({cz.images.length - 1} more, each with another main photo)
                           </button>
                         )}

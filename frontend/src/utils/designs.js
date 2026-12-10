@@ -68,22 +68,28 @@ export function designsFromDraft(draft) {
 /** Adds a blank colour (SKU, colours and photos to fill) to a design. */
 export const addColour = (design) => ({ ...design, colours: [...design.colours, blankColour()] })
 
-/** The SKU for copy number n of a listing: A1 → A1-2, A1-3 … (cut to fit the SKU length limit). */
+/**
+ * The SKU for the n-th extra listing (n = 1, 2, 3 …), cut to fit the SKU length limit.
+ * A SKU ending in a number counts on from it and keeps its zeros: "DOT SQUARE - BLACK 001" → 002, 003, 004.
+ * Any other SKU gets -2, -3 …: "A1-X" → "A1-X-2".
+ */
 export function copySku(sku, n, maxLength) {
-  const end = `-${n}`
   const base = String(sku || '').trim()
-  return maxLength && base.length + end.length > maxLength ? base.slice(0, maxLength - end.length) + end : base + end
+  const m = /^(.*?)(\d+)$/.exec(base)
+  const [head, end] = m ? [m[1], String(Number(m[2]) + n).padStart(m[2].length, '0')] : [base, `-${n + 1}`]
+  return maxLength && head.length + end.length > maxLength ? head.slice(0, Math.max(0, maxLength - end.length)) + end : head + end
 }
 
 /**
  * "One listing per photo": colour c with photos 1, 2, 3, 4 gets extra listings right after it, each with
- * another photo first and the rest in their order (2,1,3,4 · 3,1,2,4 · 4,1,2,3), and SKUs A1-2, A1-3, A1-4.
- * A SKU already used on the page is skipped to the next free number. Returns the new designs list.
+ * another photo first and the rest in their order (2,1,3,4 · 3,1,2,4 · 4,1,2,3), with SKUs from copySku
+ * (… 001 → … 002, 003, 004). A SKU already used on the page is skipped to the next free one.
+ * Returns the new designs list.
  */
 export function listingPerPhoto(designs, d, c, maxLength) {
   const src = designs[d].colours[c]
   const used = new Set(designs.flatMap((x) => x.colours.map((y) => String(y.sku || '').trim().toUpperCase())))
-  let n = 1
+  let n = 0
   const copies = src.images.slice(1).map((first, k) => {
     let sku
     do sku = copySku(src.sku, ++n, maxLength)
