@@ -3,7 +3,7 @@ import CatalogueBatch from '../models/CatalogueBatch.js'
 import Product from '../models/Product.js'
 import SellerAccount from '../models/SellerAccount.js'
 import { writeCells } from './xlsx.service.js'
-import { emptyValueFor, isDescriptionHeader, isRequired } from './templateImport.service.js'
+import { emptyValueFor, isDescriptionHeader, isFabricField, isRequired } from './templateImport.service.js'
 import { fingerprintsFor, samePhoto } from './photoMatch.service.js'
 
 // Builds the upload-ready file for a "New Catalogue": the platform template, filled with
@@ -21,7 +21,11 @@ export function valuesFor(template, { accountValues = {}, categoryValues = {} },
     switch (c.source) {
       case 'fixed': v = c.fixedValue; break
       case 'account': v = accountValues[c.header]; break
-      case 'category': v = categoryValues[c.header]; break
+      case 'category':
+        v = categoryValues[c.header]
+        // HSN, weight, purity: the category's own value, else the default saved on the template.
+        if (!str(v) && isFabricField(template.marketplace, c.header)) v = c.fixedValue
+        break
       case 'row':
         if (c.rowField === 'sku') v = row.sku
         else if (c.rowField === 'productName') v = row.productName
