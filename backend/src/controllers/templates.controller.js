@@ -1,9 +1,11 @@
 import PlatformTemplate from '../models/PlatformTemplate.js'
+import AccountTemplateFile from '../models/AccountTemplateFile.js'
 import SellerAccount from '../models/SellerAccount.js'
 import SareeCategory from '../models/SareeCategory.js'
 import CatalogueBatch from '../models/CatalogueBatch.js'
 import ApiError from '../utils/ApiError.js'
 import { parseTemplate } from '../services/templateImport.service.js'
+import { isOldExcel, xlsToXlsx } from '../services/xlsConvert.service.js'
 import { toMap, toMapKey } from '../utils/mapKeys.js'
 
 async function findOr404(id, select) {
@@ -25,12 +27,25 @@ export async function getOne(req, res) {
   res.json({ template: (await findOr404(req.params.id)).toPublic() })
 }
 
+// A real Excel 97-2003 file (Flipkart sometimes hands these out) is turned into an .xlsx first. Its name
+// keeps Flipkart's part and ends in .xlsx, which is how Flipkart takes the filled file back.
+async function readUpload(upload) {
+  if (!upload) throw ApiError.badRequest('Choose the template file you downloaded from the seller panel.')
+  if (!isOldExcel(upload.buffer)) return { file: upload.buffer, fileName: upload.originalname }
+  try {
+    return { file: await xlsToXlsx(upload.buffer), fileName: upload.originalname.replace(/\.xls$/i, '.xlsx') }
+  } catch {
+    throw ApiError.badRequest('This old-format Excel (.xls) file could not be read. Open it in Excel, choose File → Save As, pick “Excel Workbook (.xlsx)”, keep the same name, and upload that copy.')
+  }
+}
+
 // POST /api/templates (multipart: file)
 export async function upload(req, res) {
   if (!req.file) throw ApiError.badRequest('Choose the .xlsx template file you downloaded from the seller panel.')
+  const { file, fileName } = await readUpload(req.file)
   let parsed
   try {
-    parsed = await parseTemplate(req.file.buffer)
+    parsed = await parseTemplate(file)
   } catch (err) {
     if (err.code === 'NOT_XLSX' || err.code === 'BAD_TEMPLATE') throw ApiError.badRequest(err.message)
     throw err
@@ -43,11 +58,11 @@ export async function upload(req, res) {
       const o = old.get(c.header.toLowerCase())
       return o && c.source !== 'system' && c.source !== 'formula' ? { ...c, source: o.source, fixedValue: o.fixedValue, hidden: Boolean(o.hidden) } : c
     })
-    existing.set({ ...parsed, fileName: req.file.originalname, file: req.file.buffer })
+    existing.set({ ...parsed, fileName, file })
     await existing.save()
     return res.json({ template: existing.toPublic(), replaced: true })
   }
-  const t = await PlatformTemplate.create({ ...parsed, fileName: req.file.originalname, file: req.file.buffer, createdBy: req.user._id })
+  const t = await PlatformTemplate.create({ ...parsed, fileName, file, createdBy: req.user._id })
   res.status(201).json({ template: t.toPublic(), replaced: false })
 }
 
@@ -83,6 +98,7 @@ export async function remove(req, res) {
     throw ApiError.conflict('Catalogues were made with this template, so it can’t be deleted. Upload a newer copy instead to replace it.')
   }
   await SareeCategory.updateMany({}, { $pull: { presets: { template: t._id } } })
+  await AccountTemplateFile.deleteMany({ template: t._id })
   await t.deleteOne()
   res.json({ ok: true })
 }
@@ -124,4 +140,63 @@ export async function saveCategoryValues(req, res) {
   else cat.presets.push({ marketplace: t.marketplace, template: t._id, values })
   await cat.save()
   res.json({ category: cat.toPublic() })
+}
+
+// ---- A seller account's own copy of the template ----------------------------------------------------------
+
+async function accountOf(t, accountId) {
+  const account = await SellerAccount.findById(accountId)
+  if (!account) throw ApiError.notFound('Seller account not found.')
+  if (account.marketplace !== t.marketplace) throw ApiError.badRequest(`${account.label} is not a ${t.marketplace} account.`)
+  return account
+}
+
+// GET /api/templates/:id/account-files  -> [{ accountId, fileName, updatedAt }]
+export async function listAccountFiles(req, res) {
+  const t = await findOr404(req.params.id)
+  const files = await AccountTemplateFile.find({ template: t._id })
+  res.json({ files: files.map((f) => ({ accountId: String(f.account), fileName: f.fileName, updatedAt: f.updatedAt })) })
+}
+
+// PUT /api/templates/:id/accounts/:accountId/file (multipart: file)
+// The file must be the same template (same columns in the same places) as the shared one.
+export async function uploadAccountFile(req, res) {
+  const t = await findOr404(req.params.id)
+  const account = await accountOf(t, req.params.accountId)
+  const { file, fileName } = await readUpload(req.file)
+  let parsed
+  try {
+    parsed = await parseTemplate(file)
+  } catch (err) {
+    if (err.code === 'NOT_XLSX' || err.code === 'BAD_TEMPLATE') throw ApiError.badRequest(err.message)
+    throw err
+  }
+  if (parsed.marketplace !== t.marketplace) throw ApiError.badRequest(`This is a ${parsed.marketplace} template, not a ${t.marketplace} one.`)
+  if (parsed.sheetName.toLowerCase() !== t.sheetName.toLowerCase()) {
+    throw ApiError.badRequest(`This template is for “${parsed.sheetName}”, but ${t.name} is for “${t.sheetName}”. Download the ${t.sheetName} template for this account.`)
+  }
+  // The copy may be a slightly different version: its own columns are used, with your settings matched by name.
+  const { sheetName, headerRow, firstDataRow, lastDataRow, columns } = parsed
+  await AccountTemplateFile.findOneAndUpdate(
+    { template: t._id, account: account._id },
+    { fileName, file, layout: { sheetName, headerRow, firstDataRow, lastDataRow, columns } },
+    { upsert: true, new: true, setDefaultsOnInsert: true },
+  )
+  const names = (cols) => new Set(cols.filter((c) => c.source !== 'system').map((c) => c.header))
+  const mine = names(columns)
+  const shared = names(t.columns)
+  res.json({
+    accountId: String(account._id),
+    fileName,
+    newFields: [...mine].filter((h) => !shared.has(h)),
+    missingFields: [...shared].filter((h) => !mine.has(h)),
+  })
+}
+
+// DELETE /api/templates/:id/accounts/:accountId/file  — the account goes back to the shared file.
+export async function removeAccountFile(req, res) {
+  const t = await findOr404(req.params.id)
+  const account = await accountOf(t, req.params.accountId)
+  await AccountTemplateFile.deleteOne({ template: t._id, account: account._id })
+  res.json({ ok: true })
 }

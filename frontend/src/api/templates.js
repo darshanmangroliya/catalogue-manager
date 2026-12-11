@@ -11,6 +11,13 @@ export const templatesApi = {
   remove: (id) => api.delete(`/templates/${id}`).then((r) => r.data),
   fileUrl: (id) => `/api/templates/${id}/file`,
   saveAccountValues: (id, accountId, values) => api.put(`/templates/${id}/accounts/${accountId}`, { values }).then((r) => r.data.account),
+  accountFiles: (id) => api.get(`/templates/${id}/account-files`).then((r) => r.data.files),
+  uploadAccountFile: (id, accountId, file) => {
+    const fd = new FormData()
+    fd.append('file', file)
+    return api.put(`/templates/${id}/accounts/${accountId}/file`, fd, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 120000 }).then((r) => r.data)
+  },
+  removeAccountFile: (id, accountId) => api.delete(`/templates/${id}/accounts/${accountId}/file`).then((r) => r.data),
   saveCategoryValues: (id, categoryId, values) => api.put(`/templates/${id}/categories/${categoryId}`, { values }).then((r) => r.data.category),
 }
 

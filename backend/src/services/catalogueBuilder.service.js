@@ -3,7 +3,7 @@ import CatalogueBatch from '../models/CatalogueBatch.js'
 import Product from '../models/Product.js'
 import SellerAccount from '../models/SellerAccount.js'
 import { writeCells } from './xlsx.service.js'
-import { emptyValueFor, isDescriptionHeader } from './templateImport.service.js'
+import { emptyValueFor, isDescriptionHeader, isRequired } from './templateImport.service.js'
 import { fingerprintsFor, samePhoto } from './photoMatch.service.js'
 
 // Builds the upload-ready file for a "New Catalogue": the platform template, filled with
@@ -65,7 +65,7 @@ export function checkRows(template, sources, rows) {
       const v = values.get(c.header)
       const where = { fixed: 'template settings', account: 'seller account details', category: 'category details', row: 'this saree' }[c.source]
       if (!v) {
-        if (c.required) problems.push({ row: i, field: c.header, source: c.source, message: `${c.header} is required (fill it in ${where}).` })
+        if (isRequired(template.marketplace, c)) problems.push({ row: i, field: c.header, source: c.source, message: `${c.header} is required (fill it in ${where}).` })
         continue
       }
       // Group ID is a code we make up (the first colour's SKU); Flipkart's file lists example values for it, not a rule.

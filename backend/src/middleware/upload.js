@@ -53,15 +53,13 @@ function wrap(handler, overrides = {}) {
     })
 }
 
-// Marketplace template files (.xlsx). Meesho's are about 1 MB; Flipkart's can be bigger.
+// Marketplace template files. Meesho's are about 1 MB; Flipkart's can be bigger. Flipkart names its templates
+// .xls although most are really .xlsx inside, so .xls is let through and the contents are checked when read.
 const templateUpload = multer({
   storage: memory,
   limits: { fileSize: 25 * 1024 * 1024, files: 1, fields: 10 },
   fileFilter: (_req, file, cb) => {
-    if (/\.xlsx$/i.test(file.originalname)) return cb(null, true)
-    if (/\.xls$/i.test(file.originalname)) {
-      return cb(ApiError.badRequest('This is an old Excel 97-2003 (.xls) file. Open it in Excel, choose File → Save As → “Excel Workbook (*.xlsx)”, and upload that copy.'))
-    }
+    if (/\.xlsx?$/i.test(file.originalname)) return cb(null, true)
     cb(ApiError.badRequest('Choose the .xlsx template file you downloaded from the seller panel.'))
   },
 })

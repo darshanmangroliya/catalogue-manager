@@ -25,9 +25,15 @@ export const ROW_FIELDS = ['sku', 'productName', 'price', 'mrp', 'image1', 'imag
 // What kind of value a column takes, when the template says so (Flipkart's row 2). null = work it out from the value.
 export const KINDS = ['text', 'integer', 'decimal']
 
-// Values written when a field is left empty, by marketplace and field name.
-export const EMPTY_VALUES = { Flipkart: { brand: 'Generic' } }
+// Values written when a field is left empty, by marketplace and field name. (Flipkart Brand used to get
+// "Generic" here, but Flipkart fails QC for any brand the seller isn't approved for, Generic included.)
+export const EMPTY_VALUES = {}
 export const emptyValueFor = (marketplace, header) => EMPTY_VALUES[marketplace]?.[String(header).toLowerCase()] || null
+
+// Fields that must always be filled, even in templates uploaded when they were optional.
+const ALWAYS_REQUIRED = { Flipkart: ['brand'] }
+export const isRequired = (marketplace, c) =>
+  Boolean(c.required) || Boolean(ALWAYS_REQUIRED[marketplace]?.includes(String(c.header).toLowerCase()))
 
 // What we know about Meesho's columns. Anything not listed here defaults to the saree category.
 const MEESHO_COLUMNS = {
@@ -170,8 +176,8 @@ const FLIPKART_COLUMNS = {
   'importer details': { source: 'account', required: false },
   'tax code': { source: 'fixed', fixedValue: 'GST_5' },
   'minimum order quantity (minoq)': { source: 'fixed', fixedValue: '1' },
-  // Optional: left empty, "Generic" is written (Flipkart's name for unbranded products).
-  brand: { source: 'account', required: false },
+  // Must be a brand Flipkart approved for this account in Sarees, spelled exactly; otherwise QC fails.
+  brand: { source: 'account', required: true },
   'ideal for': { source: 'fixed', fixedValue: 'Women' },
   'pack of': { source: 'fixed', fixedValue: '1' },
   'brand size': { source: 'fixed', fixedValue: 'Free' },
