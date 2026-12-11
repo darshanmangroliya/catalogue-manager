@@ -15,6 +15,7 @@ import { normaliseFees } from '../utils/flipkartFees.js'
 import { sareeCategoriesApi } from '../api/sareeCategories.js'
 import { detailGaps } from '../utils/listingChecks.js'
 import { addColour, blankDesign, countSarees, designsFromDraft, flattenDesigns, isColourField, isDescriptionField, listingPerPhoto, swapColourNames } from '../utils/designs.js'
+import { PLATFORMS, fieldValue, flipkartPrice, formFields, imageSlotsOf, overrideKey, platformRows, platformsNeedingOwn, setFieldValue } from '../utils/platforms.js'
 
 const DRAFT_KEY = 'cm:new-catalogue-draft'
 
@@ -24,6 +25,39 @@ function Choice({ active, onClick, children, disabled }) {
       className={`rounded-lg border px-3.5 py-2 text-sm font-medium transition disabled:opacity-40 ${active ? 'border-indigo-500 bg-indigo-50 text-indigo-700 ring-2 ring-indigo-100' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}>
       {children}
     </button>
+  )
+}
+
+// One typed field. A field both platforms have fills both; when its value isn't in one platform's list
+// of choices, that platform gets a box of its own just below.
+function PlatformField({ field, extra, onExtra, price, colourName, many }) {
+  const c = field.column
+  const value = fieldValue(field, extra)
+  const set = (v) => onExtra(setFieldValue(field, extra, v))
+  const own = field.links.length > 1 ? platformsNeedingOwn(field, extra) : []
+  const description = isDescriptionField(c.header)
+  return (
+    <div className={description ? 'sm:col-span-2 lg:col-span-4' : ''}>
+      <label className="label">{c.hasFormula ? `${c.header} (₹)` : c.header}{c.required && <span className="text-red-500"> *</span>}</label>
+      {description ? (
+        <>
+          <FieldInput column={c} value={value} onChange={set} placeholder={`Write it for colour 1, e.g. “${colourName || 'Navy Blue'} saree with …”`} />
+          {field.links.length > 1 && <p className="mt-1 text-xs text-slate-500">Goes into {field.links.map((l) => `${l.platform}'s ${l.column.header}`).join(' and ')}.</p>}
+          {many && <p className="mt-1 text-xs text-slate-500">Write it for colour 1. Each other colour gets the same text with its own saree and blouse colour names in place of colour 1's.</p>}
+        </>
+      ) : c.hasFormula ? (
+        // Typed per design; left empty, the template works it out (Meesho: selling price - 28).
+        <input className="input" inputMode="decimal" value={value || ''} placeholder={Number(price) > 28 ? `Auto: ${Number(price) - 28}` : 'Auto'} onChange={(e) => set(e.target.value)} />
+      ) : (
+        <FieldInput compact column={c} value={value} onChange={set} />
+      )}
+      {own.map((l) => (
+        <div key={l.platform} className="mt-2 rounded-lg bg-amber-50 p-2">
+          <p className="mb-1 text-xs text-amber-800">“{value}” is not in {l.platform}'s list. Pick the {l.platform} {l.column.header}:</p>
+          <FieldInput compact column={l.column} value={extra[overrideKey(l.platform, l.column.header)]} onChange={(v) => onExtra({ ...extra, [overrideKey(l.platform, l.column.header)]: v })} />
+        </div>
+      ))}
+    </div>
   )
 }
 
@@ -46,13 +80,14 @@ export default function NewCatalogue() {
   const [loaded, setLoaded] = useState(false)
 
   const draft = useMemo(() => { try { return JSON.parse(localStorage.getItem(DRAFT_KEY)) || {} } catch { return {} } }, [])
-  const [marketplace, setMarketplace] = useState(draft.marketplace || 'Meesho')
-  // Several accounts of one platform can be chosen; the same sarees (same SKUs) go to each of them.
+  // Any Meesho and Flipkart accounts together; the same sarees (same SKUs and photos) go to each of them.
   const [accountIds, setAccountIds] = useState(Array.isArray(draft.accountIds) ? draft.accountIds : [])
   // Each design: details typed once, and one or more colours (SKU, saree colour, blouse colour, photos).
   const [designs, setDesignsState] = useState(() => designsFromDraft(draft))
   const [categoryId, setCategoryId] = useState(draft.categoryId || '')
-  const [templateId, setTemplateId] = useState(draft.templateId || '')
+  // The template used for each platform. A draft from the one-platform screen kept one template.
+  const [templateIds, setTemplateIds] = useState(() => draft.templateIds || (draft.marketplace && draft.templateId ? { [draft.marketplace]: draft.templateId } : {}))
+  const [accountFiles, setAccountFiles] = useState({}) // Flipkart: account id → its own template file name
   const [result, setResult] = useState(null) // { problems, duplicates } after a blocked save, by row
   const [saving, setSaving] = useState(false)
   const [uploadingKey, setUploadingKey] = useState(null)
@@ -84,69 +119,115 @@ export default function NewCatalogue() {
 
   // Keep the work in progress in this browser, so a refresh doesn't lose it.
   useEffect(() => {
-    localStorage.setItem(DRAFT_KEY, JSON.stringify({ marketplace, accountIds, categoryId, templateId, designs }))
-  }, [marketplace, accountIds, categoryId, templateId, designs])
+    localStorage.setItem(DRAFT_KEY, JSON.stringify({ accountIds, categoryId, templateIds, designs }))
+  }, [accountIds, categoryId, templateIds, designs])
 
-  const marketAccounts = accounts.filter((a) => a.marketplace === marketplace && a.status === 'active')
-  const marketTemplates = templates.filter((t) => t.marketplace === marketplace)
+  const activeAccounts = accounts.filter((a) => a.status === 'active')
   const activeCategories = categories.filter((c) => c.active)
-  // Chosen accounts, in the order they are listed, that still exist and belong to this platform.
-  const chosen = marketAccounts.filter((a) => accountIds.includes(a.id))
+  const accountsOf = (m) => activeAccounts.filter((a) => a.marketplace === m)
+  const templatesOf = (m) => templates.filter((t) => t.marketplace === m)
+  // Chosen accounts of each platform, in the order they are listed.
+  const chosenBy = Object.fromEntries(PLATFORMS.map((m) => [m, accountsOf(m).filter((a) => accountIds.includes(a.id))]))
+  const chosen = PLATFORMS.flatMap((m) => chosenBy[m])
+  const platforms = PLATFORMS.filter((m) => chosenBy[m].length > 0)
+  const both = platforms.length > 1
+  const hasM = chosenBy.Meesho.length > 0
+  const hasF = chosenBy.Flipkart.length > 0
+  const templateOf = (m) => templates.find((t) => t.id === templateIds[m])
+  // The templates in use: one per platform with a chosen account.
+  const used = Object.fromEntries(PLATFORMS.map((m) => [m, platforms.includes(m) ? templateOf(m) || null : null]))
+  const usedTemplates = platforms.map((m) => used[m]).filter(Boolean)
+
   useEffect(() => {
     if (!loaded) return
-    const valid = accountIds.filter((id) => marketAccounts.some((a) => a.id === id))
+    const valid = accountIds.filter((id) => activeAccounts.some((a) => a.id === id))
     if (valid.length !== accountIds.length) setAccountIds(valid)
-    else if (!valid.length && marketAccounts.length === 1) setAccountIds([marketAccounts[0].id])
-    if (!marketTemplates.some((t) => t.id === templateId)) setTemplateId(marketTemplates[0]?.id || '')
-  }, [loaded, marketplace, marketAccounts, marketTemplates, accountIds, templateId])
+    else if (!valid.length && activeAccounts.length === 1) setAccountIds([activeAccounts[0].id])
+    const next = { ...templateIds }
+    let changed = false
+    for (const m of PLATFORMS) {
+      const want = templatesOf(m).some((t) => t.id === next[m]) ? next[m] : templatesOf(m)[0]?.id || ''
+      if ((next[m] || '') !== want) { next[m] = want; changed = true }
+    }
+    if (changed) setTemplateIds(next)
+  }, [loaded, accounts, templates, accountIds, templateIds])
 
-  const template = templates.find((t) => t.id === templateId)
+  // Flipkart: the name of each account's own copy of the template, shown under the account.
+  const flipkartTemplateId = templateIds.Flipkart
+  useEffect(() => {
+    if (!flipkartTemplateId) return
+    templatesApi.accountFiles(flipkartTemplateId).then((files) => setAccountFiles(Object.fromEntries(files.map((f) => [f.accountId, f.fileName])))).catch(() => setAccountFiles({}))
+  }, [flipkartTemplateId])
+
   const category = categories.find((c) => c.id === categoryId)
-  const imageSlots = template ? template.columns.filter((c) => c.rowField?.startsWith('image')).length : 4
-  const extraColumns = template ? template.columns.filter((c) => c.source === 'row' && !c.rowField && !c.hidden) : []
+  // Photos: as many as the template that takes the most; a template that takes fewer gets the first ones.
+  const imageSlots = usedTemplates.length ? Math.max(...usedTemplates.map(imageSlotsOf)) : 4
+  const fewerPhotos = both && usedTemplates.length === 2 && imageSlotsOf(used.Meesho) !== imageSlotsOf(used.Flipkart)
+    ? (imageSlotsOf(used.Meesho) < imageSlotsOf(used.Flipkart) ? ['Meesho', imageSlotsOf(used.Meesho)] : ['Flipkart', imageSlotsOf(used.Flipkart)])
+    : null
+  const fields = useMemo(() => formFields(used), [used.Meesho, used.Flipkart])
   // Typed once per design, and typed for each colour (saree colour, blouse colour …).
-  const sharedColumns = extraColumns.filter((c) => !isColourField(c.header))
-  const colourColumns = extraColumns.filter((c) => isColourField(c.header))
-  const descriptionColumn = sharedColumns.find((c) => isDescriptionField(c.header))
+  const sharedDesignFields = fields.shared.filter((f) => !f.colour)
+  const onlyDesignFields = Object.fromEntries(PLATFORMS.map((m) => [m, fields.only[m].filter((f) => !f.colour)]))
+  const colourFields = [...fields.shared.filter((f) => f.colour), ...PLATFORMS.flatMap((m) => fields.only[m].filter((f) => f.colour))]
+  const allDesignFields = [...sharedDesignFields, ...PLATFORMS.flatMap((m) => onlyDesignFields[m])]
+  const descriptionField = allDesignFields.find((f) => isDescriptionField(f.column.header))
   // Fields whose problems belong to one colour rather than the whole design.
-  const colourHeaders = new Set(['sku', 'images', ...(template ? template.columns.filter((c) => c.rowField === 'sku' || c.rowField?.startsWith('image') || (c.source === 'row' && isColourField(c.header))).map((c) => c.header) : [])])
+  const colourHeaders = new Set(['sku', 'images', ...usedTemplates.flatMap((t) => t.columns.filter((c) => c.rowField === 'sku' || c.rowField?.startsWith('image') || (c.source === 'row' && isColourField(c.header))).map((c) => c.header))])
   // Flipkart writes its own product title, so its template has no product name column.
-  const askName = !template || template.columns.some((c) => c.rowField === 'productName')
-  const skuLimit = template?.columns.find((c) => c.rowField === 'sku' && c.maxLength)?.maxLength
+  const askName = !usedTemplates.length || usedTemplates.some((t) => t.columns.some((c) => c.rowField === 'productName'))
+  const skuLimits = usedTemplates.map((t) => t.columns.find((c) => c.rowField === 'sku' && c.maxLength)?.maxLength).filter(Boolean)
+  const skuLimit = skuLimits.length ? Math.min(...skuLimits) : undefined
+  const missingTemplate = loaded ? platforms.filter((m) => !used[m]) : []
 
   const toggleAccount = (id) => {
     setAccountIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]))
     setResult(null)
   }
 
-  // What's still missing in the saved setup for this template, the chosen accounts and the category.
+  // What's still missing in the saved setup for each platform's template, its chosen accounts and the category.
   const setupGaps = useMemo(() => {
-    if (!template) return []
-    const categoryValues = category?.presets.find((p) => p.template === template.id)?.values || {}
-    const gaps = template.columns.filter((c) => c.required && !c.hidden && (
-      (c.source === 'fixed' && !c.fixedValue) || (c.source === 'category' && category && !categoryValues[c.header] && !c.defaultValue)
-    )).map((c) => c.header)
-    for (const a of chosen) {
+    const gaps = []
+    for (const m of platforms) {
+      const template = used[m]
+      if (!template) continue
+      const tag = (x) => (both ? `${m}: ${x}` : x)
+      const categoryValues = category?.presets.find((p) => p.template === template.id)?.values || {}
       for (const c of template.columns) {
-        if (c.required && c.source === 'account' && !(a.listingDefaults || {})[c.header]) gaps.push(`${c.header} (${a.label})`)
+        if (c.required && !c.hidden && ((c.source === 'fixed' && !c.fixedValue) || (c.source === 'category' && category && !categoryValues[c.header] && !c.defaultValue))) gaps.push(tag(c.header))
+      }
+      for (const a of chosenBy[m]) {
+        for (const c of template.columns) {
+          if (c.required && c.source === 'account' && !(a.listingDefaults || {})[c.header]) gaps.push(`${c.header} (${a.label})`)
+        }
       }
     }
     return gaps
-  }, [template, chosen, category])
+  }, [platforms.join(), used.Meesho, used.Flipkart, chosen.map((a) => a.id).join(), category])
 
-  // Optional details still empty (buyers filter by them) and fabric fields using the template's default.
-  const gaps = useMemo(() => detailGaps({ template, category, accounts: chosen, designs }), [template, category, chosen, designs])
+  // Optional details still empty (buyers filter by them) and fabric fields using the template's default, per platform.
+  const gaps = useMemo(() => {
+    const out = { recommended: [], defaults: [] }
+    for (const m of platforms) {
+      const g = detailGaps({ template: used[m], category, accounts: chosenBy[m], designs })
+      out.recommended.push(...g.recommended.map((x) => ({ ...x, platform: m })))
+      out.defaults.push(...g.defaults.map((x) => ({ ...x, platform: m })))
+    }
+    return out
+  }, [platforms.join(), used.Meesho, used.Flipkart, category, chosen.map((a) => a.id).join(), designs])
   const gapGroups = useMemo(() => {
     const by = new Map()
-    for (const g of gaps.recommended) by.set(g.where, [...(by.get(g.where) || []), g.field])
-    return [...by.entries()]
+    for (const g of gaps.recommended) {
+      const k = `${g.platform}|${g.where}`
+      if (!by.has(k)) by.set(k, { platform: g.platform, where: g.where, fields: [] })
+      by.get(k).fields.push(g.field)
+    }
+    return [...by.values()]
   }, [gaps])
 
   const setDesigns = (fn) => { setDesignsState(fn); setResult(null) }
   const setDesign = (d, patch) => setDesigns((ds) => ds.map((x, j) => (j === d ? { ...x, ...patch } : x)))
-  const setDesignExtra = (d, header, v) => setDesigns((ds) => ds.map((x, j) => (j === d ? { ...x, extra: { ...x.extra, [header]: v } } : x)))
   const setColour = (d, c, patch) => setDesigns((ds) => ds.map((x, j) => (j === d ? { ...x, colours: x.colours.map((y, k) => (k === c ? { ...y, ...patch } : y)) } : x)))
-  const setColourExtra = (d, c, header, v) => setDesigns((ds) => ds.map((x, j) => (j === d ? { ...x, colours: x.colours.map((y, k) => (k === c ? { ...y, extra: { ...y.extra, [header]: v } } : y)) } : x)))
   const removeColour = (d, c) => setDesigns((ds) => ds.map((x, j) => (j === d ? { ...x, colours: x.colours.filter((_, k) => k !== c) } : x)))
 
   const fileInputs = useRef({})
@@ -192,16 +273,20 @@ export default function NewCatalogue() {
   // A missing price is the same problem for every colour: show it once, on the design.
   const designIssues = (d) => [...new Map(allIssues.filter((x) => !x.colour && x.at.d === d).map((x) => [x.message, x])).values()]
 
-  const ready = template && chosen.length > 0 && category
+  const ready = platforms.length > 0 && missingTemplate.length === 0 && category
   const save = async () => {
-    if (!ready) return toast('Choose the platform, at least one seller account and the saree category first.', 'error')
+    if (!ready) return toast('Choose at least one seller account and the saree category first.', 'error')
     setSaving(true)
     setResult(null)
     try {
-      const made = await builderApi.generateAll({
-        templateId, categoryId,
-        accountIds: chosen.map((a) => a.id),
-        rows: flattenDesigns(designs).rows,
+      // One group per platform: its template, its chosen accounts, and the sarees as that platform's rows.
+      const made = await builderApi.generateMulti({
+        categoryId,
+        groups: platforms.map((m) => ({
+          templateId: used[m].id,
+          accountIds: chosenBy[m].map((a) => a.id),
+          rows: platformRows(designs, m, used[m], { separatePrice: both }),
+        })),
       })
       toast(`${made.length} file${made.length === 1 ? '' : 's'} ready: ${made.map((b) => `${b.account.label} (${b.rows.length})`).join(', ')}. Downloading…`, 'success', 'All clear')
       download(made.length === 1 ? builderApi.batchFileUrl(made[0].id) : builderApi.zipUrl(made.map((b) => b.id)))
@@ -216,9 +301,9 @@ export default function NewCatalogue() {
         toast(data.error.message, 'error', 'Nothing was made')
       } else {
         const { message, fields } = apiError(err)
-        // Field errors from the form check look like "rows.2.price".
-        const rowErrors = Object.entries(fields || {}).map(([k, v]) => [/^rows\.(\d+)\.?(\w*)/.exec(k), v]).filter(([m]) => m)
-        if (rowErrors.length) setResult({ problems: rowErrors.map(([m, v]) => ({ row: Number(m[1]), field: m[2], message: v })), duplicates: [] })
+        // Field errors from the form check look like "groups.1.rows.2.price" (platform 1, saree 2).
+        const rowErrors = Object.entries(fields || {}).map(([k, v]) => [/^groups\.(\d+)\.rows\.(\d+)\.?(\w*)/.exec(k), v]).filter(([m]) => m)
+        if (rowErrors.length) setResult({ problems: rowErrors.map(([m, v]) => ({ row: Number(m[2]), field: m[3], message: both ? `${platforms[Number(m[1])]}: ${v}` : v })), duplicates: [] })
         toast(message, 'error', 'Not saved')
       }
     } finally {
@@ -242,51 +327,59 @@ export default function NewCatalogue() {
 
   return (
     <div className="pb-24">
-      <PageHeader title="New Catalogue" subtitle="Pick the platform, one or more accounts and the category, then type only what changes for each saree." />
+      <PageHeader title="New Catalogue" subtitle="Tick any Meesho and Flipkart accounts together, pick the category, then type each saree once. Every account gets its own file." />
 
       <div className="card mb-5 space-y-5 p-5">
         <div>
-          <p className="label">1. Platform</p>
-          <div className="flex flex-wrap gap-2">
-            {['Meesho', 'Flipkart'].map((m) => <Choice key={m} active={marketplace === m} onClick={() => { setMarketplace(m); setResult(null) }}>{m}</Choice>)}
-          </div>
-        </div>
-        <div>
-          <p className="label">2. Seller accounts <span className="font-normal text-slate-400">(choose one or more)</span></p>
-          {marketAccounts.length ? (
-            <div className="flex flex-wrap gap-2">
-              {marketAccounts.map((a) => (
-                <Choice key={a.id} active={accountIds.includes(a.id)} onClick={() => toggleAccount(a.id)}>
-                  <span className="inline-flex items-center gap-2">
-                    <span className={`flex h-4 w-4 items-center justify-center rounded border ${accountIds.includes(a.id) ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-300'}`}>{accountIds.includes(a.id) && <Check className="h-3 w-3" />}</span>
-                    {a.storeName}
-                  </span>
-                </Choice>
+          <p className="label">1. Seller accounts <span className="font-normal text-slate-400">(tick any Meesho and Flipkart accounts together)</span></p>
+          {activeAccounts.length ? (
+            <div className="grid gap-3 md:grid-cols-2">
+              {PLATFORMS.map((m) => (
+                <div key={m} className={`rounded-xl border p-3 ${m === 'Flipkart' ? 'border-blue-100 bg-blue-50/30' : 'border-fuchsia-100 bg-fuchsia-50/30'}`}>
+                  <p className="mb-2"><MarketplaceTag marketplace={m} /></p>
+                  {accountsOf(m).length ? (
+                    <div className="flex flex-wrap gap-2">
+                      {accountsOf(m).map((a) => (
+                        <Choice key={a.id} active={accountIds.includes(a.id)} onClick={() => toggleAccount(a.id)}>
+                          <span className="inline-flex items-center gap-2 text-left">
+                            <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${accountIds.includes(a.id) ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-300'}`}>{accountIds.includes(a.id) && <Check className="h-3 w-3" />}</span>
+                            <span>
+                              {a.storeName}
+                              {m === 'Flipkart' && templateOf('Flipkart') && (
+                                <span className="block text-[11px] font-normal text-slate-500">Template: {accountFiles[a.id] || templateOf('Flipkart').fileName}</span>
+                              )}
+                            </span>
+                          </span>
+                        </Choice>
+                      ))}
+                    </div>
+                  ) : <p className="text-sm text-slate-500">No active {m} accounts. <Link className="text-indigo-600 hover:underline" to="/accounts">Add one in Seller Accounts</Link>.</p>}
+                </div>
               ))}
             </div>
-          ) : <p className="text-sm text-slate-500">No active {marketplace} accounts. <Link className="text-indigo-600 hover:underline" to="/accounts">Add one in Seller Accounts</Link>.</p>}
+          ) : <p className="text-sm text-slate-500">No active seller accounts. <Link className="text-indigo-600 hover:underline" to="/accounts">Add one in Seller Accounts</Link>.</p>}
         </div>
         <div>
-          <p className="label">3. Saree category</p>
+          <p className="label">2. Saree category</p>
           {activeCategories.length ? (
             <div className="flex flex-wrap gap-2">
               {activeCategories.map((c) => <Choice key={c.id} active={categoryId === c.id} onClick={() => { setCategoryId(c.id); setResult(null) }}>{c.name}</Choice>)}
             </div>
           ) : <p className="text-sm text-slate-500"><Link className="text-indigo-600 hover:underline" to="/categories">Add a saree category</Link> first.</p>}
         </div>
-        {marketTemplates.length > 1 && (
-          <div>
-            <p className="label">Template</p>
+        {platforms.filter((m) => templatesOf(m).length > 1).map((m) => (
+          <div key={m}>
+            <p className="label">{m} template</p>
             <div className="flex flex-wrap gap-2">
-              {marketTemplates.map((t) => <Choice key={t.id} active={templateId === t.id} onClick={() => setTemplateId(t.id)}>{t.name}</Choice>)}
+              {templatesOf(m).map((t) => <Choice key={t.id} active={templateIds[m] === t.id} onClick={() => { setTemplateIds((x) => ({ ...x, [m]: t.id })); setResult(null) }}>{t.name}</Choice>)}
             </div>
           </div>
-        )}
-        {loaded && !marketTemplates.length && (
-          <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
-            No {marketplace} template yet. <Link className="font-medium underline" to="/templates">Upload it on Platform Templates</Link>.
+        ))}
+        {missingTemplate.map((m) => (
+          <p key={m} className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
+            No {m} template yet. <Link className="font-medium underline" to="/templates">Upload it on Platform Templates</Link>.
           </p>
-        )}
+        ))}
         {setupGaps.length > 0 && (
           <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
             {setupGaps.length} required detail{setupGaps.length === 1 ? ' is' : 's are'} not saved yet ({setupGaps.slice(0, 4).join(', ')}{setupGaps.length > 4 ? '…' : ''}).{' '}
@@ -301,9 +394,9 @@ export default function NewCatalogue() {
       </div>
 
       <div className="mb-3 flex items-center justify-between">
-        <h2 className="font-semibold text-slate-900">4. Sarees <span className="font-normal text-slate-500">({designs.length} design{designs.length === 1 ? '' : 's'}, {countSarees(designs)} saree{countSarees(designs) === 1 ? '' : 's'})</span></h2>
+        <h2 className="font-semibold text-slate-900">3. Sarees <span className="font-normal text-slate-500">({designs.length} design{designs.length === 1 ? '' : 's'}, {countSarees(designs)} saree{countSarees(designs) === 1 ? '' : 's'})</span></h2>
         <div className="flex items-center gap-3">
-          {template && <span className="text-xs text-slate-500">Up to {template.maxRows} per file</span>}
+          {usedTemplates.length > 0 && <span className="text-xs text-slate-500">Up to {Math.min(...usedTemplates.map((t) => t.maxRows))} per file</span>}
           <button className="inline-flex items-center gap-1.5 rounded-lg border-2 border-red-300 bg-red-50 px-3 py-1.5 text-sm font-semibold text-red-700 shadow-sm transition hover:border-red-500 hover:bg-red-100" onClick={() => setClearing(true)}><Eraser className="h-4 w-4" /> Clear form</button>
         </div>
       </div>
@@ -312,7 +405,7 @@ export default function NewCatalogue() {
         <div className="mb-4 flex gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
           <AlertTriangle className="h-5 w-5 shrink-0" />
           <div>
-            <p className="font-semibold">Nothing was made for any account.</p>
+            <p className="font-semibold">Nothing was made for any account{both ? ', on Meesho or Flipkart' : ''}.</p>
             <p>{result.duplicates.length ? `${result.duplicates.length} SKU or main photo clash${result.duplicates.length === 1 ? '' : 'es'} found across your accounts. ` : ''}Fix the parts marked in red below and press Save again.</p>
           </div>
         </div>
@@ -323,7 +416,7 @@ export default function NewCatalogue() {
       </p>
       {chosen.length > 1 && (
         <p className="mb-3 text-sm text-slate-600">
-          These sarees go to <b>{chosen.map((a) => a.storeName).join(' and ')}</b> with the same SKUs. Each account gets its own file with its own details.
+          These sarees go to <b>{chosen.map((a) => a.storeName).join(', ')}</b> with the same SKUs and photos. Each account gets its own file with its own details{hasF ? ', and each Flipkart file keeps that account\'s template name' : ''}.
         </p>
       )}
       <div className="space-y-4">
@@ -344,33 +437,59 @@ export default function NewCatalogue() {
                 )}
               </div>
 
-              <p className="mb-2 text-xs font-medium tracking-wide text-slate-500 uppercase">Same for every colour</p>
+              <p className="mb-2 text-xs font-medium tracking-wide text-slate-500 uppercase">{both ? 'Same for Meesho and Flipkart, and every colour' : 'Same for every colour'}</p>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                {askName && <div className="sm:col-span-2 lg:col-span-4"><label className="label">Product name</label><input className="input" value={dz.productName} onChange={(e) => setDesign(d, { productName: e.target.value })} placeholder="e.g. Royal Peacock Motif & Floral Border Saree" />
+                {askName && <div className="sm:col-span-2 lg:col-span-4"><label className="label">Product name {hasF && hasM && <span className="font-normal text-slate-400">(Meesho uses it; Flipkart writes its own title)</span>}</label><input className="input" value={dz.productName} onChange={(e) => setDesign(d, { productName: e.target.value })} placeholder="e.g. Royal Peacock Motif & Floral Border Saree" />
                   {many && <p className="mt-1 text-xs text-slate-500">If it names colour 1's colour, each other colour gets its own colour name here too.</p>}</div>}
-                <div><label className="label">Selling price (₹)</label><input className="input" inputMode="decimal" value={dz.price} onChange={(e) => setDesign(d, { price: e.target.value })} /></div>
-                <div><label className="label">MRP (₹)</label><input className="input" inputMode="decimal" value={dz.mrp} onChange={(e) => setDesign(d, { mrp: e.target.value })} /></div>
-                {sharedColumns.map((c) => (
-                  <div key={c.header} className={isDescriptionField(c.header) ? 'sm:col-span-2 lg:col-span-4' : ''}><label className="label">{c.hasFormula ? `${c.header} (₹)` : c.header}{c.required && <span className="text-red-500"> *</span>}</label>
-                    {isDescriptionField(c.header) ? (
-                      <>
-                        <FieldInput column={c} value={dz.extra[c.header]} onChange={(v) => setDesignExtra(d, c.header, v)}
-                          placeholder={`Write it for colour 1, e.g. “${dz.colours[0].extra.Color?.split('::')[0] || 'Navy Blue'} saree with …”`} />
-                        {many && <p className="mt-1 text-xs text-slate-500">Write it for colour 1. Each other colour gets the same text with its own saree and blouse colour names in place of colour 1's.</p>}
-                      </>
-                    ) : c.hasFormula ? (
-                      // Typed per design; left empty, the template works it out (Meesho: selling price - 28).
-                      <input className="input" inputMode="decimal" value={dz.extra[c.header] || ''}
-                        placeholder={Number(dz.price) > 28 ? `Auto: ${Number(dz.price) - 28}` : 'Auto'}
-                        onChange={(e) => setDesignExtra(d, c.header, e.target.value)} />
-                    ) : (
-                      <FieldInput compact column={c} value={dz.extra[c.header]} onChange={(v) => setDesignExtra(d, c.header, v)} />
-                    )}
-                  </div>
+                {!both && <>
+                  <div><label className="label">Selling price (₹)</label><input className="input" inputMode="decimal" value={dz.price} onChange={(e) => setDesign(d, { price: e.target.value })} /></div>
+                  <div><label className="label">MRP (₹)</label><input className="input" inputMode="decimal" value={dz.mrp} onChange={(e) => setDesign(d, { mrp: e.target.value })} /></div>
+                </>}
+                {sharedDesignFields.map((f) => (
+                  <PlatformField key={f.key} field={f} extra={dz.extra} onExtra={(extra) => setDesign(d, { extra })} price={dz.price} colourName={dz.colours[0].extra.Color?.split('::')[0]} many={many} />
                 ))}
               </div>
-              {marketplace === 'Flipkart' && (
-                <SettlementPanel price={dz.price} fees={fees} onUsePrice={(p) => setDesign(d, { price: String(p) })} onEditFees={() => setFeesOpen(true)} />
+              {both && (
+                <div className="mt-4 grid gap-3 md:grid-cols-2">
+                  <div className="rounded-xl border border-fuchsia-100 bg-fuchsia-50/30 p-3">
+                    <p className="mb-2"><MarketplaceTag marketplace="Meesho" /></p>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div><label className="label">Selling price (₹)</label><input className="input" inputMode="decimal" value={dz.price} onChange={(e) => setDesign(d, { price: e.target.value })} /></div>
+                      <div><label className="label">MRP (₹)</label><input className="input" inputMode="decimal" value={dz.mrp} onChange={(e) => setDesign(d, { mrp: e.target.value })} /></div>
+                    </div>
+                  </div>
+                  <div className="rounded-xl border border-blue-100 bg-blue-50/30 p-3">
+                    <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                      <MarketplaceTag marketplace="Flipkart" />
+                      <label className="inline-flex items-center gap-2 text-sm text-slate-600">
+                        <input type="checkbox" className="h-4 w-4 accent-indigo-600" checked={dz.fSame !== false}
+                          onChange={(e) => setDesign(d, e.target.checked ? { fSame: true } : { fSame: false, fPrice: dz.fPrice || dz.price, fMrp: dz.fMrp || dz.mrp })} /> Same as Meesho
+                      </label>
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div><label className="label">Selling price (₹)</label><input className="input disabled:bg-slate-50 disabled:text-slate-500" inputMode="decimal" disabled={dz.fSame !== false} value={flipkartPrice(dz, true).price ?? ''} onChange={(e) => setDesign(d, { fPrice: e.target.value })} /></div>
+                      <div><label className="label">MRP (₹)</label><input className="input disabled:bg-slate-50 disabled:text-slate-500" inputMode="decimal" disabled={dz.fSame !== false} value={flipkartPrice(dz, true).mrp ?? ''} onChange={(e) => setDesign(d, { fMrp: e.target.value })} /></div>
+                    </div>
+                  </div>
+                </div>
+              )}
+              {hasF && (
+                <SettlementPanel price={flipkartPrice(dz, both).price} fees={fees} onEditFees={() => setFeesOpen(true)}
+                  onUsePrice={(p) => setDesign(d, both ? { fSame: false, fPrice: String(p), fMrp: dz.fMrp || dz.mrp } : { price: String(p) })} />
+              )}
+              {PLATFORMS.some((m) => onlyDesignFields[m].length > 0) && (
+                <div className={`mt-4 grid gap-3 ${both ? 'lg:grid-cols-2' : ''}`}>
+                  {PLATFORMS.filter((m) => onlyDesignFields[m].length > 0).map((m) => (
+                    <div key={m} className={`rounded-xl border p-3 ${m === 'Flipkart' ? 'border-blue-100' : 'border-fuchsia-100'}`}>
+                      {both && <p className="mb-2 flex items-center gap-2 text-sm font-semibold text-slate-700"><MarketplaceTag marketplace={m} /> only</p>}
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        {onlyDesignFields[m].map((f) => (
+                          <PlatformField key={f.key} field={f} extra={dz.extra} onExtra={(extra) => setDesign(d, { extra })} price={dz.price} colourName={dz.colours[0].extra.Color?.split('::')[0]} many={many} />
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
               )}
               {shared.length > 0 && (
                 <ul className="mt-3 space-y-1 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
@@ -391,9 +510,10 @@ export default function NewCatalogue() {
                         <div className="grid flex-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                           <div><label className="label">SKU</label><input className="input" value={cz.sku} maxLength={skuLimit || undefined} onChange={(e) => setColour(d, c, { sku: e.target.value })}
                             placeholder={c > 0 && dz.colours[0].sku ? `e.g. ${dz.colours[0].sku} - RED` : 'e.g. NEW MORLO - BLUE 004'} /></div>
-                          {colourColumns.map((col) => (
-                            <div key={col.header}><label className="label">{col.header}{col.required && <span className="text-red-500"> *</span>}</label>
-                              <FieldInput compact column={col} value={cz.extra[col.header]} onChange={(v) => setColourExtra(d, c, col.header, v)} />
+                          {colourFields.map((f) => (
+                            <div key={f.key}>
+                              <PlatformField field={both && f.links.length === 1 ? { ...f, column: { ...f.column, header: `${f.column.header} (${f.links[0].platform} only)` } } : f}
+                                extra={cz.extra} onExtra={(extra) => setColour(d, c, { extra })} />
                             </div>
                           ))}
                         </div>
@@ -404,7 +524,7 @@ export default function NewCatalogue() {
                         )}
                       </div>
                       <div className={`mt-3 ${many ? 'sm:pl-9' : ''}`}>
-                        <p className="label">Photos <span className="font-normal text-slate-400">({cz.images.length}/{imageSlots}, the first is the main photo. Only the SKU and the main photo are checked for duplicates)</span></p>
+                        <p className="label">Photos <span className="font-normal text-slate-400">({cz.images.length}/{imageSlots}, the first is the main photo{fewerPhotos ? `. ${fewerPhotos[0]} takes the first ${fewerPhotos[1]}` : ''}. Only the SKU and the main photo are checked for duplicates)</span></p>
                         <div className="flex flex-wrap items-center gap-2">
                           {cz.images.map((url, k) => (
                             <div key={url + k} className="relative h-20 w-16 overflow-hidden rounded-lg border border-slate-200 bg-slate-50">
@@ -438,9 +558,9 @@ export default function NewCatalogue() {
                           <span className="font-medium text-slate-600">Product name for this colour:</span> {swapColourNames(dz.productName, dz.colours[0].extra, cz.extra)}
                         </p>
                       )}
-                      {c > 0 && descriptionColumn && dz.extra[descriptionColumn.header] && (
+                      {c > 0 && descriptionField && fieldValue(descriptionField, dz.extra) && (
                         <p className={`mt-1 line-clamp-2 text-xs text-slate-500 ${many ? 'sm:pl-9' : ''}`}>
-                          <span className="font-medium text-slate-600">{descriptionColumn.header} for this colour:</span> {swapColourNames(dz.extra[descriptionColumn.header], dz.colours[0].extra, cz.extra)}
+                          <span className="font-medium text-slate-600">{descriptionField.column.header} for this colour:</span> {swapColourNames(fieldValue(descriptionField, dz.extra), dz.colours[0].extra, cz.extra)}
                         </p>
                       )}
                       {issues.length > 0 && (
@@ -468,7 +588,7 @@ export default function NewCatalogue() {
             <div>
               <p className="font-semibold">Check these match the {category.name} fabric</p>
               <p>
-                {category.name} has no value of its own for {gaps.defaults.map((g) => `${g.field} (using ${g.value})`).join(', ')}.
+                {category.name} has no value of its own for {gaps.defaults.map((g) => `${both ? `${g.platform} ` : ''}${g.field} (using ${g.value})`).join(', ')}.
                 {' '}A cotton, silk or art silk saree usually needs a different HSN, weight and purity. Check the HSN on your supplier's invoice, then{' '}
                 <Link className="font-medium underline" to="/templates">set it for {category.name} on Platform Templates → Category details</Link>.
               </p>
@@ -479,9 +599,9 @@ export default function NewCatalogue() {
               <p className="font-semibold">Recommended details still empty</p>
               <p className="mb-1">They're optional, so you can still save. Buyers filter by them, so filling them helps your sarees show up in more searches.</p>
               <ul className="space-y-0.5">
-                {gapGroups.map(([where, fields]) => (
-                  <li key={where}>
-                    • <b>{where === 'category' ? `${category.name} category` : where === 'every listing' ? 'Same for every listing' : /^designs? /.test(where) ? where.charAt(0).toUpperCase() + where.slice(1) : where}</b>: {fields.join(', ')}
+                {gapGroups.map(({ platform, where, fields }) => (
+                  <li key={`${platform}|${where}`}>
+                    • <b>{both ? `${platform}, ` : ''}{where === 'category' ? `${category.name} category` : where === 'every listing' ? 'Same for every listing' : /^designs? /.test(where) ? where.charAt(0).toUpperCase() + where.slice(1) : where}</b>: {fields.join(', ')}
                     {!/^designs? /.test(where) ? <> (<Link className="underline" to="/templates">fill in on Platform Templates</Link>)</> : null}
                   </li>
                 ))}
@@ -494,7 +614,7 @@ export default function NewCatalogue() {
       <div className="fixed right-0 bottom-0 left-0 z-30 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur lg:left-64">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
           <p className="text-sm text-slate-500">
-            {ready ? <>Save checks every SKU and photo against <b>all your accounts</b> and each other. If all is clear, you get one {marketplace} file per account{chosen.length > 1 ? ' (in one zip)' : ''}.</> : 'Choose the platform, account(s) and category above.'}
+            {ready ? <>Save checks every SKU and photo against <b>all your accounts</b> and each other. If all is clear, you get one file per account: {platforms.map((m) => `${chosenBy[m].length} ${m}`).join(' and ')}{chosen.length > 1 ? ' (in one zip)' : ''}.</> : 'Tick at least one seller account and choose the category above.'}
           </p>
           <button className="btn-primary" onClick={save} disabled={saving || !ready}>
             {saving ? <Spinner className="h-4 w-4 text-white" /> : <CheckCircle2 className="h-4 w-4" />} {saving ? 'Checking…' : 'Save & download'}
@@ -527,7 +647,7 @@ export default function NewCatalogue() {
 
       <ConfirmDialog open={clearing} onClose={() => setClearing(false)} danger title="Clear the form?" confirmLabel="Clear form"
         onConfirm={() => { setDesigns(() => [blankDesign()]); setClearing(false); toast('Form cleared.') }}
-        message="This removes every design, colour, name, description and photo typed below, so you can start fresh. Your platform, account and category stay chosen. Files already made are not touched." />
+        message="This removes every design, colour, name, description and photo typed below, so you can start fresh. Your accounts and category stay chosen. Files already made are not touched." />
 
       <ConfirmDialog open={Boolean(removing)} onClose={() => setRemoving(null)} onConfirm={removeBatch} danger title="Delete this catalogue?" confirmLabel="Delete"
         message={`Only do this if ${removing?.batchCode} was NOT uploaded (for example the marketplace rejected the file). Its SKUs become free to use again.`} />

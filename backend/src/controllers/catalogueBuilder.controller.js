@@ -204,21 +204,29 @@ export async function generateAll(req, res) {
       duplicates,
     })
   }
-  const template = contexts[0].template
-  // Build every file first, so a problem with one account makes nothing at all.
-  const files = []
-  const sources = []
+  const built = await buildFilesFor(req.body, contexts)
+  res.status(201).json({ batches: await saveBatches(req.body, built, req.user) })
+}
+
+// Every account's file for one platform, built before anything is saved, so a problem with one account
+// makes nothing at all. The file-making itself is the same as for one account (loadContext + buildFile).
+async function buildFilesFor(body, contexts) {
+  const built = []
   for (const { account } of contexts) {
-    const ctx = await loadContext({ templateId: req.body.templateId, categoryId: req.body.categoryId, accountId: account._id }, { withFile: true })
-    sources.push(ctx.source)
+    const ctx = await loadContext({ templateId: body.templateId, categoryId: body.categoryId, accountId: account._id }, { withFile: true })
     try {
-      files.push(await buildFile(ctx.effective, ctx.source.file, ctx.sources, req.body.rows))
+      built.push({ ctx, file: await buildFile(ctx.effective, ctx.source.file, ctx.sources, body.rows) })
     } catch (err) {
       throw ApiError.badRequest(`${ctx.account.label}: ${err.message}`)
     }
   }
+  return built
+}
+
+// Saves one catalogue per account (file + its SKUs recorded on the account) and returns them for the screen.
+async function saveBatches(body, built, user) {
   const batches = []
-  for (const [i, { account, category }] of contexts.entries()) {
+  for (const { ctx: { template, account, category, source }, file } of built) {
     const batchCode = `NC-${await nextSequence('catalogue-batch', 3000)}`
     const batch = await CatalogueBatch.create({
       batchCode,
@@ -226,17 +234,75 @@ export async function generateAll(req, res) {
       account: account._id,
       category: category._id,
       template: template._id,
-      rows: req.body.rows.map(({ where: _where, ...r }) => ({ ...r, skuKey: skuKey(r.sku), extra: toMap(r.extra) })),
+      rows: body.rows.map(({ where: _where, ...r }) => ({ ...r, skuKey: skuKey(r.sku), extra: toMap(r.extra) })),
       fileName: `${safeName(`${batchCode} ${account.label} ${category.name}`)}.xlsx`,
-      downloadName: marketplaceFileName(template.marketplace, sources[i].fileName, null),
-      file: files[i],
-      createdBy: req.user._id,
+      downloadName: marketplaceFileName(template.marketplace, source.fileName, null),
+      file,
+      createdBy: user._id,
     })
     await AccountCatalogue.insertMany(
-      req.body.rows.map((r) => ({ account: account._id, marketplace: account.marketplace, sellerSku: r.sku, sellerSkuKey: skuKey(r.sku), title: r.productName || null, status: 'Pending', source: 'app' })),
+      body.rows.map((r) => ({ account: account._id, marketplace: account.marketplace, sellerSku: r.sku, sellerSkuKey: skuKey(r.sku), title: r.productName || null, status: 'Pending', source: 'app' })),
     )
     batches.push(serializeBatch(batch, { account, category, template }))
   }
+  return batches
+}
+
+// ---- Meesho and Flipkart together --------------------------------------------------------------------
+// body: { categoryId, groups: [{ templateId, accountIds, rows }] }, one group per platform. The sarees are
+// typed once on the screen; each group carries them as that platform's rows (its own prices and fields),
+// in the same order, so row i is the same saree in every group.
+// Each group is checked and its files are made exactly as "several accounts of one platform" does
+// (generate-all). The same saree going to Meesho and to Flipkart is not a clash (one SKU per saree across
+// platforms). Any problem in any group blocks everything: nothing is made for any account.
+
+async function runChecksMulti(body) {
+  const groups = []
+  for (const g of body.groups) groups.push({ body: { ...g, categoryId: body.categoryId }, ...(await runChecksAll({ ...g, categoryId: body.categoryId })) })
+  const markets = groups.map((g) => g.contexts[0].template.marketplace)
+  if (new Set(markets).size !== markets.length) throw ApiError.badRequest('Choose one template per platform.')
+  const many = groups.length > 1
+  const seen = new Set()
+  const problems = []
+  const duplicates = []
+  groups.forEach((g, i) => {
+    for (const p of g.problems) {
+      // Say which platform a problem is on; a missing account detail already names its account.
+      const message = many && p.source !== 'account' ? `${markets[i]}: ${p.message}` : p.message
+      const key = `p|${p.row}|${p.field}|${message}`
+      if (!seen.has(key)) { seen.add(key); problems.push({ ...p, message, marketplace: markets[i] }) }
+    }
+    for (const d of g.duplicates) {
+      // A clash inside the list (same SKU or photo twice) shows up once for each platform: report it once.
+      const key = `d|${d.row}|${d.message}`
+      if (!seen.has(key)) { seen.add(key); duplicates.push({ ...d, marketplace: markets[i] }) }
+    }
+  })
+  duplicates.sort((a, b) => a.row - b.row)
+  return { groups, problems, duplicates, ok: problems.length === 0 && duplicates.length === 0 }
+}
+
+// POST /api/catalogue-builder/check-multi
+export async function checkMulti(req, res) {
+  const { problems, duplicates, ok } = await runChecksMulti(req.body)
+  res.json({ ok, problems, duplicates })
+}
+
+// POST /api/catalogue-builder/generate-multi
+export async function generateMulti(req, res) {
+  const { groups, problems, duplicates, ok } = await runChecksMulti(req.body)
+  if (!ok) {
+    return res.status(409).json({
+      error: { message: duplicates.length ? 'Some SKUs or photos already exist. Nothing was made for any account; fix them and save again.' : 'Some details are missing or not allowed. Nothing was made.' },
+      problems,
+      duplicates,
+    })
+  }
+  // Every file of every platform first; only then save any of them.
+  const built = []
+  for (const g of groups) built.push(await buildFilesFor(g.body, g.contexts))
+  const batches = []
+  for (const [i, g] of groups.entries()) batches.push(...(await saveBatches(g.body, built[i], req.user)))
   res.status(201).json({ batches })
 }
 

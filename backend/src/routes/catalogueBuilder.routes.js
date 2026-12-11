@@ -7,7 +7,7 @@ import ApiError from '../utils/ApiError.js'
 import * as builder from '../controllers/catalogueBuilder.controller.js'
 import * as photoHosting from '../controllers/photoHosting.controller.js'
 import * as flipkartFees from '../controllers/flipkartFees.controller.js'
-import { builderSchema, builderAllSchema, cloudinarySchema, flipkartFeesSchema } from '../validators/builder.schemas.js'
+import { builderSchema, builderAllSchema, builderMultiSchema, cloudinarySchema, flipkartFeesSchema } from '../validators/builder.schemas.js'
 
 export const builderRouter = Router()
 builderRouter.use(requireAuth)
@@ -17,6 +17,8 @@ builderRouter.post('/generate', validate({ body: builderSchema }), builder.gener
 builderRouter.post('/images', uploadImages, builder.uploadImages)
 builderRouter.post('/check-all', validate({ body: builderAllSchema }), builder.checkAll)
 builderRouter.post('/generate-all', validate({ body: builderAllSchema }), builder.generateAll)
+builderRouter.post('/check-multi', validate({ body: builderMultiSchema }), builder.checkMulti)
+builderRouter.post('/generate-multi', validate({ body: builderMultiSchema }), builder.generateMulti)
 builderRouter.get('/batches', builder.listBatches)
 builderRouter.get('/batches/zip', builder.downloadZip)
 builderRouter.get('/batches/:id/file', builder.downloadBatch)

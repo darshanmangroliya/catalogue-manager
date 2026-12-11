@@ -1,0 +1,178 @@
+// New Catalogue with Meesho and Flipkart accounts together (generate-multi).
+// The files must stay exactly what the separate flow (generate-all, one platform at a time) makes, because
+// those files are known to upload on Meesho and Flipkart. So every test here makes the same catalogue both
+// ways and compares the files part by part (every sheet, style and setting inside the .xlsx).
+import { test, before, after, beforeEach } from 'node:test'
+import assert from 'node:assert/strict'
+import request from 'supertest'
+import JSZip from 'jszip'
+import { startTestApp, stopTestApp, clearDB, owner } from './helpers.js'
+import { meeshoTemplate, meeshoOnceValues, accountValues, categoryValues, saree } from './fixtures/meeshoTemplate.js'
+import { flipkartTemplate, flipkartAccountValues, flipkartCategoryValues } from './fixtures/flipkartTemplate.js'
+
+let app
+let agent
+before(async () => { app = await startTestApp() })
+after(stopTestApp)
+beforeEach(async () => {
+  await clearDB()
+  agent = request.agent(app)
+  await agent.post('/api/auth/setup').send(owner)
+})
+
+const account = (marketplace, n) => ({ marketplace, storeName: `${marketplace} Store ${n}`, sellerId: `${marketplace[0]}-${n}`, email: `${marketplace.toLowerCase()}${n}@example.com` })
+const binary = (res, cb) => {
+  const chunks = []
+  res.on('data', (c) => chunks.push(c))
+  res.on('end', () => cb(null, Buffer.concat(chunks)))
+}
+
+// Two Meesho accounts, two Flipkart accounts (the second with its own copy of the template, as Flipkart gives
+// each seller a file with its seller ID in the name), both templates, and one category set up for both.
+async function setup() {
+  const [m1, m2, f1, f2] = []
+    .concat(await Promise.all([account('Meesho', 1), account('Meesho', 2), account('Flipkart', 1), account('Flipkart', 2)].map((a) => agent.post('/api/accounts').send(a))))
+    .map((r) => r.body.account)
+  const mt = (await agent.post('/api/templates').attach('file', await meeshoTemplate(), 'Sarees-10003-MeeshoTemplate.xlsx')).body.template
+  await agent.patch(`/api/templates/${mt.id}`).send({ columns: Object.entries(meeshoOnceValues).map(([header, fixedValue]) => ({ header, fixedValue })) })
+  for (const a of [m1, m2]) assert.equal((await agent.put(`/api/templates/${mt.id}/accounts/${a.id}`).send({ values: accountValues })).status, 200)
+
+  const ft = (await agent.post('/api/templates').attach('file', await flipkartTemplate(), 'C_sari_aaaa1111_1012-1720FK_REQ1.xls')).body.template
+  const fixed = { Stock: '5', 'Weight (KG)': '0.6', 'Sari Length': '5.5 m', 'Blouse Piece Type': 'Unstitched' }
+  assert.equal((await agent.patch(`/api/templates/${ft.id}`).send({ columns: Object.entries(fixed).map(([header, fixedValue]) => ({ header, fixedValue })) })).status, 200)
+  assert.equal((await agent.put(`/api/templates/${ft.id}/accounts/${f1.id}`).send({ values: flipkartAccountValues })).status, 200)
+  assert.equal((await agent.put(`/api/templates/${ft.id}/accounts/${f2.id}`).send({ values: { ...flipkartAccountValues, Brand: 'Luxaro' } })).status, 200)
+  assert.equal((await agent.put(`/api/templates/${ft.id}/accounts/${f2.id}/file`).attach('file', await flipkartTemplate(), 'C_sari_bbbb2222_1012-1730FK_REQ2.xls')).status, 200)
+
+  const cat = (await agent.get('/api/saree-categories')).body.categories.find((c) => c.name === 'Jamdani')
+  assert.equal((await agent.put(`/api/templates/${mt.id}/categories/${cat.id}`).send({ values: categoryValues })).status, 200)
+  // Purity is per category: Jamdani is a blend.
+  assert.equal((await agent.put(`/api/templates/${ft.id}/categories/${cat.id}`).send({ values: { ...flipkartCategoryValues, 'Sari Purity': 'Blend' } })).status, 200)
+  return { m1, m2, f1, f2, mt, ft, cat }
+}
+
+// The same two sarees (two colours of one design) as each platform's rows: same SKUs and photos, the platform's own price.
+const SKUS = ['JAM WEAVE - BLUE 001', 'JAM WEAVE - RED 001']
+const photos = (i) => [`https://res.cloudinary.com/demo/image/upload/catalogue-manager/jam${i}a.jpg`, `https://res.cloudinary.com/demo/image/upload/catalogue-manager/jam${i}b.jpg`]
+const meeshoRows = () => SKUS.map((sku, i) => ({ ...saree(i + 1, { Color: ['Blue', 'Red'][i], 'Product Description': `${['Blue', 'Red'][i]} jamdani saree.` }), sku, images: photos(i), group: SKUS[0], where: `design 1, colour ${i + 1}` }))
+const flipkartRows = () => SKUS.map((sku, i) => ({ sku, productName: '', price: 949, mrp: 2499, images: photos(i), extra: { Color: ['Blue', 'Red'][i], Description: `${['Blue', 'Red'][i]} jamdani saree.` }, group: SKUS[0], where: `design 1, colour ${i + 1}` }))
+
+async function filesOf(batches) {
+  const out = {}
+  for (const b of batches) {
+    const res = await agent.get(`/api/catalogue-builder/batches/${b.id}/file`).buffer(true).parse(binary)
+    assert.equal(res.status, 200)
+    const zip = await JSZip.loadAsync(res.body)
+    const parts = {}
+    for (const name of Object.keys(zip.files).sort()) if (!zip.files[name].dir) parts[name] = await zip.files[name].async('string')
+    out[b.account.id] = { parts, downloadName: b.downloadName, marketplace: b.marketplace, rows: b.rows, disposition: res.headers['content-disposition'] }
+  }
+  return out
+}
+
+async function removeAll(batches) {
+  for (const b of batches) assert.equal((await agent.delete(`/api/catalogue-builder/batches/${b.id}`)).status, 200)
+}
+
+test('Meesho and Flipkart together make exactly the files the separate flow makes, for every account', async () => {
+  const { m1, m2, f1, f2, mt, ft, cat } = await setup()
+
+  // Today's flow: Meesho first, then Flipkart, one platform at a time.
+  const sepM = await agent.post('/api/catalogue-builder/generate-all').send({ templateId: mt.id, categoryId: cat.id, accountIds: [m1.id, m2.id], rows: meeshoRows() })
+  assert.equal(sepM.status, 201, JSON.stringify(sepM.body))
+  const sepF = await agent.post('/api/catalogue-builder/generate-all').send({ templateId: ft.id, categoryId: cat.id, accountIds: [f1.id, f2.id], rows: flipkartRows() })
+  assert.equal(sepF.status, 201, JSON.stringify(sepF.body))
+  const separate = await filesOf([...sepM.body.batches, ...sepF.body.batches])
+  // Deleting them (as if not uploaded) frees the SKUs and photos for the second run.
+  await removeAll([...sepM.body.batches, ...sepF.body.batches])
+
+  // The merged form: one Save for all four accounts.
+  const body = { categoryId: cat.id, groups: [{ templateId: mt.id, accountIds: [m1.id, m2.id], rows: meeshoRows() }, { templateId: ft.id, accountIds: [f1.id, f2.id], rows: flipkartRows() }] }
+  const check = await agent.post('/api/catalogue-builder/check-multi').send(body)
+  assert.equal(check.body.ok, true, JSON.stringify(check.body))
+  const multi = await agent.post('/api/catalogue-builder/generate-multi').send(body)
+  assert.equal(multi.status, 201, JSON.stringify(multi.body))
+  assert.deepEqual(multi.body.batches.map((b) => [b.marketplace, b.account.id]), [['Meesho', m1.id], ['Meesho', m2.id], ['Flipkart', f1.id], ['Flipkart', f2.id]])
+  const merged = await filesOf(multi.body.batches)
+
+  for (const a of [m1, m2, f1, f2]) {
+    const was = separate[a.id]
+    const now = merged[a.id]
+    assert.ok(was && now, `a file for ${a.storeName}`)
+    assert.deepEqual(Object.keys(now.parts), Object.keys(was.parts), `${a.storeName}: same parts in the .xlsx`)
+    for (const part of Object.keys(was.parts)) assert.equal(now.parts[part], was.parts[part], `${a.storeName}: ${part} is identical`)
+    // Only the catalogue number (NC-…) in a Meesho file's name is new; everything else is the same.
+    const code = (s) => s.replace(/NC-\d+/g, 'NC-#')
+    assert.equal(code(now.downloadName), code(was.downloadName), `${a.storeName}: same download name`)
+    assert.equal(code(now.disposition), code(was.disposition), `${a.storeName}: downloads under the same name`)
+    assert.deepEqual(now.rows, was.rows, `${a.storeName}: same rows saved`)
+  }
+
+  // Flipkart files still download under each account's own template name; Meesho keeps the app's name.
+  assert.equal(merged[f1.id].downloadName, 'C_sari_aaaa1111_1012-1720FK_REQ1.xls')
+  assert.equal(merged[f2.id].downloadName, 'C_sari_bbbb2222_1012-1730FK_REQ2.xls')
+  assert.match(merged[m1.id].downloadName, /^NC-\d+-Meesho-Store-1-Jamdani\.xlsx$/)
+  // Each Flipkart file has its own account's Brand, and the category's purity.
+  const sheetOf = (id) => Object.entries(merged[id].parts).find(([n, x]) => n.startsWith('xl/worksheets/') && x.includes('JAM WEAVE - BLUE 001'))[1]
+  assert.ok(sheetOf(f1.id).includes('>Trendsphere<'))
+  assert.ok(sheetOf(f2.id).includes('>Luxaro<'))
+  assert.ok(sheetOf(f2.id).includes('>Blend<'))
+
+  // All four come down in one zip, each Flipkart file in its own folder under its template name.
+  const zip = await agent.get(`/api/catalogue-builder/batches/zip?ids=${multi.body.batches.map((b) => b.id).join(',')}`).buffer(true).parse(binary)
+  assert.equal(zip.status, 200)
+  const names = Object.keys((await JSZip.loadAsync(zip.body)).files).filter((n) => !n.endsWith('/'))
+  assert.equal(names.length, 4)
+  assert.equal(names.filter((n) => n.endsWith('C_sari_aaaa1111_1012-1720FK_REQ1.xls')).length, 1)
+  assert.equal(names.filter((n) => n.endsWith('C_sari_bbbb2222_1012-1730FK_REQ2.xls')).length, 1)
+
+  // Afterwards the SKUs exist on both platforms: neither can make them again.
+  const again = await agent.post('/api/catalogue-builder/check-multi').send(body)
+  assert.equal(again.body.ok, false)
+  assert.deepEqual([...new Set(again.body.duplicates.map((d) => d.marketplace))].sort(), ['Flipkart', 'Meesho'])
+})
+
+test('a problem on either platform blocks everything, and says which platform it is on', async () => {
+  const { m1, f1, f2, mt, ft, cat } = await setup()
+  const groups = (fRows) => [{ templateId: mt.id, accountIds: [m1.id], rows: meeshoRows() }, { templateId: ft.id, accountIds: [f1.id, f2.id], rows: fRows }]
+
+  // A Flipkart price in paise (Flipkart takes whole rupees) blocks the Meesho file too.
+  const bad = flipkartRows().map((r, i) => (i === 1 ? { ...r, price: 949.5 } : r))
+  let res = await agent.post('/api/catalogue-builder/generate-multi').send({ categoryId: cat.id, groups: groups(bad) })
+  assert.equal(res.status, 409)
+  assert.ok(res.body.problems.some((p) => p.row === 1 && p.marketplace === 'Flipkart' && p.message.startsWith('Flipkart: ')), JSON.stringify(res.body.problems))
+  assert.equal((await agent.get('/api/catalogue-builder/batches')).body.batches.length, 0)
+
+  // A missing account detail names the account, not the platform.
+  await agent.put(`/api/templates/${ft.id}/accounts/${f2.id}`).send({ values: { Brand: '' } })
+  res = await agent.post('/api/catalogue-builder/check-multi').send({ categoryId: cat.id, groups: groups(flipkartRows()) })
+  assert.ok(res.body.problems.some((p) => p.message.startsWith('Flipkart Store 2: Brand')), JSON.stringify(res.body.problems))
+  await agent.put(`/api/templates/${ft.id}/accounts/${f2.id}`).send({ values: { ...flipkartAccountValues, Brand: 'Luxaro' } })
+
+  // The same SKU twice in the list is one clash, reported once (not once per platform).
+  const twice = (rows) => rows.map((r) => ({ ...r, sku: SKUS[0] }))
+  res = await agent.post('/api/catalogue-builder/check-multi').send({ categoryId: cat.id, groups: [{ templateId: mt.id, accountIds: [m1.id], rows: twice(meeshoRows()) }, { templateId: ft.id, accountIds: [f1.id], rows: twice(flipkartRows()) }] })
+  assert.equal(res.body.duplicates.filter((d) => d.kind === 'sku').length, 1)
+
+  // A SKU already imported on any account blocks both platforms.
+  const AccountCatalogue = (await import('../src/models/AccountCatalogue.js')).default
+  await AccountCatalogue.create({ account: f1.id, marketplace: 'Flipkart', sellerSku: SKUS[1], source: 'imported' })
+  res = await agent.post('/api/catalogue-builder/generate-multi').send({ categoryId: cat.id, groups: groups(flipkartRows()) })
+  assert.equal(res.status, 409)
+  assert.ok(res.body.duplicates.some((d) => d.row === 1 && d.kind === 'sku'))
+  assert.equal((await agent.get('/api/catalogue-builder/batches')).body.batches.length, 0)
+})
+
+test('the request must have one template per platform, and the same sarees for each', async () => {
+  const { m1, m2, f1, mt, ft, cat } = await setup()
+  // Two Meesho groups.
+  assert.equal((await agent.post('/api/catalogue-builder/check-multi').send({ categoryId: cat.id, groups: [{ templateId: mt.id, accountIds: [m1.id], rows: meeshoRows() }, { templateId: mt.id, accountIds: [m2.id], rows: meeshoRows() }] })).status, 400)
+  // A different number of sarees per platform.
+  assert.equal((await agent.post('/api/catalogue-builder/check-multi').send({ categoryId: cat.id, groups: [{ templateId: mt.id, accountIds: [m1.id], rows: meeshoRows() }, { templateId: ft.id, accountIds: [f1.id], rows: flipkartRows().slice(0, 1) }] })).status, 400)
+  // A Flipkart account in the Meesho group.
+  assert.equal((await agent.post('/api/catalogue-builder/check-multi').send({ categoryId: cat.id, groups: [{ templateId: mt.id, accountIds: [m1.id, f1.id], rows: meeshoRows() }] })).status, 400)
+  // One platform alone works like before.
+  const one = await agent.post('/api/catalogue-builder/generate-multi').send({ categoryId: cat.id, groups: [{ templateId: ft.id, accountIds: [f1.id], rows: flipkartRows() }] })
+  assert.equal(one.status, 201, JSON.stringify(one.body))
+  assert.equal(one.body.batches.length, 1)
+})

@@ -65,7 +65,7 @@ A new user should set up once (about an hour), then use New Catalogue for every 
 
 ### Every new saree (daily work)
 
-1. **New Catalogue**: choose the platform, tick one or more accounts of that platform, and choose the saree category.
+1. **New Catalogue**: tick the Meesho and/or Flipkart accounts the sarees go to, and choose the saree category.
 2. Type the design once (name, prices, description), then add each colour (SKU, colours, photos).
 3. Press **Save & download**. If anything is marked red, fix it and press Save again.
 4. Upload the downloaded file in the Meesho Supplier Panel or Flipkart Seller Hub.
@@ -447,32 +447,32 @@ This page only lists catalogues from the older form. For sarees typed on New Cat
 
 ### 7.1 Step by step
 
-1. **Platform**: press **Meesho** or **Flipkart**.
-2. **Seller accounts**: tick one or more active accounts of that platform, for example Meesho 1 and Meesho 2. The same sarees, with the same SKUs, go into a separate file for each account, each with that account's own details.
-3. **Saree category**: press one, for example *Jamdani*.
-4. If the platform has more than one template, pick the **Template**.
-5. Read any amber notes before typing:
+1. **Seller accounts**: tick any active Meesho and Flipkart accounts together, for example both Meesho accounts and both Flipkart accounts. The same sarees, with the same SKUs and photos, go into a separate file for each account, each with that account's own details. Under each Flipkart account you see the template file it uses.
+2. **Saree category**: press one, for example *Jamdani*.
+3. If a platform has more than one template, pick its **template**.
+4. Read any amber notes before typing:
    - *No Meesho template yet*: upload it on Platform Templates.
    - *N required details are not saved yet*: the note names them and links to Platform Templates.
    - *Add your Cloudinary keys in Settings*: until then use **Paste link** for photos.
-6. **Sarees**: fill **Design 1**. Under *Same for every colour* type:
-   - **Product name** (Meesho only; Flipkart writes its own title);
-   - **Selling price (₹)** and **MRP (₹)**;
-   - the template's other per-saree fields, such as the description. On Meesho, *Wrong/Defective Returns Price* fills itself as selling price minus ₹28 when left empty.
-7. Under *SKU, colour and photos* type the **SKU** (Flipkart allows up to 64 characters), the saree colour and blouse colour fields, and add photos:
+5. **Sarees**: fill **Design 1**. Under *Same for every colour* (with both platforms ticked: *Same for Meesho and Flipkart, and every colour*) type:
+   - **Product name** (Meesho uses it; Flipkart writes its own title);
+   - **Selling price (₹)** and **MRP (₹)**. With both platforms ticked there is a Meesho price box and a Flipkart price box. The Flipkart price is the same as Meesho's until you untick **Same as Meesho**; the bank settlement estimate under it uses the Flipkart price;
+   - fields both templates have, such as the description, typed once for both;
+   - fields only one platform has, in their own **Meesho only** and **Flipkart only** boxes. On Meesho, *Wrong/Defective Returns Price* fills itself as selling price minus ₹28 when left empty.
+6. Under *SKU, colour and photos* type the **SKU** (Flipkart allows up to 64 characters), the saree colour and blouse colour fields (a field only one platform has says so, e.g. *Brand Color (Flipkart only)*), and add photos. If a colour you pick is not in one platform's list, a small amber box asks for that platform's own value:
    - **Add photos** uploads to your Cloudinary account (JPEG, PNG or WEBP);
    - **Paste link** adds an https image link;
-   - the first photo is the main photo; the number of photo slots follows the template (Flipkart takes up to 8);
+   - the first photo is the main photo; the number of photo slots follows the template (Flipkart takes up to 8). With both platforms ticked you can add as many as the bigger template takes, and the other gets the first ones;
    - the cross on a photo removes it.
-8. Same design in another colour? Press **Add another colour of this design** and type only its SKU, colours and photos. The product name and description are copied with the colour names swapped (shown under the colour as a preview).
-9. Another saree? Press **Add another design**.
-10. Optional: **Make photo listings** (shown when a saree has 2 or more photos) adds the same saree again once per other photo, each with that photo first and the next SKU number (… 001 → 002, 003). Each has a different main photo, so each passes the duplicate check.
-11. Press **Save & download** in the bar at the bottom.
-12. If anything is wrong, a red box says *Nothing was made for any account*, the affected designs and colours are outlined in red, and each problem is listed under them (⛔ for a duplicate). Fix them and press Save again.
-13. If all is clear, the file downloads: one .xlsx for one account, or one zip with a file per account. The form empties for the next catalogue.
-14. Upload each file in the right account's seller panel (chapter 8.4).
+7. Same design in another colour? Press **Add another colour of this design** and type only its SKU, colours and photos. The product name and description are copied with the colour names swapped (shown under the colour as a preview).
+8. Another saree? Press **Add another design**.
+9. Optional: **Make photo listings** (shown when a saree has 2 or more photos) adds the same saree again once per other photo, each with that photo first and the next SKU number (… 001 → 002, 003). Each has a different main photo, so each passes the duplicate check.
+10. Press **Save & download** in the bar at the bottom.
+11. If anything is wrong, a red box says *Nothing was made for any account*, the affected designs and colours are outlined in red, and each problem is listed under them (⛔ for a duplicate). With both platforms ticked, a problem on one platform starts with its name, e.g. *Flipkart: MRP must be a whole number*. Fix them and press Save again.
+12. If all is clear, the file downloads: one .xlsx for one account, or one zip with a file per account (each Flipkart file in its own folder, under that account's template name). The form empties for the next catalogue.
+13. Upload each file in the right account's seller panel (chapter 8.4).
 
-Your typing is kept in this browser while you work, so a page refresh does not lose it. **Clear form** (red button) removes every design, colour and photo after asking; the platform, accounts and category stay chosen.
+Your typing is kept in this browser while you work, so a page refresh does not lose it. **Clear form** (red button) removes every design, colour and photo after asking; the accounts and category stay chosen.
 
 ### 7.2 What is checked when you press Save
 
@@ -489,11 +489,11 @@ Your typing is kept in this browser while you work, so a page refresh does not l
 | SKU used twice in the batch, or already used (chapter 6) | *SKU SR2001 is used twice in this catalogue.* |
 | Main photo already used (chapter 6) | *The main (first) photo of SKU … is the same as the main photo of SKU … in Luxaro. Put a different photo first.* |
 
-One problem anywhere stops the whole batch for every account. This keeps the accounts in step.
+One problem anywhere stops the whole batch for every account, on both platforms. This keeps the accounts in step.
 
 ### 7.3 Marketplace-specific information
 
-Meesho and Flipkart use different field names and lists for the same saree (for example Meesho *Color* and Flipkart *Color* plus *Brand Color*; Flipkart needs an approved Brand per account and has no product name column). The central design, prices and photos are typed once; each platform's template, account details and category details stay separate on Platform Templates. To list one saree on both platforms, make it on New Catalogue once for Meesho and once for Flipkart with the same SKU and photos.
+Meesho and Flipkart use different field names and lists for the same saree (for example Meesho *Color* and Flipkart *Color* plus *Brand Color*; Flipkart needs an approved Brand per account and has no product name column). The design, SKU, photos and shared fields are typed once on New Catalogue; each platform's template, account details and category details stay separate on Platform Templates. To list one saree on both platforms, tick the Meesho and Flipkart accounts together: each platform's file is made exactly as it would be on its own.
 
 ### 7.4 After saving: Catalogues made here
 
@@ -525,7 +525,7 @@ At the bottom of the page, each saved file is listed with its code (for example 
 
 Use New Catalogue for any number of sarees up to the template's row limit, shown as *Up to N per file* above the sarees.
 
-1. Open **New Catalogue**, choose the platform, tick the accounts, choose the category.
+1. Open **New Catalogue**, tick the Meesho and/or Flipkart accounts, choose the category.
 2. Add one design per saree design and one colour per colour variant.
 3. Press **Save & download**. All rows are validated and duplicate-checked together.
 4. Fix every red item and press Save again until the file downloads.
@@ -667,7 +667,7 @@ Follow chapter 1. In short: Seller Accounts (4) → Saree Categories → Setting
 ### 10.3 When a new saree arrives
 
 1. Search for its SKU in the top search box (Products) and on Existing Listings for each account. If it is there, it is already listed.
-2. Open **New Catalogue**, choose the platform, tick the accounts, choose the category.
+2. Open **New Catalogue**, tick the Meesho and/or Flipkart accounts, choose the category.
 3. Type the design and each colour, add photos.
 4. Press **Save & download**, fix any red items, save again.
 5. Upload each file in its seller panel.
