@@ -356,10 +356,11 @@ test('main photo: the same picture under another link is caught, the same pose i
   assert.ok(!asked.some((u) => u.includes('127.0.0.1')))
 })
 
-test('older Flipkart templates move the saree/blouse length, purity and blouse type to "same for every listing" once', async () => {
+test('older Flipkart templates move the saree/blouse length and blouse type to "same for every listing" once; purity stays per category', async () => {
   const t = (await agent.post('/api/templates').attach('file', await flipkartTemplate(), 'sari.xlsx')).body.template
   const sizes = ['Sari Length', 'Blouse Piece Length', 'Sari Purity', 'Blouse Piece Type']
-  assert.deepEqual(t.columns.filter((c) => sizes.includes(c.header)).map((c) => c.source), ['fixed', 'fixed', 'fixed', 'fixed'])
+  // Sari Purity (Pure, Blend or Art) depends on the fabric, so it is a category detail.
+  assert.deepEqual(t.columns.filter((c) => sizes.includes(c.header)).map((c) => c.source), ['fixed', 'fixed', 'category', 'fixed'])
   // As an older version had them: per category, with values saved for two categories.
   await agent.patch(`/api/templates/${t.id}`).send({ columns: sizes.map((header) => ({ header, source: 'category' })) })
   const cats = (await agent.get('/api/saree-categories')).body.categories.slice(0, 2)
@@ -371,10 +372,28 @@ test('older Flipkart templates move the saree/blouse length, purity and blouse t
   const after = (await agent.get(`/api/templates/${t.id}`)).body.template.columns
   const c = (h) => after.find((x) => x.header === h)
   assert.deepEqual([c('Sari Length').source, c('Sari Length').fixedValue], ['fixed', '5.5 m']) // all categories agree
-  assert.deepEqual([c('Sari Purity').source, c('Sari Purity').fixedValue], ['fixed', 'Pure'])
+  assert.equal(c('Sari Purity').source, 'category') // not moved: each category keeps its own purity
+  const cat0 = (await agent.get('/api/saree-categories')).body.categories.find((x) => x.id === cats[0].id)
+  assert.equal(cat0.presets.find((p) => p.template === t.id).values['Sari Purity'], 'Pure')
   assert.deepEqual([c('Blouse Piece Type').source, c('Blouse Piece Type').fixedValue], ['fixed', ''])
   assert.deepEqual([c('Blouse Piece Length').source, c('Blouse Piece Length').fixedValue], ['fixed', '']) // they differ: left to fill once
   assert.equal(await PlatformTemplate.applyOnceDefaults(), 0) // only once
+})
+
+test('older templates move HSN, net weight and Sari Purity to the category once, keeping the old value as the default', async () => {
+  const t = (await agent.post('/api/templates').attach('file', await meeshoTemplate(), 'Sarees.xlsx')).body.template
+  // As an older version had them: the same for every listing.
+  await agent.patch(`/api/templates/${t.id}`).send({ columns: [{ header: 'HSN ID', source: 'fixed', fixedValue: '5407' }, { header: 'Net Weight (gms)', source: 'fixed', fixedValue: '495' }] })
+  const Counter = (await import('../src/models/Counter.js')).default
+  await Counter.deleteOne({ _id: 'migration:fabric-fields-per-category-v1' })
+
+  const PlatformTemplate = (await import('../src/models/PlatformTemplate.js')).default
+  assert.ok((await PlatformTemplate.applyFabricDefaults()) >= 1)
+  const after = (await agent.get(`/api/templates/${t.id}`)).body.template.columns
+  const c = (h) => after.find((x) => x.header === h)
+  assert.deepEqual([c('HSN ID').source, c('HSN ID').defaultValue, c('HSN ID').fabric], ['category', '5407', true])
+  assert.deepEqual([c('Net Weight (gms)').source, c('Net Weight (gms)').defaultValue], ['category', '495'])
+  assert.equal(await PlatformTemplate.applyFabricDefaults(), 0) // only once
 })
 
 test('older Meesho templates move Transparency, Blouse Length Size and Saree Length Size to "same for every listing" once', async () => {
