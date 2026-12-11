@@ -6,6 +6,7 @@ Flipkart and Meesho seller accounts, with a duplicate check for each account bef
 JavaScript only (no TypeScript). Everything runs on your own Windows computer (or Mac) with free, open-source tools.
 To use the same data on two computers, you can move the database to the free MongoDB Atlas cluster:
 see **[docs/SHARED_DATABASE_ATLAS.md](docs/SHARED_DATABASE_ATLAS.md)**.
+**How to use the app, page by page:** see **[docs/USER_GUIDE.md](docs/USER_GUIDE.md)** (user guide, UI/UX guidelines and a list of what is still planned).
 To put the app online for free (Render + Atlas + Cloudinary), see **[docs/FREE_HOSTING.md](docs/FREE_HOSTING.md)**.
 
 ## Status
