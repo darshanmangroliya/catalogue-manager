@@ -1,6 +1,7 @@
 import AccountCatalogue from '../models/AccountCatalogue.js'
 import CatalogueBatch from '../models/CatalogueBatch.js'
 import PlatformTemplate from '../models/PlatformTemplate.js'
+import AccountTemplateFile from '../models/AccountTemplateFile.js'
 import SareeCategory from '../models/SareeCategory.js'
 import SellerAccount from '../models/SellerAccount.js'
 import { nextSequence } from '../models/Counter.js'
@@ -54,7 +55,14 @@ export function marketplaceFileName(marketplace, templateFileName, fallback) {
   if (marketplace !== 'Flipkart' || !templateFileName) return fallback
   return templateFileName.replace(/[\\/]/g, '').replace(/\s*\(\d+\)(?=\.xlsx?$)/i, '')
 }
-const downloadName = (b, template) => marketplaceFileName(b.marketplace, template?.fileName, b.fileName)
+const downloadName = (b, template) => b.downloadName || marketplaceFileName(b.marketplace, template?.fileName, b.fileName)
+
+// The template file to fill for an account: its own copy if it has one (Flipkart: the copy with its seller ID
+// in the name), otherwise the shared one.
+async function templateFileFor(template, account) {
+  const own = await AccountTemplateFile.findOne({ template: template._id, account: account._id }).select('+file')
+  return own ? { file: own.file, fileName: own.fileName } : { file: template.file, fileName: template.fileName }
+}
 
 function serializeBatch(b, { account, category, template } = {}) {
   const acc = account || b.account
@@ -85,9 +93,10 @@ export async function generate(req, res) {
     })
   }
   const { template, account, category, sources } = await loadContext(req.body, { withFile: true })
+  const source = await templateFileFor(template, account)
   let file
   try {
-    file = await buildFile(template, template.file, sources, req.body.rows)
+    file = await buildFile(template, source.file, sources, req.body.rows)
   } catch (err) {
     throw ApiError.badRequest(err.message)
   }
@@ -101,6 +110,7 @@ export async function generate(req, res) {
     template: template._id,
     rows: req.body.rows.map(({ where: _where, ...r }) => ({ ...r, skuKey: skuKey(r.sku), extra: toMap(r.extra) })),
     fileName,
+    downloadName: marketplaceFileName(template.marketplace, source.fileName, null),
     file,
     createdBy: req.user._id,
   })
@@ -187,9 +197,12 @@ export async function generateAll(req, res) {
   const template = await PlatformTemplate.findById(req.body.templateId).select('+file')
   // Build every file first, so a problem with one account makes nothing at all.
   const files = []
+  const sources = []
   for (const ctx of contexts) {
+    const source = await templateFileFor(template, ctx.account)
+    sources.push(source)
     try {
-      files.push(await buildFile(template, template.file, ctx.sources, req.body.rows))
+      files.push(await buildFile(template, source.file, ctx.sources, req.body.rows))
     } catch (err) {
       throw ApiError.badRequest(`${ctx.account.label}: ${err.message}`)
     }
@@ -205,6 +218,7 @@ export async function generateAll(req, res) {
       template: template._id,
       rows: req.body.rows.map(({ where: _where, ...r }) => ({ ...r, skuKey: skuKey(r.sku), extra: toMap(r.extra) })),
       fileName: `${safeName(`${batchCode} ${account.label} ${category.name}`)}.xlsx`,
+      downloadName: marketplaceFileName(template.marketplace, sources[i].fileName, null),
       file: files[i],
       createdBy: req.user._id,
     })
