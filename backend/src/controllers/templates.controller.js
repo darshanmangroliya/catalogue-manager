@@ -39,8 +39,6 @@ async function readUpload(upload) {
   }
 }
 
-const layout = (cols) => cols.map((c) => `${c.col}:${c.header.toLowerCase()}`).join('|')
-
 // POST /api/templates (multipart: file)
 export async function upload(req, res) {
   if (!req.file) throw ApiError.badRequest('Choose the .xlsx template file you downloaded from the seller panel.')
@@ -60,12 +58,9 @@ export async function upload(req, res) {
       const o = old.get(c.header.toLowerCase())
       return o && c.source !== 'system' && c.source !== 'formula' ? { ...c, source: o.source, fixedValue: o.fixedValue, hidden: Boolean(o.hidden) } : c
     })
-    // Accounts' own copies only fit while the columns stay where they were.
-    const moved = layout(existing.columns) !== layout(parsed.columns) || existing.sheetName !== parsed.sheetName || existing.firstDataRow !== parsed.firstDataRow
     existing.set({ ...parsed, fileName, file })
     await existing.save()
-    const accountFilesRemoved = moved ? (await AccountTemplateFile.deleteMany({ template: existing._id })).deletedCount : 0
-    return res.json({ template: existing.toPublic(), replaced: true, accountFilesRemoved })
+    return res.json({ template: existing.toPublic(), replaced: true })
   }
   const t = await PlatformTemplate.create({ ...parsed, fileName, file, createdBy: req.user._id })
   res.status(201).json({ template: t.toPublic(), replaced: false })
@@ -176,15 +171,26 @@ export async function uploadAccountFile(req, res) {
     if (err.code === 'NOT_XLSX' || err.code === 'BAD_TEMPLATE') throw ApiError.badRequest(err.message)
     throw err
   }
-  if (parsed.marketplace !== t.marketplace || parsed.sheetName !== t.sheetName || parsed.firstDataRow !== t.firstDataRow || layout(parsed.columns) !== layout(t.columns)) {
-    throw ApiError.badRequest(`This isn't the same ${t.name} as the one on Platform Templates. Download both from ${t.marketplace} on the same day, upload one with the Upload button and this one here.`)
+  if (parsed.marketplace !== t.marketplace) throw ApiError.badRequest(`This is a ${parsed.marketplace} template, not a ${t.marketplace} one.`)
+  if (parsed.sheetName.toLowerCase() !== t.sheetName.toLowerCase()) {
+    throw ApiError.badRequest(`This template is for “${parsed.sheetName}”, but ${t.name} is for “${t.sheetName}”. Download the ${t.sheetName} template for this account.`)
   }
+  // The copy may be a slightly different version: its own columns are used, with your settings matched by name.
+  const { sheetName, headerRow, firstDataRow, lastDataRow, columns } = parsed
   await AccountTemplateFile.findOneAndUpdate(
     { template: t._id, account: account._id },
-    { fileName, file },
+    { fileName, file, layout: { sheetName, headerRow, firstDataRow, lastDataRow, columns } },
     { upsert: true, new: true, setDefaultsOnInsert: true },
   )
-  res.json({ accountId: String(account._id), fileName })
+  const names = (cols) => new Set(cols.filter((c) => c.source !== 'system').map((c) => c.header))
+  const mine = names(columns)
+  const shared = names(t.columns)
+  res.json({
+    accountId: String(account._id),
+    fileName,
+    newFields: [...mine].filter((h) => !shared.has(h)),
+    missingFields: [...shared].filter((h) => !mine.has(h)),
+  })
 }
 
 // DELETE /api/templates/:id/accounts/:accountId/file  — the account goes back to the shared file.

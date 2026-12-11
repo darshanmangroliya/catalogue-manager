@@ -304,3 +304,17 @@ test('the description is typed per saree; one saved on the category is used when
   const { rows } = await readSheet(await openWorkbook(await buildFile(t, file, sources, [navy, red, none])), 'Sarees-Fill this')
   assert.deepEqual([5, 6, 7].map((r) => rows.get(r).get('AQ')?.value), ['Navy Blue saree with pink blouse', 'Red saree with black blouse', 'Old category text'])
 })
+
+test('an account\'s own copy of a Flipkart template keeps its own column places and the shared settings', async () => {
+  const { effectiveTemplate } = await import('../src/controllers/catalogueBuilder.controller.js')
+  const { file, t, sources } = await flipkartReady()
+  // The copy has Brand in another column and a setting the shared template doesn't (the copy's own default).
+  const layout = { sheetName: t.sheetName, headerRow: t.headerRow, firstDataRow: t.firstDataRow, lastDataRow: t.lastDataRow,
+    columns: t.columns.map((c) => (c.header === 'Brand' ? { ...c, col: 'CZ', source: 'category' } : c)) }
+  const eff = effectiveTemplate(t, { layout })
+  assert.equal(col(eff, 'Brand').col, 'CZ')
+  assert.equal(col(eff, 'Brand').source, 'account') // from the shared template
+  assert.equal(effectiveTemplate(t, null), t)
+  const { rows } = await readSheet(await openWorkbook(await buildFile(eff, file, sources, [flipkartSaree(1)])), 'sari')
+  assert.equal(rows.get(5).get('CZ').value, 'Trendsphere')
+})

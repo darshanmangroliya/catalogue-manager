@@ -193,8 +193,12 @@ export default function Templates() {
     if (!file || !template || !accountId) return
     setAccountUploading(true)
     try {
-      const { fileName } = await templatesApi.uploadAccountFile(template.id, accountId, file)
-      toast(`${account?.storeName} now uses its own template file: ${fileName}`)
+      const { fileName, newFields = [], missingFields = [] } = await templatesApi.uploadAccountFile(template.id, accountId, file)
+      const notes = [
+        newFields.length ? `Only in this copy (left empty unless New Catalogue asks): ${newFields.join(', ')}.` : '',
+        missingFields.length ? `Not in this copy (skipped for this account): ${missingFields.join(', ')}.` : '',
+      ].filter(Boolean).join(' ')
+      toast(`${account?.storeName} now uses its own template file: ${fileName}. ${notes}`.trim())
       await loadAccountFiles()
     } catch (err) {
       toast(apiError(err).message, 'error', 'Template file not added')
@@ -218,8 +222,8 @@ export default function Templates() {
     if (!file) return
     setUploading(true)
     try {
-      const { template: t, replaced, accountFilesRemoved } = await templatesApi.upload(file)
-      toast(replaced ? `“${t.name}” replaced with the new file. Your saved values are kept.${accountFilesRemoved ? ' Its columns changed, so upload each account’s own copy again under Seller account details.' : ''}` : `“${t.name}” added with ${t.columns.length} fields.`)
+      const { template: t, replaced } = await templatesApi.upload(file)
+      toast(replaced ? `“${t.name}” replaced with the new file. Your saved values are kept.` : `“${t.name}” added with ${t.columns.length} fields.`)
       await load()
       setSelectedId(t.id)
       setTab('fixed')

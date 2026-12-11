@@ -13,6 +13,19 @@ import { hostImage } from '../services/imageHosting.service.js'
 
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 
+// The template as it applies to one account: its own copy's layout (if it has one) with the shared template's
+// settings for each column, matched by name.
+export function effectiveTemplate(template, own) {
+  if (!own?.layout) return template
+  const shared = new Map(template.columns.map((c) => [c.header.toLowerCase(), c]))
+  const columns = own.layout.columns.map((c) => {
+    const o = shared.get(c.header.toLowerCase())
+    return o && c.source !== 'system' && c.source !== 'formula' ? { ...c, source: o.source, fixedValue: o.fixedValue, hidden: Boolean(o.hidden) } : c
+  })
+  const { sheetName, headerRow, firstDataRow, lastDataRow } = own.layout
+  return { _id: template._id, name: template.name, marketplace: template.marketplace, sheetName, headerRow, firstDataRow, lastDataRow, columns }
+}
+
 async function loadContext({ templateId, accountId, categoryId }, { withFile = false } = {}) {
   const [template, account, category] = await Promise.all([
     PlatformTemplate.findById(templateId).select(withFile ? '+file' : ''),
@@ -28,12 +41,16 @@ async function loadContext({ templateId, accountId, categoryId }, { withFile = f
   if (account.status !== 'active') throw ApiError.badRequest(`${account.label} is switched off. Turn it on in Seller Accounts first.`)
   const preset = category.presets.find((p) => String(p.template) === String(template._id))
   const sources = { accountValues: fromMap(account.listingDefaults), categoryValues: fromMap(preset?.values) }
-  return { template, account, category, sources }
+  // The account's own copy of the template (Flipkart: the one with its seller ID in the name), if any.
+  const own = await AccountTemplateFile.findOne({ template: template._id, account: account._id }).select(withFile ? '+file' : '')
+  const effective = effectiveTemplate(template, own)
+  const source = { file: own ? own.file : template.file, fileName: own ? own.fileName : template.fileName }
+  return { template, account, category, sources, effective, source }
 }
 
 async function runChecks(body) {
   const ctx = await loadContext(body)
-  const problems = checkRows(ctx.template, ctx.sources, body.rows)
+  const problems = checkRows(ctx.effective, ctx.sources, body.rows)
   const duplicates = await findDuplicates(body.rows, { marketplace: ctx.template.marketplace })
   return { ctx, problems, duplicates, ok: problems.length === 0 && duplicates.length === 0 }
 }
@@ -57,12 +74,6 @@ export function marketplaceFileName(marketplace, templateFileName, fallback) {
 }
 const downloadName = (b, template) => b.downloadName || marketplaceFileName(b.marketplace, template?.fileName, b.fileName)
 
-// The template file to fill for an account: its own copy if it has one (Flipkart: the copy with its seller ID
-// in the name), otherwise the shared one.
-async function templateFileFor(template, account) {
-  const own = await AccountTemplateFile.findOne({ template: template._id, account: account._id }).select('+file')
-  return own ? { file: own.file, fileName: own.fileName } : { file: template.file, fileName: template.fileName }
-}
 
 function serializeBatch(b, { account, category, template } = {}) {
   const acc = account || b.account
@@ -92,11 +103,10 @@ export async function generate(req, res) {
       duplicates,
     })
   }
-  const { template, account, category, sources } = await loadContext(req.body, { withFile: true })
-  const source = await templateFileFor(template, account)
+  const { template, account, category, sources, effective, source } = await loadContext(req.body, { withFile: true })
   let file
   try {
-    file = await buildFile(template, source.file, sources, req.body.rows)
+    file = await buildFile(effective, source.file, sources, req.body.rows)
   } catch (err) {
     throw ApiError.badRequest(err.message)
   }
@@ -165,7 +175,7 @@ async function runChecksAll(body) {
   const seen = new Set()
   const problems = []
   for (const ctx of contexts) {
-    for (const p of checkRows(ctx.template, ctx.sources, body.rows)) {
+    for (const p of checkRows(ctx.effective, ctx.sources, body.rows)) {
       // Account details differ per account: say which account a missing one belongs to.
       const message = p.source === 'account' ? `${ctx.account.label}: ${p.message}` : p.message
       const key = `${p.row}|${p.field}|${message}`
@@ -194,15 +204,15 @@ export async function generateAll(req, res) {
       duplicates,
     })
   }
-  const template = await PlatformTemplate.findById(req.body.templateId).select('+file')
+  const template = contexts[0].template
   // Build every file first, so a problem with one account makes nothing at all.
   const files = []
   const sources = []
-  for (const ctx of contexts) {
-    const source = await templateFileFor(template, ctx.account)
-    sources.push(source)
+  for (const { account } of contexts) {
+    const ctx = await loadContext({ templateId: req.body.templateId, categoryId: req.body.categoryId, accountId: account._id }, { withFile: true })
+    sources.push(ctx.source)
     try {
-      files.push(await buildFile(template, source.file, ctx.sources, req.body.rows))
+      files.push(await buildFile(ctx.effective, ctx.source.file, ctx.sources, req.body.rows))
     } catch (err) {
       throw ApiError.badRequest(`${ctx.account.label}: ${err.message}`)
     }

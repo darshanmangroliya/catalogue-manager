@@ -445,7 +445,7 @@ test('a Flipkart account can keep its own copy of the template (Flipkart puts th
   const files = (await agent.get(`/api/templates/${t.id}/account-files`)).body.files
   assert.deepEqual(files.map((f) => [f.accountId, f.fileName]), [[f2.id, 'C_sari_bbbb2222_1012-1730FK_REQ2.xls']])
 
-  // A different template, or a Meesho account, is refused.
+  // A Meesho template, or a Meesho account, is refused.
   assert.equal((await agent.put(`/api/templates/${t.id}/accounts/${f1.id}/file`).attach('file', await meeshoTemplate(), 'meesho.xlsx')).status, 400)
   const ms1 = (await agent.post('/api/accounts').send(ms(1))).body.account
   assert.equal((await agent.put(`/api/templates/${t.id}/accounts/${ms1.id}/file`).attach('file', await flipkartTemplate(), 'x.xls')).status, 400)
