@@ -1,6 +1,7 @@
 import AccountCatalogue from '../models/AccountCatalogue.js'
 import CatalogueBatch from '../models/CatalogueBatch.js'
 import PlatformTemplate from '../models/PlatformTemplate.js'
+import AccountTemplateFile from '../models/AccountTemplateFile.js'
 import SareeCategory from '../models/SareeCategory.js'
 import SellerAccount from '../models/SellerAccount.js'
 import { nextSequence } from '../models/Counter.js'
@@ -11,6 +12,19 @@ import { buildFile, checkRows, findDuplicates, skuKey } from '../services/catalo
 import { hostImage } from '../services/imageHosting.service.js'
 
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+
+// The template as it applies to one account: its own copy's layout (if it has one) with the shared template's
+// settings for each column, matched by name.
+export function effectiveTemplate(template, own) {
+  if (!own?.layout) return template
+  const shared = new Map(template.columns.map((c) => [c.header.toLowerCase(), c]))
+  const columns = own.layout.columns.map((c) => {
+    const o = shared.get(c.header.toLowerCase())
+    return o && c.source !== 'system' && c.source !== 'formula' ? { ...c, source: o.source, fixedValue: o.fixedValue, hidden: Boolean(o.hidden) } : c
+  })
+  const { sheetName, headerRow, firstDataRow, lastDataRow } = own.layout
+  return { _id: template._id, name: template.name, marketplace: template.marketplace, sheetName, headerRow, firstDataRow, lastDataRow, columns }
+}
 
 async function loadContext({ templateId, accountId, categoryId }, { withFile = false } = {}) {
   const [template, account, category] = await Promise.all([
@@ -27,12 +41,16 @@ async function loadContext({ templateId, accountId, categoryId }, { withFile = f
   if (account.status !== 'active') throw ApiError.badRequest(`${account.label} is switched off. Turn it on in Seller Accounts first.`)
   const preset = category.presets.find((p) => String(p.template) === String(template._id))
   const sources = { accountValues: fromMap(account.listingDefaults), categoryValues: fromMap(preset?.values) }
-  return { template, account, category, sources }
+  // The account's own copy of the template (Flipkart: the one with its seller ID in the name), if any.
+  const own = await AccountTemplateFile.findOne({ template: template._id, account: account._id }).select(withFile ? '+file' : '')
+  const effective = effectiveTemplate(template, own)
+  const source = { file: own ? own.file : template.file, fileName: own ? own.fileName : template.fileName }
+  return { template, account, category, sources, effective, source }
 }
 
 async function runChecks(body) {
   const ctx = await loadContext(body)
-  const problems = checkRows(ctx.template, ctx.sources, body.rows)
+  const problems = checkRows(ctx.effective, ctx.sources, body.rows)
   const duplicates = await findDuplicates(body.rows, { marketplace: ctx.template.marketplace })
   return { ctx, problems, duplicates, ok: problems.length === 0 && duplicates.length === 0 }
 }
@@ -44,6 +62,18 @@ export async function check(req, res) {
 }
 
 const safeName = (s) => s.replace(/[^a-z0-9 _-]+/gi, '').trim().replace(/\s+/g, '-')
+
+// Flipkart only takes a filled template back under the exact name it was downloaded with ("The uploaded file
+// is incorrect. Please download a new template and upload without changing the name."), so Flipkart files are
+// downloaded under the name of the template file that was uploaded on Platform Templates. A " (1)" that the
+// browser adds when the same file is downloaded twice is taken off. The ending stays as it was too: Flipkart
+// names its templates .xls even though they are .xlsx inside, and takes them back that way.
+export function marketplaceFileName(marketplace, templateFileName, fallback) {
+  if (marketplace !== 'Flipkart' || !templateFileName) return fallback
+  return templateFileName.replace(/[\\/]/g, '').replace(/\s*\(\d+\)(?=\.xlsx?$)/i, '')
+}
+const downloadName = (b, template) => b.downloadName || marketplaceFileName(b.marketplace, template?.fileName, b.fileName)
+
 
 function serializeBatch(b, { account, category, template } = {}) {
   const acc = account || b.account
@@ -57,6 +87,7 @@ function serializeBatch(b, { account, category, template } = {}) {
     category: cat?.name ? { id: String(cat._id), name: cat.name } : { id: String(b.category) },
     template: tpl?.name ? { id: String(tpl._id), name: tpl.name } : { id: String(b.template) },
     fileName: b.fileName,
+    downloadName: downloadName(b, tpl?.fileName ? tpl : null),
     rows: b.rows.map((r) => ({ sku: r.sku, productName: r.productName, price: r.price, mrp: r.mrp, images: r.images, extra: fromMap(r.extra), group: r.group || '' })),
     createdAt: b.createdAt,
   }
@@ -72,10 +103,10 @@ export async function generate(req, res) {
       duplicates,
     })
   }
-  const { template, account, category, sources } = await loadContext(req.body, { withFile: true })
+  const { template, account, category, sources, effective, source } = await loadContext(req.body, { withFile: true })
   let file
   try {
-    file = await buildFile(template, template.file, sources, req.body.rows)
+    file = await buildFile(effective, source.file, sources, req.body.rows)
   } catch (err) {
     throw ApiError.badRequest(err.message)
   }
@@ -89,6 +120,7 @@ export async function generate(req, res) {
     template: template._id,
     rows: req.body.rows.map(({ where: _where, ...r }) => ({ ...r, skuKey: skuKey(r.sku), extra: toMap(r.extra) })),
     fileName,
+    downloadName: marketplaceFileName(template.marketplace, source.fileName, null),
     file,
     createdBy: req.user._id,
   })
@@ -102,15 +134,15 @@ export async function generate(req, res) {
 // GET /api/catalogue-builder/batches
 export async function listBatches(_req, res) {
   const batches = await CatalogueBatch.find().sort({ createdAt: -1 }).limit(200)
-    .populate('account', 'label storeName').populate('category', 'name').populate('template', 'name')
+    .populate('account', 'label storeName').populate('category', 'name').populate('template', 'name fileName')
   res.json({ batches: batches.map((b) => serializeBatch(b)) })
 }
 
 // GET /api/catalogue-builder/batches/:id/file
 export async function downloadBatch(req, res) {
-  const b = await CatalogueBatch.findById(req.params.id).select('+file')
+  const b = await CatalogueBatch.findById(req.params.id).select('+file').populate('template', 'fileName')
   if (!b) throw ApiError.notFound('Catalogue not found.')
-  res.attachment(b.fileName).type(XLSX).send(b.file)
+  res.attachment(downloadName(b, b.template)).type(XLSX).send(b.file)
 }
 
 // DELETE /api/catalogue-builder/batches/:id  — e.g. the marketplace rejected the file; frees its SKUs again.
@@ -143,7 +175,7 @@ async function runChecksAll(body) {
   const seen = new Set()
   const problems = []
   for (const ctx of contexts) {
-    for (const p of checkRows(ctx.template, ctx.sources, body.rows)) {
+    for (const p of checkRows(ctx.effective, ctx.sources, body.rows)) {
       // Account details differ per account: say which account a missing one belongs to.
       const message = p.source === 'account' ? `${ctx.account.label}: ${p.message}` : p.message
       const key = `${p.row}|${p.field}|${message}`
@@ -172,12 +204,15 @@ export async function generateAll(req, res) {
       duplicates,
     })
   }
-  const template = await PlatformTemplate.findById(req.body.templateId).select('+file')
+  const template = contexts[0].template
   // Build every file first, so a problem with one account makes nothing at all.
   const files = []
-  for (const ctx of contexts) {
+  const sources = []
+  for (const { account } of contexts) {
+    const ctx = await loadContext({ templateId: req.body.templateId, categoryId: req.body.categoryId, accountId: account._id }, { withFile: true })
+    sources.push(ctx.source)
     try {
-      files.push(await buildFile(template, template.file, ctx.sources, req.body.rows))
+      files.push(await buildFile(ctx.effective, ctx.source.file, ctx.sources, req.body.rows))
     } catch (err) {
       throw ApiError.badRequest(`${ctx.account.label}: ${err.message}`)
     }
@@ -193,6 +228,7 @@ export async function generateAll(req, res) {
       template: template._id,
       rows: req.body.rows.map(({ where: _where, ...r }) => ({ ...r, skuKey: skuKey(r.sku), extra: toMap(r.extra) })),
       fileName: `${safeName(`${batchCode} ${account.label} ${category.name}`)}.xlsx`,
+      downloadName: marketplaceFileName(template.marketplace, sources[i].fileName, null),
       file: files[i],
       createdBy: req.user._id,
     })
@@ -209,9 +245,15 @@ export async function downloadZip(req, res) {
   const ids = String(req.query.ids || '').split(',').filter((id) => /^[0-9a-f]{24}$/i.test(id)).slice(0, 50)
   if (!ids.length) throw ApiError.badRequest('Choose the catalogues to download.')
   const batches = await CatalogueBatch.find({ _id: { $in: ids } }).select('+file')
+    .populate('template', 'fileName').populate('account', 'label')
   if (!batches.length) throw ApiError.notFound('Catalogue not found.')
   const zip = new JSZip()
-  for (const b of batches) zip.file(b.fileName, b.file)
+  for (const b of batches) {
+    const name = downloadName(b, b.template)
+    // Flipkart files all keep the template's own name, so each goes in a folder named after its catalogue and account.
+    if (name !== b.fileName) zip.file(`${safeName(`${b.batchCode} ${b.account?.label || ''}`)}/${name}`, b.file)
+    else zip.file(b.fileName, b.file)
+  }
   const name = batches.length === 1 ? batches[0].fileName.replace(/\.xlsx$/, '.zip') : `${batches.map((b) => b.batchCode).join('_')}.zip`
   res.attachment(name).type('application/zip').send(await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' }))
 }

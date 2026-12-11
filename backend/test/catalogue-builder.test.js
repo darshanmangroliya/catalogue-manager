@@ -418,3 +418,39 @@ test('older templates move the description from the category to "per saree" once
   assert.equal(after.source, 'row')
   assert.equal(await PlatformTemplate.applyDescriptionDefaults(), 0) // only once
 })
+
+test('Flipkart files download under the template file name that Flipkart gave', async () => {
+  const { marketplaceFileName } = await import('../src/controllers/catalogueBuilder.controller.js')
+  assert.equal(marketplaceFileName('Flipkart', 'sari_8f3a1c2b.xlsx', 'NC-3003-Luxaro-Jacquard.xlsx'), 'sari_8f3a1c2b.xlsx')
+  // A " (1)" added by the browser on a second download is taken off; Flipkart's own .xls name is kept as it is.
+  assert.equal(marketplaceFileName('Flipkart', 'sari_8f3a1c2b (1).xlsx', 'x.xlsx'), 'sari_8f3a1c2b.xlsx')
+  assert.equal(marketplaceFileName('Flipkart', 'C_sari_c3496b2f539d4a81_1012-1720FK_REQ8L2FXI3L66 (1).xls', 'x.xlsx'), 'C_sari_c3496b2f539d4a81_1012-1720FK_REQ8L2FXI3L66.xls')
+  // Meesho keeps the app's own name.
+  assert.equal(marketplaceFileName('Meesho', 'Sarees-10003-MeeshoTemplate.xlsx', 'NC-3001-A-B.xlsx'), 'NC-3001-A-B.xlsx')
+})
+
+test('a Flipkart account can keep its own copy of the template (Flipkart puts the seller ID in its name)', async () => {
+  const { flipkartTemplate } = await import('./fixtures/flipkartTemplate.js')
+  const f1 = (await agent.post('/api/accounts').send(fk)).body.account
+  const f2 = (await agent.post('/api/accounts').send({ ...fk, storeName: 'FK Store 2', sellerId: 'FK-2', email: 'fk2@example.com' })).body.account
+  // Flipkart's .xls name with .xlsx contents is taken as it is.
+  const up = await agent.post('/api/templates').attach('file', await flipkartTemplate(), 'C_sari_aaaa1111_1012-1720FK_REQ1.xls')
+  assert.equal(up.status, 201, JSON.stringify(up.body))
+  const t = up.body.template
+  assert.equal(t.fileName, 'C_sari_aaaa1111_1012-1720FK_REQ1.xls')
+
+  const own = await agent.put(`/api/templates/${t.id}/accounts/${f2.id}/file`).attach('file', await flipkartTemplate(), 'C_sari_bbbb2222_1012-1730FK_REQ2.xls')
+  assert.equal(own.status, 200, JSON.stringify(own.body))
+  assert.equal(own.body.fileName, 'C_sari_bbbb2222_1012-1730FK_REQ2.xls')
+  const files = (await agent.get(`/api/templates/${t.id}/account-files`)).body.files
+  assert.deepEqual(files.map((f) => [f.accountId, f.fileName]), [[f2.id, 'C_sari_bbbb2222_1012-1730FK_REQ2.xls']])
+
+  // A Meesho template, or a Meesho account, is refused.
+  assert.equal((await agent.put(`/api/templates/${t.id}/accounts/${f1.id}/file`).attach('file', await meeshoTemplate(), 'meesho.xlsx')).status, 400)
+  const ms1 = (await agent.post('/api/accounts').send(ms(1))).body.account
+  assert.equal((await agent.put(`/api/templates/${t.id}/accounts/${ms1.id}/file`).attach('file', await flipkartTemplate(), 'x.xls')).status, 400)
+
+  // Back to the main file.
+  assert.equal((await agent.delete(`/api/templates/${t.id}/accounts/${f2.id}/file`)).status, 200)
+  assert.deepEqual((await agent.get(`/api/templates/${t.id}/account-files`)).body.files, [])
+})

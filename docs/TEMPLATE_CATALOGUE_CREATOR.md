@@ -92,9 +92,11 @@ Per-saree row: SKU (also used as Meesho's Style code / Product ID), Product Name
 
 ## Flipkart (saree template "sari")
 
-Flipkart Seller Hub hands out the listing template as an old `.xls` file. Open it in Excel and use
-File → Save As → "Excel Workbook (*.xlsx)", then upload the `.xlsx` on Platform Templates. Uploading the
-`.xls` itself shows that same instruction.
+Flipkart Seller Hub hands out the listing template named `.xls`: upload it on Platform Templates as it is.
+Sometimes it is an `.xlsx` inside, sometimes a real Excel 97-2003 file. A real `.xls` is turned into an `.xlsx`
+on upload (sheets, hidden sheets and columns, named ranges, header colours and dropdowns are kept; macros, fonts,
+borders and sheet protection are not), and its name ends in `.xlsx`. Filled files download under the template's
+name (Flipkart refuses a renamed file).
 
 How the app reads it:
 - The product sheet is the one whose row 1 has "Seller SKU ID". Row 1 = field names, row 2 = value type
@@ -118,7 +120,8 @@ Left for you to fill once: Stock, parcel Length / Breadth / Height (CM) and Weig
 Blouse Piece Length, Sari Purity and Blouse Piece Type (picked from Flipkart's own lists). Templates uploaded
 before this had these per category; on start-up they move here once, keeping the value if all your categories
 had the same one. To have one differ by category again, switch it back under All fields.
-Per account: Brand (optional; left empty, "Generic" is written), Manufacturer Details, Packer Details
+Per account: Brand (required: a brand Flipkart approved for that account in Sarees, spelled exactly the same;
+any other brand, "Generic" included, fails QC with "You Are Not Approved To Sell In This Vertical/Brand"), Manufacturer Details, Packer Details
 (Importer Details only if imported).
 Per category: Occasion, Fabric, Pattern, Type, Sari Style
 and the optional attributes.

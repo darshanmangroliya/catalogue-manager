@@ -36,11 +36,12 @@ cd catalogue-manager
 ## 3. Install and configure (one time)
 
 ```bat
-npm install
+npm ci
 npm run setup
 ```
 
-- `npm install` downloads the free open-source libraries for both the backend and the frontend.
+- `npm ci` downloads the free open-source libraries for both the backend and the frontend, exactly as listed in
+  `package-lock.json`, without changing that file. Run it again after each `git pull`.
 - `npm run setup` creates `backend\.env` with two random secrets:
   - `JWT_SECRET` signs your login sessions.
   - `CREDENTIALS_KEY` encrypts seller account credentials.

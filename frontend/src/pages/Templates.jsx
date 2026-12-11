@@ -115,6 +115,9 @@ export default function Templates() {
   const { accounts, reloadAccounts } = useApp()
   const toast = useToast()
   const fileRef = useRef(null)
+  const accountFileRef = useRef(null)
+  const [accountFiles, setAccountFiles] = useState([])
+  const [accountUploading, setAccountUploading] = useState(false)
   const [templates, setTemplates] = useState(null)
   const [categories, setCategories] = useState([])
   const [selectedId, setSelectedId] = useState(null)
@@ -172,6 +175,46 @@ export default function Templates() {
   useEffect(() => {
     setCategoryValues({ ...(category?.presets.find((p) => p.template === template?.id)?.values || {}) })
   }, [category, template, resetKey])
+
+  const loadAccountFiles = useCallback(async () => {
+    if (!template || template.marketplace !== 'Flipkart') return setAccountFiles([])
+    try {
+      setAccountFiles(await templatesApi.accountFiles(template.id))
+    } catch {
+      setAccountFiles([])
+    }
+  }, [template])
+  useEffect(() => { loadAccountFiles() }, [loadAccountFiles])
+  const ownFile = accountFiles.find((f) => f.accountId === accountId)
+
+  const onAccountFile = async (e) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file || !template || !accountId) return
+    setAccountUploading(true)
+    try {
+      const { fileName, newFields = [], missingFields = [] } = await templatesApi.uploadAccountFile(template.id, accountId, file)
+      const notes = [
+        newFields.length ? `Only in this copy (left empty unless New Catalogue asks): ${newFields.join(', ')}.` : '',
+        missingFields.length ? `Not in this copy (skipped for this account): ${missingFields.join(', ')}.` : '',
+      ].filter(Boolean).join(' ')
+      toast(`${account?.storeName} now uses its own template file: ${fileName}. ${notes}`.trim())
+      await loadAccountFiles()
+    } catch (err) {
+      toast(apiError(err).message, 'error', 'Template file not added')
+    } finally {
+      setAccountUploading(false)
+    }
+  }
+  const removeAccountFile = async () => {
+    try {
+      await templatesApi.removeAccountFile(template.id, accountId)
+      toast(`${account?.storeName} uses the main template file again.`)
+      await loadAccountFiles()
+    } catch (err) {
+      toast(apiError(err).message, 'error', 'Not changed')
+    }
+  }
 
   const onFile = async (e) => {
     const file = e.target.files?.[0]
@@ -271,7 +314,7 @@ export default function Templates() {
           <EmptyState
             icon={FileSpreadsheet}
             title="No templates yet"
-            message="Meesho: in the Supplier Panel, open Catalog Uploads → Bulk Upload, choose Sarees and download the Excel template. Flipkart: in Seller Hub, open Listings → Add in bulk, choose Sarees and download the template; if it is an .xls file, open it in Excel and Save As “Excel Workbook (*.xlsx)” first. Then upload the file here."
+            message="Meesho: in the Supplier Panel, open Catalog Uploads → Bulk Upload, choose Sarees and download the Excel template. Flipkart: in Seller Hub, open Listings → Add in bulk, choose Sarees and your brand, and download the template (its .xls file is fine as it is). Then upload the file here."
             action={uploadButton}
           />
         </div>
@@ -324,6 +367,12 @@ export default function Templates() {
                     <TabHeader bar={<EditBar editing={editing} onEdit={() => setEditing(true)} onCancel={leaveEdit} onSave={saveFixed} saving={saving} disabled={!cols.fixed.length} />}>
                       These are the same on every listing, whichever account or category you pick.
                     </TabHeader>
+                    {template.marketplace === 'Flipkart' && (
+                      <p className="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                        Looking for <b>Brand</b>? It can differ by account, so it's under{' '}
+                        <button type="button" className="font-medium underline" onClick={() => { setTab('account'); leaveEdit() }}>Seller account details</button>.
+                      </p>
+                    )}
                     <ValuesForm editing={editing} columns={cols.fixed} values={fixedValues} onChange={setFixedValues} emptyText="No fields are set to “same for every listing”." />
                   </>
                 )}
@@ -344,6 +393,30 @@ export default function Templates() {
                       <TabHeader bar={<EditBar editing={editing} onEdit={() => setEditing(true)} onCancel={leaveEdit} onSave={saveAccount} saving={saving} disabled={!accountId || !cols.account.length} />}>
                         Details for <b>{account?.storeName}</b>. They're used for every category on this account.
                       </TabHeader>
+                      {template.marketplace === 'Flipkart' && accountId && (
+                        <div className="mb-3 flex flex-col gap-2 rounded-lg border border-slate-200 px-3 py-2.5 text-sm sm:flex-row sm:items-center">
+                          <div className="min-w-0 flex-1">
+                            <p className="font-medium text-slate-800">Template file for {account?.storeName}</p>
+                            <p className="truncate text-xs text-slate-500">
+                              {ownFile ? <>Its own copy: <span className="font-medium">{ownFile.fileName}</span></> : <>Uses the main file: {template.fileName}</>}
+                              {' '}· Flipkart puts each account's seller ID in the template's name, so upload the copy you downloaded while signed in to this account.
+                            </p>
+                          </div>
+                          <div className="flex gap-2">
+                            <input ref={accountFileRef} type="file" accept=".xlsx,.xls" className="hidden" onChange={onAccountFile} />
+                            <button type="button" className="btn-secondary" onClick={() => accountFileRef.current?.click()} disabled={accountUploading}>
+                              {accountUploading ? <Spinner className="h-4 w-4" /> : <UploadCloud className="h-4 w-4" />} {ownFile ? 'Replace' : 'Upload'} this account's template
+                            </button>
+                            {ownFile && <button type="button" className="btn-ghost text-slate-600" onClick={removeAccountFile}>Use main file</button>}
+                          </div>
+                        </div>
+                      )}
+                      {template.marketplace === 'Flipkart' && (
+                        <p className="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                          <b>Brand</b> must be one Flipkart has approved for this account for sarees, spelled exactly the same
+                          (Seller Hub → Listings → Add listings in bulk shows your approvals). Don't use “Generic” unless Flipkart approved it for you.
+                        </p>
+                      )}
                       <ValuesForm editing={editing} columns={cols.account} values={accountValues} onChange={setAccountValues} emptyText="No fields are set to “seller account details”." />
                     </>
                   )

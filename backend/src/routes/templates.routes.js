@@ -20,6 +20,9 @@ router.patch('/:id', validate({ body: updateTemplateSchema }), templates.update)
 router.delete('/:id', templates.remove)
 router.get('/:id/file', templates.downloadOriginal)
 router.put('/:id/accounts/:accountId', validate({ body: valuesSchema }), templates.saveAccountValues)
+router.get('/:id/account-files', templates.listAccountFiles)
+router.put('/:id/accounts/:accountId/file', uploadTemplate, templates.uploadAccountFile)
+router.delete('/:id/accounts/:accountId/file', templates.removeAccountFile)
 router.put('/:id/categories/:categoryId', validate({ body: valuesSchema }), templates.saveCategoryValues)
 
 export default router

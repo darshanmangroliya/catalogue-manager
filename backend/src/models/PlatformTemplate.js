@@ -1,6 +1,6 @@
 import mongoose from 'mongoose'
 import { MARKETPLACES } from '../validators/account.schemas.js'
-import { SOURCES, ROW_FIELDS, KINDS, emptyValueFor, HIDDEN_DEFAULTS, ROW_WITH_FORMULA, isOnceField, isDescriptionHeader } from '../services/templateImport.service.js'
+import { SOURCES, ROW_FIELDS, KINDS, emptyValueFor, isRequired, HIDDEN_DEFAULTS, ROW_WITH_FORMULA, isOnceField, isDescriptionHeader } from '../services/templateImport.service.js'
 
 // A bulk-listing template file downloaded from a seller panel (e.g. Meesho "Sarees"), uploaded once and kept.
 // The original file is stored so the download keeps the platform's exact layout, sheets and dropdowns;
@@ -158,7 +158,7 @@ platformTemplateSchema.methods.toPublic = function toPublic() {
     columns: this.columns.map((c) => ({
       col: c.col,
       header: c.header,
-      required: c.required && !emptyValueFor(this.marketplace, c.header),
+      required: isRequired(this.marketplace, c) && !emptyValueFor(this.marketplace, c.header),
       options: c.options,
       multi: Boolean(c.multi),
       kind: c.kind || null,

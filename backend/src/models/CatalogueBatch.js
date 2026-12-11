@@ -26,6 +26,7 @@ const catalogueBatchSchema = new mongoose.Schema(
     template: { type: mongoose.Schema.Types.ObjectId, ref: 'PlatformTemplate', required: true },
     rows: { type: [rowSchema], default: [] },
     fileName: { type: String, required: true },
+    downloadName: { type: String, default: null }, // the name the marketplace needs (Flipkart: its template's name)
     file: { type: Buffer, required: true, select: false },
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   },
