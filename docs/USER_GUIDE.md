@@ -197,9 +197,9 @@ A platform template is the marketplace's own bulk-listing Excel file. The app ke
 
 | Tab | What goes here | Examples |
 | --- | --- | --- |
-| Same for every listing | Values used on every row, whatever the account or category. | GST 5, HSN 5407, Net weight 495 g, Country India, Inventory, Flipkart Procurement type and SLA. |
+| Same for every listing | Values used on every row, whatever the account or category. | GST 5, Country India, Inventory, Flipkart Procurement type and SLA. |
 | Seller account details | Values for one account, used for all its categories. Pick the account with the buttons at the top. | Brand, manufacturer and packer name and address. |
-| Category details | Values for one category on this platform, shared by all accounts of the platform. | Fabric, pattern, occasion, blouse, type. |
+| Category details | Values for one category on this platform, shared by all accounts of the platform. | Fabric, pattern, occasion, blouse, type, and the fabric-dependent HSN, net weight and Flipkart Sari Purity. |
 | All fields | Every column and where its value comes from. In Edit you can switch a field to *Typed for each saree* or to one of the saved tabs, or show a hidden field again. |  |
 
 Where a value comes from, in the order the file is built (later wins): global defaults → Same for every listing → Seller account details → Category details → what you type per saree.
@@ -208,7 +208,7 @@ Where a value comes from, in the order the file is built (later wins): global de
 
 **When a marketplace changes its template**: download the new file and upload it again. Your saved values are kept; check each tab for new required fields (amber numbers).
 
-**In review (not in the app yet):** PR 23 moves HSN, net weight and Flipkart Sari Purity to Category details and marks optional fields as *recommended*.
+**Fabric details and recommended fields.** HSN, net weight and Flipkart Sari Purity depend on the fabric, so they are set on **Category details** for each category. A category that leaves one empty uses the template's default (HSN 5407, 495 g), and New Catalogue warns you before Save. Optional fields marked *(recommended)* (Occasion, Pattern, Pallu, description …) are worth filling because buyers filter by them. New Catalogue lists the empty ones above the Save bar, but never blocks Save.
 
 ### 3.4 Settings
 
