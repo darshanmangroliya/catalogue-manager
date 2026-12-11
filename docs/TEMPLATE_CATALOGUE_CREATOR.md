@@ -18,10 +18,12 @@ Each template column is tagged with where its value comes from: `row`, `account`
 
 For each saree row, values are merged in this order (later wins):
 
-0. global defaults, the same on every account and both platforms (GST 5%, HSN 5407, Net weight 495 g)
+0. global defaults, the same on every account and both platforms (GST 5%)
 1. template `fixed` values
 2. seller account `listingDefaults`
-3. saree category preset for that template
+3. saree category preset for that template. HSN, net weight and Flipkart's Sari Purity depend on the fabric, so
+   they are category details; when a category leaves one empty, the template's default is used (HSN 5407,
+   net weight 495 g / 0.495 kg) and New Catalogue warns before Save
 4. the row itself (SKU, images, MRP, selling price, and any other `row` columns)
 
 The rows are written into the stored template file from `firstDataRow`, so sheets, headers and
@@ -59,7 +61,8 @@ presses Save again. Only a fully clear batch moves on to file generation.
 
 Product Details > Price, Size and Inventory: GST (5), HSN Code (5407), Net Weight in grams (495),
 Style code / Product ID (optional, e.g. "NEW MORLO - BLUE 004"), Product Name (required).
-GST, HSN and Net weight are the same for all accounts and categories on both platforms.
+GST is the same for all accounts and categories on both platforms. HSN and net weight depend on the fabric, so
+they are set per saree category (5407 and 495 g are only the defaults).
 
 Per-saree row: SKU (also used as Meesho's Style code / Product ID), Product Name, images, MRP, selling price.
 
@@ -69,13 +72,16 @@ Per-saree row: SKU (also used as Meesho's Style code / Product ID), Product Name
 2. **Platform Templates → Upload template**: upload Meesho's Sarees bulk template (.xlsx), downloaded from
    the Supplier Panel (Catalog Uploads → Bulk Upload → Sarees → download template).
 3. On that template fill in, once:
-   - **Same for every listing**: GST 5, HSN 5407, Net weight 495, Country India, Inventory, Transparency,
+   - **Same for every listing**: GST 5, Country India, Inventory, Transparency,
      Blouse Length Size and Saree Length Size (older uploads move the last three here once on start-up).
    - **Seller account details**: manufacturer/packer name, address, pincode, brand, for each Meesho account.
-   - **Category details**: blouse, border, fabric, type ... for Jamdani, Jacquard and 3D.
+   - **Category details**: blouse, border, fabric, type, HSN and net weight ... for Jamdani, Jacquard and 3D.
+     Fields marked *(recommended)* are optional, but buyers filter by them (Occasion, Pattern, Pallu …).
    - **All fields** shows where every column comes from and lets you switch any of them to "typed for each saree".
 4. **New Catalogue**: pick Meesho → account → category, add one block per saree (SKU, product name,
-   selling price, MRP, Color, Blouse Color, photos) and press **Save & download**.
+   selling price, MRP, Color, Blouse Color, photos) and press **Save & download**. Above the Save bar, an amber
+   box lists recommended details that are still empty and any fabric field using the template default. It
+   never blocks Save.
 
 ## How the file is made
 
@@ -114,10 +120,13 @@ How the app reads it:
 Defaults (all changeable under Platform Templates → Same for every listing):
 Listing Status Active, Fullfilment by Seller, Procurement type instock, Procurement SLA 2 days
 (switch Procurement type to express and the SLA becomes hours: 1 or 2; the file gets just the number),
-Shipping provider Flipkart, handling fees 0, HSN 5407, Country Of Origin India, Tax Code GST_5,
-MinOQ 1, Ideal For Women, Pack of 1, Brand Size Free / Regular, product Weight (kg) 0.495.
+Shipping provider Flipkart, handling fees 0, Country Of Origin India, Tax Code GST_5,
+MinOQ 1, Ideal For Women, Pack of 1, Brand Size Free / Regular.
+Per category (they depend on the fabric): HSN (default 5407), product Weight (kg) (default 0.495) and Sari Purity
+(Pure, Blend or Art). Templates uploaded before this move them to Category details once on start-up, keeping the
+old value as the default.
 Left for you to fill once: Stock, parcel Length / Breadth / Height (CM) and Weight (KG), Sari Length,
-Blouse Piece Length, Sari Purity and Blouse Piece Type (picked from Flipkart's own lists). Templates uploaded
+Blouse Piece Length and Blouse Piece Type (picked from Flipkart's own lists). Templates uploaded
 before this had these per category; on start-up they move here once, keeping the value if all your categories
 had the same one. To have one differ by category again, switch it back under All fields.
 Per account: Brand (required: a brand Flipkart approved for that account in Sarees, spelled exactly the same;

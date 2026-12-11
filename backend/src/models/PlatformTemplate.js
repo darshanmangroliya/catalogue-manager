@@ -1,6 +1,6 @@
 import mongoose from 'mongoose'
 import { MARKETPLACES } from '../validators/account.schemas.js'
-import { SOURCES, ROW_FIELDS, KINDS, emptyValueFor, isRequired, HIDDEN_DEFAULTS, ROW_WITH_FORMULA, isOnceField, isDescriptionHeader } from '../services/templateImport.service.js'
+import { SOURCES, ROW_FIELDS, KINDS, emptyValueFor, isRequired, HIDDEN_DEFAULTS, ROW_WITH_FORMULA, isOnceField, isDescriptionHeader, isFabricField, isRecommended } from '../services/templateImport.service.js'
 
 // A bulk-listing template file downloaded from a seller panel (e.g. Meesho "Sarees"), uploaded once and kept.
 // The original file is stored so the download keeps the platform's exact layout, sheets and dropdowns;
@@ -146,6 +146,28 @@ platformTemplateSchema.statics.applyOnceDefaults = async function applyOnceDefau
   }
 }
 
+// HSN, net weight and Flipkart's Sari Purity depend on the fabric. Templates uploaded when they were "same for
+// every listing" move them to the saree category once (start-up); the saved value stays as the default for
+// categories that don't set their own, so nothing changes until a category gets its own value. Never throws.
+platformTemplateSchema.statics.applyFabricDefaults = async function applyFabricDefaults() {
+  try {
+    const Counter = mongoose.model('Counter')
+    const marker = 'migration:fabric-fields-per-category-v1'
+    if (await Counter.exists({ _id: marker })) return 0
+    let changed = 0
+    for (const t of await this.find()) {
+      const cols = t.columns.filter((c) => c.source === 'fixed' && isFabricField(t.marketplace, c.header))
+      for (const c of cols) { c.source = 'category'; c.hidden = false }
+      if (cols.length) { await t.save(); changed++ }
+    }
+    await Counter.create({ _id: marker, seq: 1 }).catch(() => {})
+    return changed
+  } catch (err) {
+    console.warn('Could not update templates:', err.message)
+    return 0
+  }
+}
+
 platformTemplateSchema.methods.toPublic = function toPublic() {
   return {
     id: this._id.toString(),
@@ -170,6 +192,10 @@ platformTemplateSchema.methods.toPublic = function toPublic() {
       fixedValue: c.fixedValue,
       hidden: Boolean(c.hidden),
       hasFormula: Boolean(c.formula),
+      // Depends on the fabric; set per category. defaultValue is used for categories that leave it empty.
+      fabric: isFabricField(this.marketplace, c.header),
+      defaultValue: c.source === 'category' && isFabricField(this.marketplace, c.header) ? c.fixedValue || '' : '',
+      recommended: isRecommended(this.marketplace, c),
     })),
     createdAt: this.createdAt,
     updatedAt: this.updatedAt,

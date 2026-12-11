@@ -47,8 +47,9 @@ const MEESHO_COLUMNS = {
   'product id / style id': { source: 'row', rowField: 'sku' },
   'sku id': { source: 'row', rowField: 'sku' },
   'gst %': { source: 'fixed', fixedValue: '5' },
-  'hsn id': { source: 'fixed', fixedValue: '5407' },
-  'net weight (gms)': { source: 'fixed', fixedValue: '495' },
+  // Depend on the fabric, so set per saree category; the value here is only the default for categories without one.
+  'hsn id': { source: 'category', fixedValue: '5407' },
+  'net weight (gms)': { source: 'category', fixedValue: '495' },
   'country of origin': { source: 'fixed', fixedValue: 'India' },
   variation: { source: 'fixed', fixedValue: 'Free Size' },
   inventory: { source: 'fixed', fixedValue: '' },
@@ -168,7 +169,8 @@ const FLIPKART_COLUMNS = {
   'breadth (cm)': { source: 'fixed', fixedValue: '', required: true },
   'height (cm)': { source: 'fixed', fixedValue: '', required: true },
   'weight (kg)': { source: 'fixed', fixedValue: '', required: true }, // the packed parcel
-  hsn: { source: 'fixed', fixedValue: '5407' },
+  // Depends on the fabric: set per saree category (5407 is only the default for categories without one).
+  hsn: { source: 'category', fixedValue: '5407' },
   'luxury cess': { source: 'fixed', fixedValue: '', hidden: true },
   'country of origin': { source: 'fixed', fixedValue: 'India' },
   'manufacturer details': { source: 'account' },
@@ -199,17 +201,42 @@ const FLIPKART_COLUMNS = {
   'video url': { source: 'fixed', fixedValue: '', hidden: true },
   'ean/upc': { source: 'fixed', fixedValue: '', hidden: true },
   'ean/upc - measuring unit': { source: 'fixed', fixedValue: '', hidden: true },
-  // Flipkart has two "Weight" columns; the second is the saree alone (the global net weight, 495 g).
-  'product weight (kg)': { source: 'fixed', fixedValue: '0.495' },
+  // Flipkart has two "Weight" columns; the second is the saree alone. It depends on the fabric, so it is set per
+  // saree category (0.495 kg is only the default for categories without one).
+  'product weight (kg)': { source: 'category', fixedValue: '0.495' },
 }
 
 // Fields that are the same for every saree, so asked once on "Same for every listing" (not per category).
 // Flipkart's are matched by start of name so any "- Measuring Unit" columns that go with them move too.
 export const ONCE_FIELDS = {
   Meesho: [/^transparency$/i, /^blouse length size$/i, /^saree length size$/i],
-  Flipkart: [/^(sari|saree) length\b/i, /^blouse (piece )?length\b/i, /^(sari|saree) purity\b/i, /^blouse piece type\b/i],
+  Flipkart: [/^(sari|saree) length\b/i, /^blouse (piece )?length\b/i, /^blouse piece type\b/i],
 }
 export const isOnceField = (marketplace, header) => (ONCE_FIELDS[marketplace] || []).some((re) => re.test(clean(header)))
+
+// Fields that depend on the saree's fabric (a cotton saree has another HSN, weight and purity than an art silk one),
+// so they are set per saree category. A value saved on the template is used for categories that leave them empty.
+export const FABRIC_FIELDS = {
+  Meesho: [/^hsn id$/i, /^net weight \(gms\)$/i],
+  Flipkart: [/^hsn$/i, /^product weight \(kg\)$/i, /^(sari|saree) purity\b/i],
+}
+export const isFabricField = (marketplace, header) => (FABRIC_FIELDS[marketplace] || []).some((re) => re.test(clean(header)))
+
+// Optional fields that are still worth filling: buyers filter and search by them (Occasion, Pattern, Pallu,
+// Blouse Fabric …), so an empty one can keep a saree out of results. Dropdown fields and the description count;
+// codes, brand, importer and other fields that are rightly empty for most sellers don't.
+const NOT_RECOMMENDED = new Set([
+  'group id', 'brand', 'brand name', 'brand color', 'importer name', 'importer address', 'importer pincode', 'importer details',
+  'ean/upc', 'ean/upc - measuring unit', 'video url', 'main palette image url', 'flipkart product link', 'parent variant fsn',
+  'luxury cess', 'inventory', 'stock', 'wrong/defective returns price',
+])
+const RECOMMENDED_TEXT = /keyword|key feature/i
+export function isRecommended(marketplace, c) {
+  if (isRequired(marketplace, c) || c.hidden || c.rowField || ['formula', 'system'].includes(c.source)) return false
+  const h = clean(c.header).toLowerCase()
+  if (NOT_RECOMMENDED.has(h)) return false
+  return Boolean(c.options?.length) || isDescriptionHeader(h) || RECOMMENDED_TEXT.test(h)
+}
 
 // Header cell colours Flipkart uses: blue = mandatory, purple = conditionally mandatory, grey = Flipkart fills it.
 const isBlue = (rgb) => rgb === '0000FF' || rgb === '0066CC' || rgb === '3366FF'
@@ -290,7 +317,8 @@ async function parseFlipkart(wb) {
     seen.set(header.toLowerCase(), n)
     if (n > 1) header = /^weight \(kg\)$/i.test(header) ? 'Product Weight (kg)' : `${header} (${n})`
 
-    const known = FLIPKART_COLUMNS[header.toLowerCase()] || (isOnceField('Flipkart', header) ? { source: 'fixed', fixedValue: '' } : {})
+    const known = FLIPKART_COLUMNS[header.toLowerCase()] ||
+      (isOnceField('Flipkart', header) ? { source: 'fixed', fixedValue: '' } : isFabricField('Flipkart', header) ? { source: 'category' } : {})
     const fill = fills.get(cell.style) ?? null
     const typeText = clean(types.get(col)?.value)
     const helpText = clean(help.get(col)?.value)

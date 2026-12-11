@@ -13,6 +13,7 @@ import { builderApi, flipkartFeesApi, photoHostingApi, templatesApi } from '../a
 import { FeeSettingsModal, SettlementPanel } from '../components/FlipkartSettlement.jsx'
 import { normaliseFees } from '../utils/flipkartFees.js'
 import { sareeCategoriesApi } from '../api/sareeCategories.js'
+import { detailGaps } from '../utils/listingChecks.js'
 import { addColour, blankDesign, countSarees, designsFromDraft, flattenDesigns, isColourField, isDescriptionField, listingPerPhoto, swapColourNames } from '../utils/designs.js'
 
 const DRAFT_KEY = 'cm:new-catalogue-draft'
@@ -123,7 +124,7 @@ export default function NewCatalogue() {
     if (!template) return []
     const categoryValues = category?.presets.find((p) => p.template === template.id)?.values || {}
     const gaps = template.columns.filter((c) => c.required && !c.hidden && (
-      (c.source === 'fixed' && !c.fixedValue) || (c.source === 'category' && category && !categoryValues[c.header])
+      (c.source === 'fixed' && !c.fixedValue) || (c.source === 'category' && category && !categoryValues[c.header] && !c.defaultValue)
     )).map((c) => c.header)
     for (const a of chosen) {
       for (const c of template.columns) {
@@ -132,6 +133,14 @@ export default function NewCatalogue() {
     }
     return gaps
   }, [template, chosen, category])
+
+  // Optional details still empty (buyers filter by them) and fabric fields using the template's default.
+  const gaps = useMemo(() => detailGaps({ template, category, accounts: chosen, designs }), [template, category, chosen, designs])
+  const gapGroups = useMemo(() => {
+    const by = new Map()
+    for (const g of gaps.recommended) by.set(g.where, [...(by.get(g.where) || []), g.field])
+    return [...by.entries()]
+  }, [gaps])
 
   const setDesigns = (fn) => { setDesignsState(fn); setResult(null) }
   const setDesign = (d, patch) => setDesigns((ds) => ds.map((x, j) => (j === d ? { ...x, ...patch } : x)))
@@ -452,6 +461,35 @@ export default function NewCatalogue() {
       </div>
 
       <button className="btn-secondary mt-4" onClick={() => setDesigns((ds) => [...ds, blankDesign()])}><Plus className="h-4 w-4" /> Add another design</button>
+
+      {ready && (gaps.defaults.length > 0 || gapGroups.length > 0) && (
+        <div className="mt-5 space-y-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+          {gaps.defaults.length > 0 && (
+            <div>
+              <p className="font-semibold">Check these match the {category.name} fabric</p>
+              <p>
+                {category.name} has no value of its own for {gaps.defaults.map((g) => `${g.field} (using ${g.value})`).join(', ')}.
+                {' '}A cotton, silk or art silk saree usually needs a different HSN, weight and purity. Check the HSN on your supplier's invoice, then{' '}
+                <Link className="font-medium underline" to="/templates">set it for {category.name} on Platform Templates → Category details</Link>.
+              </p>
+            </div>
+          )}
+          {gapGroups.length > 0 && (
+            <div>
+              <p className="font-semibold">Recommended details still empty</p>
+              <p className="mb-1">They're optional, so you can still save. Buyers filter by them, so filling them helps your sarees show up in more searches.</p>
+              <ul className="space-y-0.5">
+                {gapGroups.map(([where, fields]) => (
+                  <li key={where}>
+                    • <b>{where === 'category' ? `${category.name} category` : where === 'every listing' ? 'Same for every listing' : /^designs? /.test(where) ? where.charAt(0).toUpperCase() + where.slice(1) : where}</b>: {fields.join(', ')}
+                    {!/^designs? /.test(where) ? <> (<Link className="underline" to="/templates">fill in on Platform Templates</Link>)</> : null}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      )}
 
       <div className="fixed right-0 bottom-0 left-0 z-30 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur lg:left-64">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">

@@ -27,8 +27,9 @@ test('reads a Meesho template: fields, required, dropdowns and where values come
   assert.ok(col(t, 'Wrong/Defective Returns Price').formula)
   assert.equal(col(t, 'Importer Name').source, 'formula')
   assert.deepEqual([col(t, 'GST %').source, col(t, 'GST %').fixedValue], ['fixed', '5'])
-  assert.equal(col(t, 'HSN ID').fixedValue, '5407')
-  assert.equal(col(t, 'Net Weight (gms)').fixedValue, '495')
+  // HSN and net weight depend on the fabric: set per category, with the old value as the default.
+  assert.deepEqual([col(t, 'HSN ID').source, col(t, 'HSN ID').fixedValue], ['category', '5407'])
+  assert.deepEqual([col(t, 'Net Weight (gms)').source, col(t, 'Net Weight (gms)').fixedValue], ['category', '495'])
   assert.equal(col(t, 'Manufacturer Name').source, 'account')
   assert.equal(col(t, 'Saree Fabric').source, 'category')
   assert.deepEqual(col(t, 'Saree Fabric').options, ['Jacquard', 'Cotton'])
@@ -147,7 +148,7 @@ test('reads a Flipkart template: mandatory colours, dropdowns, several-value fie
   assert.equal(col(t, 'Your selling price (INR)').rowField, 'price')
   assert.deepEqual([col(t, 'Listing Status').fixedValue, col(t, 'Listing Status').options], ['Active', ['Active', 'Inactive']])
   assert.equal(col(t, 'Stock').required, true) // purple, made required
-  assert.deepEqual([col(t, 'HSN').fixedValue, col(t, 'HSN').kind], ['5407', 'text'])
+  assert.deepEqual([col(t, 'HSN').source, col(t, 'HSN').fixedValue, col(t, 'HSN').kind], ['category', '5407', 'text'])
   assert.deepEqual(col(t, 'Country Of Origin').options, ['India', 'Nepal']) // named range
   assert.equal(col(t, 'Country Of Origin').fixedValue, 'India')
   assert.equal(col(t, 'Brand').source, 'account')
@@ -161,9 +162,10 @@ test('reads a Flipkart template: mandatory colours, dropdowns, several-value fie
   assert.deepEqual([col(t, 'Other Image URL 1').rowField, col(t, 'Other Image URL 1').required], ['image2', false])
   // Two "Weight" columns: the parcel, and the saree alone (the global 495 g).
   assert.equal(col(t, 'Weight (KG)').fixedValue, '')
-  assert.deepEqual([col(t, 'Product Weight (kg)').col, col(t, 'Product Weight (kg)').fixedValue], ['BU', '0.495'])
+  assert.deepEqual([col(t, 'Product Weight (kg)').col, col(t, 'Product Weight (kg)').source, col(t, 'Product Weight (kg)').fixedValue], ['BU', 'category', '0.495'])
   assert.ok(!t.columns.some((c) => c.rowField === 'productName')) // Flipkart writes its own title
-  assert.deepEqual([col(t, 'Sari Purity').source, col(t, 'Sari Purity').options], ['fixed', ['Pure', 'Blend', 'Art']])
+  // Pure, Blend or Art depends on the fabric, so it is set per saree category.
+  assert.deepEqual([col(t, 'Sari Purity').source, col(t, 'Sari Purity').options], ['category', ['Pure', 'Blend', 'Art']])
   assert.deepEqual([col(t, 'Blouse Piece Type').source, col(t, 'Blouse Piece Type').options], ['fixed', ['Unstitched', 'Stitched', 'Running']])
   // Saree and blouse sizes are asked once, on "Same for every listing", with Flipkart's own choices.
   assert.deepEqual([col(t, 'Sari Length').source, col(t, 'Sari Length').required, col(t, 'Sari Length').options], ['fixed', true, ['5.5 m', '6.3 m', '6.5 m']])
@@ -317,4 +319,37 @@ test('an account\'s own copy of a Flipkart template keeps its own column places 
   assert.equal(effectiveTemplate(t, null), t)
   const { rows } = await readSheet(await openWorkbook(await buildFile(eff, file, sources, [flipkartSaree(1)])), 'sari')
   assert.equal(rows.get(5).get('CZ').value, 'Trendsphere')
+})
+
+test('HSN, net weight and Sari Purity: the category\'s own value, else the template default', async () => {
+  const { valuesFor } = await import('../src/services/catalogueBuilder.service.js')
+  const t = await parseTemplate(await meeshoTemplate())
+  const row = saree(1)
+  const plain = valuesFor(t, { accountValues, categoryValues }, row)
+  assert.deepEqual([plain.get('HSN ID'), plain.get('Net Weight (gms)')], ['5407', '495'])
+  const cotton = valuesFor(t, { accountValues, categoryValues: { ...categoryValues, 'HSN ID': '006117', 'Net Weight (gms)': '600' } }, row)
+  assert.deepEqual([cotton.get('HSN ID'), cotton.get('Net Weight (gms)')], ['006117', '600'])
+
+  const fk = await parseTemplate(await flipkartTemplate())
+  col(fk, 'Sari Purity').fixedValue = '' // a fresh upload has no default: each category must say Pure, Blend or Art
+  const missing = checkRows(fk, { accountValues: flipkartAccountValues, categoryValues: flipkartCategoryValues }, [flipkartSaree(1)])
+  assert.ok(missing.some((p) => p.field === 'Sari Purity' && /fill it in category details/.test(p.message)))
+  const art = valuesFor(fk, { accountValues: flipkartAccountValues, categoryValues: { ...flipkartCategoryValues, 'Sari Purity': 'Art' } }, flipkartSaree(1))
+  assert.equal(art.get('Sari Purity'), 'Art')
+})
+
+test('recommended fields: optional dropdowns and the description, not codes, brand or importer', async () => {
+  const { isRecommended } = await import('../src/services/templateImport.service.js')
+  const t = await parseTemplate(await meeshoTemplate())
+  const rec = (h) => isRecommended('Meesho', col(t, h))
+  assert.equal(rec('Product Description'), true)
+  assert.equal(rec('Blouse Color'), true) // optional dropdown
+  assert.equal(rec('Saree Fabric'), false) // required already
+  assert.equal(rec('Brand Name'), false)
+  assert.equal(rec('Image 2'), false)
+  assert.equal(rec('Wrong/Defective Returns Price'), false)
+  assert.equal(rec('ERROR STATUS'), false)
+  const fk = await parseTemplate(await flipkartTemplate())
+  assert.equal(isRecommended('Flipkart', col(fk, 'Occasion')), !col(fk, 'Occasion').required)
+  assert.equal(isRecommended('Flipkart', col(fk, 'Brand Color')), false) // filled from Color
 })

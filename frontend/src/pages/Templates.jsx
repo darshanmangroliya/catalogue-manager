@@ -71,15 +71,24 @@ function ValuesForm({ columns, values, onChange, emptyText, editing }) {
         return (
           <div key={c.header}>
             <label className="label">
-              {sla ? sla.label : c.header} {c.required ? <span className="text-red-500">*</span> : <span className="font-normal text-slate-400">(optional)</span>}
+              {sla ? sla.label : c.header}{' '}
+              {c.required ? <span className="text-red-500">*</span>
+                : c.recommended ? <span className="font-normal text-amber-600" title="Optional, but buyers filter by it">(recommended)</span>
+                : <span className="font-normal text-slate-400">(optional)</span>}
             </label>
             {editing ? (
-              <FieldInput column={sla ? sla.column : c} value={values[c.header]} onChange={(x) => change(c, x)} placeholder={c.emptyValue ? `Left empty: ${c.emptyValue}` : undefined} />
+              <FieldInput column={sla ? sla.column : c} value={values[c.header]} onChange={(x) => change(c, x)}
+                placeholder={c.emptyValue ? `Left empty: ${c.emptyValue}` : c.defaultValue ? `Left empty: ${c.defaultValue} (default)` : undefined} />
             ) : (
-              <p className={`min-h-[38px] rounded-lg border border-transparent bg-slate-50 px-3 py-2 text-sm whitespace-pre-wrap ${v ? 'text-slate-800' : c.required ? 'text-amber-700' : 'text-slate-400'}`}>
-                {(v && sla ? plural(v, sla.unit) : v) || (c.emptyValue ? `${c.emptyValue} (used when left empty)` : c.required ? 'Not filled in yet' : '—')}
+              <p className={`min-h-[38px] rounded-lg border border-transparent bg-slate-50 px-3 py-2 text-sm whitespace-pre-wrap ${v ? 'text-slate-800' : c.defaultValue ? 'text-amber-700' : c.required ? 'text-amber-700' : c.recommended ? 'text-amber-600' : 'text-slate-400'}`}>
+                {(v && sla ? plural(v, sla.unit) : v) ||
+                  (c.emptyValue ? `${c.emptyValue} (used when left empty)`
+                    : c.defaultValue ? `${c.defaultValue} (default, check it matches this fabric)`
+                    : c.required ? 'Not filled in yet'
+                    : c.recommended ? 'Empty: buyers filter by this' : '—')}
               </p>
             )}
+            {editing && c.fabric && <p className="mt-1 text-xs text-slate-500">Depends on the fabric, so set it for each category.</p>}
           </div>
         )
       })}
@@ -109,7 +118,7 @@ function TabHeader({ children, bar }) {
   )
 }
 
-const missing = (columns, values) => columns.filter((c) => c.required && !String(values[c.header] || '').trim()).length
+const missing = (columns, values) => columns.filter((c) => c.required && !c.defaultValue && !String(values[c.header] || '').trim()).length
 
 export default function Templates() {
   const { accounts, reloadAccounts } = useApp()
@@ -440,6 +449,13 @@ export default function Templates() {
                     <TabHeader bar={<EditBar editing={editing} onEdit={() => setEditing(true)} onCancel={leaveEdit} onSave={saveCategory} saving={saving} disabled={!categoryId || !cols.category.length} />}>
                       Details for <b>{category?.name}</b> sarees on {template.marketplace}, the same for all your {template.marketplace} accounts.
                     </TabHeader>
+                    {cols.category.some((c) => c.fabric) && (
+                      <p className="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                        <b>{cols.category.filter((c) => c.fabric).map((c) => c.header).join(', ')}</b> depend on the fabric, so set them here for each category.
+                        A cotton, silk or art silk saree usually has a different HSN and weight (check the HSN on your supplier's invoice).
+                        Left empty, the default shown is used. Fields marked <span className="font-medium">(recommended)</span> are optional, but buyers filter by them.
+                      </p>
+                    )}
                     <ValuesForm editing={editing} columns={cols.category} values={categoryValues} onChange={setCategoryValues} emptyText="No fields are set to “category details”." />
                   </>
                 )}
