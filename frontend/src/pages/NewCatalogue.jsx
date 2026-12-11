@@ -9,7 +9,9 @@ import MarketplaceTag from '../components/ui/MarketplaceTag.jsx'
 import { useApp } from '../context/AppContext.jsx'
 import { useToast } from '../context/ToastContext.jsx'
 import { apiError } from '../api/client.js'
-import { builderApi, photoHostingApi, templatesApi } from '../api/templates.js'
+import { builderApi, flipkartFeesApi, photoHostingApi, templatesApi } from '../api/templates.js'
+import { FeeSettingsModal, SettlementPanel } from '../components/FlipkartSettlement.jsx'
+import { normaliseFees } from '../utils/flipkartFees.js'
 import { sareeCategoriesApi } from '../api/sareeCategories.js'
 import { addColour, blankDesign, countSarees, designsFromDraft, flattenDesigns, isColourField, isDescriptionField, listingPerPhoto, swapColourNames } from '../utils/designs.js'
 
@@ -55,6 +57,9 @@ export default function NewCatalogue() {
   const [uploadingKey, setUploadingKey] = useState(null)
   const [removing, setRemoving] = useState(null)
   const [clearing, setClearing] = useState(false)
+  // Flipkart rate card for the bank settlement estimate (starting values until the seller saves theirs).
+  const [fees, setFees] = useState(() => normaliseFees(null))
+  const [feesOpen, setFeesOpen] = useState(false)
 
   const loadBatches = useCallback(() => builderApi.batches().then(setBatches).catch(() => {}), [])
   useEffect(() => {
@@ -63,7 +68,18 @@ export default function NewCatalogue() {
       .catch((err) => toast(apiError(err).message, 'error', 'Could not load'))
       .finally(() => setLoaded(true))
     loadBatches()
+    flipkartFeesApi.get().then((f) => f && setFees(normaliseFees(f))).catch(() => {})
   }, [toast, loadBatches])
+
+  const saveFees = async (f) => {
+    try {
+      setFees(normaliseFees(await flipkartFeesApi.save(f)))
+      setFeesOpen(false)
+      toast('Fee settings saved. The bank settlement uses them now.')
+    } catch (err) {
+      toast(apiError(err).message, 'error', 'Not saved')
+    }
+  }
 
   // Keep the work in progress in this browser, so a refresh doesn't lose it.
   useEffect(() => {
@@ -344,6 +360,9 @@ export default function NewCatalogue() {
                   </div>
                 ))}
               </div>
+              {marketplace === 'Flipkart' && (
+                <SettlementPanel price={dz.price} fees={fees} onUsePrice={(p) => setDesign(d, { price: String(p) })} onEditFees={() => setFeesOpen(true)} />
+              )}
               {shared.length > 0 && (
                 <ul className="mt-3 space-y-1 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
                   {shared.map((x, k) => <li key={k}>• {x.message}</li>)}
@@ -474,6 +493,8 @@ export default function NewCatalogue() {
 
       <ConfirmDialog open={Boolean(removing)} onClose={() => setRemoving(null)} onConfirm={removeBatch} danger title="Delete this catalogue?" confirmLabel="Delete"
         message={`Only do this if ${removing?.batchCode} was NOT uploaded (for example the marketplace rejected the file). Its SKUs become free to use again.`} />
+
+      <FeeSettingsModal open={feesOpen} fees={fees} onClose={() => setFeesOpen(false)} onSave={saveFees} />
     </div>
   )
 }

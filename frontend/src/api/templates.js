@@ -42,3 +42,9 @@ export const photoHostingApi = {
   save: (data) => api.put('/settings/photo-hosting', data, { timeout: 30000 }).then((r) => r.data.photoHosting),
   remove: () => api.delete('/settings/photo-hosting').then((r) => r.data.photoHosting),
 }
+
+// Flipkart rate card for the bank settlement estimate on New Catalogue (null until saved).
+export const flipkartFeesApi = {
+  get: () => api.get('/settings/flipkart-fees').then((r) => r.data.fees),
+  save: (fees) => api.put('/settings/flipkart-fees', fees).then((r) => r.data.fees),
+}

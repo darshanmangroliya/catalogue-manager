@@ -48,3 +48,19 @@ test('auth: new password must differ from current', () => {
   assert.equal(r.success, false)
   assert.ok(zodFields(r.error).newPassword)
 })
+
+test('flipkart fees: a rate card is read as numbers, the last slab may have no limit', async () => {
+  const { flipkartFeesSchema } = await import('../src/validators/builder.schemas.js')
+  const zones = { local: '30', zonal: 45, national: 60 }
+  const card = {
+    commissionPct: '0', fixedFee: [{ upTo: 500, fee: '25' }, { upTo: null, fee: 60 }], collectionPct: 2,
+    shipping: { first: zones, extra: zones }, weightKg: '0.5', gstOnFeesPct: 18, productGstPct: 5, tcsPct: 0.5, tdsPct: 0.1,
+  }
+  const r = flipkartFeesSchema.parse(card)
+  assert.deepEqual(r.fixedFee, [{ upTo: 500, fee: 25 }, { upTo: null, fee: 60 }])
+  assert.equal(r.shipping.first.local, 30)
+  assert.equal(r.weightKg, 0.5)
+  assert.equal(flipkartFeesSchema.safeParse({ ...card, commissionPct: 120 }).success, false)
+  assert.equal(flipkartFeesSchema.safeParse({ ...card, weightKg: 0 }).success, false)
+  assert.equal(flipkartFeesSchema.safeParse({ ...card, fixedFee: [] }).success, false)
+})

@@ -6,7 +6,8 @@ import { uploadImages } from '../middleware/upload.js'
 import ApiError from '../utils/ApiError.js'
 import * as builder from '../controllers/catalogueBuilder.controller.js'
 import * as photoHosting from '../controllers/photoHosting.controller.js'
-import { builderSchema, builderAllSchema, cloudinarySchema } from '../validators/builder.schemas.js'
+import * as flipkartFees from '../controllers/flipkartFees.controller.js'
+import { builderSchema, builderAllSchema, cloudinarySchema, flipkartFeesSchema } from '../validators/builder.schemas.js'
 
 export const builderRouter = Router()
 builderRouter.use(requireAuth)
@@ -26,3 +27,5 @@ settingsRouter.use(requireAuth)
 settingsRouter.get('/photo-hosting', photoHosting.get)
 settingsRouter.put('/photo-hosting', validate({ body: cloudinarySchema }), photoHosting.save)
 settingsRouter.delete('/photo-hosting', photoHosting.remove)
+settingsRouter.get('/flipkart-fees', flipkartFees.get)
+settingsRouter.put('/flipkart-fees', validate({ body: flipkartFeesSchema }), flipkartFees.save)
