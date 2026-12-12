@@ -18,6 +18,11 @@
     "clear:demo-data": "node src/scripts/clear-demo-data.js",
     "photos:move-to-cloud": "node src/scripts/move-photos-to-cloud.js"
   },
+  "config": {
+    "mongodbMemoryServer": {
+      "disablePostinstall": "1"
+    }
+  },
   "dependencies": {
     "bcryptjs": "^3.0.3",
     "cookie-parser": "^1.4.7",
