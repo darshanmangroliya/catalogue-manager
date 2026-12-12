@@ -125,23 +125,26 @@ test('writes sarees into the template and keeps everything else', async () => {
   assert.match(await wb.zip.file('xl/workbook.xml').async('string'), /fullCalcOnLoad="1"/)
 })
 
-test("Meesho's newer template: the Wrong/Defective Return Discount is filled (30% of the price, at most ₹28) unless typed", async () => {
+test("Meesho's newer template: the Wrong/Defective Return Discount is typed for every saree, never worked out", async () => {
   const file = await meeshoTemplate({ returnDiscount: true })
   const t = await parseTemplate(file)
-  const g = col(t, 'Wrong/Defective Return Discount(₹)')
-  assert.equal(g.source, 'row') // can be typed per saree
+  const h = 'Wrong/Defective Return Discount(₹)'
+  const g = col(t, h)
+  assert.equal(g.source, 'row') // typed per saree
   assert.ok(g.formula)
-  for (const [h, v] of Object.entries(meeshoOnceValues)) col(t, h).fixedValue = v
-  const out = await buildFile(t, file, { accountValues, categoryValues }, [
-    { ...saree(1), price: 625 },
-    { ...saree(2), price: 60 },
-    saree(3, { 'Wrong/Defective Return Discount(₹)': '22' }),
-  ])
+  for (const [k, v] of Object.entries(meeshoOnceValues)) col(t, k).fixedValue = v
+  const sources = { accountValues, categoryValues }
+  // Left empty: Save stops and says where to type it.
+  const empty = checkRows(t, sources, [{ ...saree(1), price: 625 }])
+  assert.ok(empty.some((p) => p.field === h && p.message.startsWith(`Type the ${h}`)), JSON.stringify(empty))
+  assert.ok(checkRows(t, sources, [saree(1, { [h]: '900' })]).some((p) => p.field === h && /not be more than the selling price/.test(p.message)))
+  assert.ok(!checkRows(t, sources, [{ ...saree(1, { [h]: '22' }), price: 625 }]).some((p) => p.field === h))
+  // Typed: the file carries exactly that number, not the template's formula.
+  const out = await buildFile(t, file, sources, [{ ...saree(1, { [h]: '22' }), price: 625 }, saree(2, { [h]: '28' })])
   const { rows } = await readSheet(await openWorkbook(out), 'Sarees-Fill this')
-  assert.equal(rows.get(5).get('G').value, '28') // the value is saved in the file, so Meesho's upload sees it
-  assert.equal(rows.get(6).get('G').value, '18')
-  assert.equal(rows.get(7).get('G').value, '22')
-  assert.equal(rows.get(7).get('G').formula, null)
+  assert.equal(rows.get(5).get('G').value, '22')
+  assert.equal(rows.get(5).get('G').formula, null)
+  assert.equal(rows.get(6).get('G').value, '28')
 })
 
 test('escapes special characters and refuses more rows than the template holds', async () => {

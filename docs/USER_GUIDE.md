@@ -458,7 +458,7 @@ This page only lists catalogues from the older form. For sarees typed on New Cat
    - **Product name** (Meesho uses it; Flipkart writes its own title);
    - **Selling price (₹)** and **MRP (₹)**. With both platforms ticked there is a Meesho price box and a Flipkart price box. The Flipkart price is the same as Meesho's until you untick **Same as Meesho**; the bank settlement estimate under it uses the Flipkart price;
    - fields both templates have, such as the description, typed once for both;
-   - fields only one platform has, in their own **Meesho only** and **Flipkart only** boxes. On Meesho, *Wrong/Defective Returns Price* fills itself as selling price minus ₹28 when left empty. In Meesho's newer file it is *Wrong/Defective Return Discount (₹)*, and it fills itself as 30% of the selling price, at most ₹28 (₹28 for a ₹625 saree). Type a number to use your own.
+   - fields only one platform has, in their own **Meesho only** and **Flipkart only** boxes. On Meesho, *Wrong/Defective Returns Price* fills itself as selling price minus ₹28 when left empty. In Meesho's newer file it is *Wrong/Defective Return Discount (₹)*: you type it for every saree in the **Meesho only** box (for example 22). The app never fills it, and Save stops until it is typed.
 6. Under *SKU, colour and photos* type the **SKU** (Flipkart allows up to 64 characters), the saree colour and blouse colour fields (a field only one platform has says so, e.g. *Brand Color (Flipkart only)*), and add photos. If a colour you pick is not in one platform's list, a small amber box asks for that platform's own value:
    - **Add photos** uploads to your Cloudinary account (JPEG, PNG or WEBP);
    - **Paste link** adds an https image link;

@@ -66,12 +66,14 @@ function FreshTemplateBox({ marketplace, label, fileName, status, busy, onFile }
   )
 }
 
-// What Meesho's own formula puts in the returns column when it is left empty.
+// Meesho's newer "Wrong/Defective Return Discount(₹)": you type it for every saree.
+const isReturnDiscount = (header) => /^wrong\/defective return discount/i.test(String(header || '').trim())
+
+// The older "Wrong/Defective Returns Price": left empty, Meesho's own formula fills it (selling price - 28).
 function autoReturns(header, price) {
+  if (isReturnDiscount(header)) return 'Type it, e.g. 22'
   const p = Number(price)
-  if (!Number.isFinite(p) || p <= 0) return 'Auto'
-  const v = /discount/i.test(header) ? Math.min(Math.floor(p * 0.3), 28) : p - 28
-  return v > 0 ? `Auto: ${v}` : 'Auto'
+  return Number.isFinite(p) && p > 28 ? `Auto: ${p - 28}` : 'Auto'
 }
 
 function PlatformField({ field, extra, onExtra, price, colourName, many }) {
@@ -82,7 +84,7 @@ function PlatformField({ field, extra, onExtra, price, colourName, many }) {
   const description = isDescriptionField(c.header)
   return (
     <div className={description ? 'sm:col-span-2 lg:col-span-4' : ''}>
-      <label className="label">{c.hasFormula ? `${c.header} (₹)` : c.header}{c.required && <span className="text-red-500"> *</span>}</label>
+      <label className="label">{c.hasFormula && !/₹/.test(c.header) ? `${c.header} (₹)` : c.header}{(c.required || isReturnDiscount(c.header)) && <span className="text-red-500"> *</span>}</label>
       {description ? (
         <>
           <FieldInput column={c} value={value} onChange={set} placeholder={`Write it for colour 1, e.g. “${colourName || 'Maroon'} saree with …”`} />

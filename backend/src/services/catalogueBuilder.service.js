@@ -121,6 +121,9 @@ const colourKey = (r) => Object.entries(r.extra || {}).filter(([k]) => /^colou?r
  * colour ("Make photo listings": 002, 003 …) go to Flipkart only, unless the Meesho account has photo listings
  * switched on (Seller Accounts). Other platforms get every row.
  */
+/** Meesho's newer "Wrong/Defective Return Discount(₹)" column (a discount the seller types, not a price). */
+export const isReturnDiscount = (header) => /^wrong\/defective return discount/i.test(String(header || '').trim())
+
 export function listingsFor(marketplace, rows, account = null) {
   if (marketplace !== 'Meesho' || account?.meeshoPhotoListings) return rows
   const seen = new Set()
@@ -195,8 +198,10 @@ export function checkRows(template, sources, rows) {
       }
     }
     for (const c of template.columns) {
-      if (c.source !== 'row' || !c.formula || !/return/i.test(c.header)) continue
+      if (c.source !== 'row' || !(c.formula || isReturnDiscount(c.header)) || !/return/i.test(c.header)) continue
       const v = values.get(c.header)
+      // Meesho's newer "Return Discount": the seller types it for every saree; the app doesn't work it out.
+      if (!v && isReturnDiscount(c.header)) problems.push({ row: i, field: c.header, source: 'row', message: `Type the ${c.header} for this saree (in the Meesho box), e.g. 22.` })
       if (!v) continue
       const n = Number(v)
       if (!Number.isFinite(n) || n <= 0) problems.push({ row: i, field: c.header, source: 'row', message: `${c.header} must be a number above 0.` })
@@ -463,6 +468,7 @@ export async function buildFile(template, fileBuffer, sources, rows) {
     }
     for (const c of template.columns) {
       if (!c.formula || rowCells.has(c.col) || !['formula', 'row'].includes(c.source)) continue
+      if (isReturnDiscount(c.header)) continue // typed by the seller, never worked out
       const formula = c.formula.replace(new RegExp(`([A-Z]+)${template.firstDataRow}(?!\\d)`, 'g'), `$1${r}`)
       const value = evaluateFormula(formula, byCol)
       if (value !== undefined) rowCells.set(c.col, { value, formula })
