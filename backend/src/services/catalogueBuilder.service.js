@@ -14,7 +14,7 @@ export const skuKey = (sku) => str(sku).toUpperCase()
 const NUMERIC = /^-?\d+(\.\d+)?$/
 
 /** The value each column gets for one saree row, before checks. */
-export function valuesFor(template, { accountValues = {}, categoryValues = {} }, row) {
+export function valuesFor(template, { accountValues = {}, categoryValues = {}, meeshoWords = [] }, row) {
   const out = new Map()
   for (const c of template.columns) {
     let v = ''
@@ -38,6 +38,8 @@ export function valuesFor(template, { accountValues = {}, categoryValues = {} },
         break
       default: v = '' // formula / system columns are left to the template
     }
+    // Meesho refuses some brand-like words in the name and description: its file gets the listed word instead.
+    if (template.marketplace === 'Meesho' && c.source === 'row' && (c.rowField === 'productName' || isDescriptionHeader(c.header))) v = replaceWords(v, meeshoWords)
     // Colours of one design: Flipkart shows them as one product with colour choices when they share a Group ID.
     if (GROUP_HEADERS.includes(c.header.toLowerCase()) && str(row.group)) v = row.group
     if (!str(v) && !['formula', 'system'].includes(c.source)) v = emptyValueFor(template.marketplace, c.header)
@@ -58,6 +60,109 @@ export const GROUP_HEADERS = ['group id']
 // Flipkart takes several values in one cell, joined with "::" (e.g. "Casual::Wedding").
 export const MULTI_SEPARATOR = '::'
 const partsOf = (c, v) => (c.multi ? v.split(MULTI_SEPARATOR).map((x) => x.trim()).filter(Boolean) : [v])
+
+// Words Meesho's QC refuses as "Error keywords" in the product name or description (brand names), with what the
+// Meesho file gets instead. The seller can change the list in Settings. Longer phrases are matched first, so
+// "navy blue" becomes "dark blue" (not "dark blue blue").
+// Seen on real Meesho QC reports: "navy" (Error), and "maroon" and "an" (brand warnings, which still made the rows
+// INVALID: "You can keep warning keywords except for brands / prohibited listings"). Also flagged for other sellers
+// as brand warnings: desi, real, chocolate, honey (github.com/pransu49/oms-sync pull 42).
+export const DEFAULT_MEESHO_WORDS = [
+  { word: 'navy blue', instead: 'dark blue' },
+  { word: 'navy', instead: 'dark blue' },
+  { word: 'maroon', instead: 'deep red' },
+  { word: 'an', instead: 'one' },
+  { word: 'desi', instead: 'traditional' },
+  { word: 'real', instead: 'genuine' },
+  { word: 'chocolate brown', instead: 'dark brown' },
+  { word: 'chocolate', instead: 'dark brown' },
+  { word: 'honey', instead: 'golden' },
+]
+
+// Words never allowed in a listing's name or description on either platform: copies and fakes (counterfeit and
+// trademark rules), and well-known saree brands and designers, which only their owners may use.
+export const DEFAULT_BLOCKED_WORDS = [
+  'replica', 'first copy', '1st copy', 'master copy', 'copy of', 'dupe', 'fake', 'inspired by', 'look alike', 'lookalike',
+  'Sabyasachi', 'Manish Malhotra', 'Nalli', 'Pothys', 'Kalki', 'Biba', 'Fabindia', 'Manyavar', 'Mohey', 'Global Desi',
+  'Satya Paul', 'Ritu Kumar', 'Taneira', 'Kalamandir', 'Soch', 'Meena Bazaar',
+]
+
+/** The listed words found in a text (whole words, any case). */
+export function findWords(text, words = []) {
+  const t = String(text || '')
+  return words.filter((w) => str(w) && new RegExp(`(?<![\\p{L}\\p{N}])${escapeRe(str(w))}(?![\\p{L}\\p{N}])`, 'iu').test(t))
+}
+
+const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+const sameCase = (found, to) => (found === found.toUpperCase() && found !== found.toLowerCase() ? to.toUpperCase() : found[0] === found[0].toUpperCase() && found[0] !== found[0].toLowerCase() ? to.charAt(0).toUpperCase() + to.slice(1) : to)
+
+/** Replaces each listed word or phrase (whole words, any case) with its "instead", keeping capitals. */
+export function replaceWords(text, words = []) {
+  const list = words.filter((w) => str(w?.word)).map((w) => ({ word: str(w.word).toLowerCase(), instead: str(w.instead) }))
+  if (!text || !list.length) return text
+  const map = new Map(list.map((w) => [w.word, w.instead]))
+  const re = new RegExp(`(?<![\\p{L}\\p{N}])(${[...map.keys()].sort((a, b) => b.length - a.length).map(escapeRe).join('|')})(?![\\p{L}\\p{N}])`, 'giu')
+  return String(text).replace(re, (found) => sameCase(found, map.get(found.toLowerCase())))
+}
+
+// Contact details and links, which Meesho and Flipkart do not allow in a listing's name or description.
+const CONTACT_PATTERNS = [
+  [/\b[\w.+-]+@[\w-]+\.[\w.]+\b/, 'an email address'],
+  [/(?:https?:\/\/|www\.)\S+|\b[a-z0-9-]+\.(?:com|in|net|org|shop|store)\b/i, 'a web link'],
+  [/(?:\+?91[\s-]?)?\b[6-9]\d{4}[\s-]?\d{5}\b/, 'a phone number'],
+  [/\b(?:whats\s?app|call\s+(?:me|us|now)|contact\s+(?:me|us))\b/i, 'a request to contact you'],
+]
+
+const colourKey = (r) => Object.entries(r.extra || {}).filter(([k]) => /^colou?r$/i.test(k)).map(([, v]) => str(v).toLowerCase()).join('|')
+
+/**
+ * The sarees that go into a platform's file. Meesho blocks the same saree listed again with the same photos as a
+ * duplicate, so Meesho gets only the first listing of each colour of a design; the extra listings of the same
+ * colour ("Make photo listings": 002, 003 …) go to Flipkart only, unless the Meesho account has photo listings
+ * switched on (Seller Accounts). Other platforms get every row.
+ */
+/** Meesho's newer "Wrong/Defective Return Discount(₹)" column (a discount the seller types, not a price). */
+export const isReturnDiscount = (header) => /^wrong\/defective return discount/i.test(String(header || '').trim())
+
+export function listingsFor(marketplace, rows, account = null) {
+  if (marketplace !== 'Meesho' || account?.meeshoPhotoListings) return rows
+  const seen = new Set()
+  return rows.filter((r) => {
+    if (!str(r.group)) return true
+    const key = `${str(r.group)}|${colourKey(r)}`
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+}
+
+/**
+ * Flipkart shows listings that share a Group ID as one product with colour choices, so no two of them may have the
+ * same colour ("Grouping Failed. This product has matching variant attributes"). Listings of one design that repeat
+ * a colour (e.g. "Make photo listings": 002, 003 … of the same colour) are split into groups by their place among
+ * that colour's listings: every colour's 1st listing is one group, every colour's 2nd listing the next, and so on,
+ * each named after its first SKU. A listing left alone in its group gets no Group ID. Groups whose colours are all
+ * different are left as they are.
+ */
+export function variantGroups(rows) {
+  const colourOf = colourKey
+  const byGroup = new Map()
+  rows.forEach((r, i) => { if (str(r.group)) byGroup.set(str(r.group), [...(byGroup.get(str(r.group)) || []), i]) })
+  const out = rows.map((r) => ({ ...r }))
+  for (const idxs of byGroup.values()) {
+    const colours = idxs.map((i) => colourOf(rows[i]))
+    if (new Set(colours).size === colours.length) continue
+    const seen = new Map()
+    const sets = []
+    idxs.forEach((i, k) => {
+      const n = seen.get(colours[k]) || 0
+      seen.set(colours[k], n + 1)
+      ;(sets[n] ||= []).push(i)
+    })
+    for (const set of sets) for (const i of set) out[i].group = set.length > 1 ? str(rows[set[0]].sku) : ''
+  }
+  return out
+}
 
 /** Checks the merged values of every row against the template: compulsory fields and dropdown values. */
 export function checkRows(template, sources, rows) {
@@ -93,8 +198,10 @@ export function checkRows(template, sources, rows) {
       }
     }
     for (const c of template.columns) {
-      if (c.source !== 'row' || !c.formula || !/return/i.test(c.header)) continue
+      if (c.source !== 'row' || !(c.formula || isReturnDiscount(c.header)) || !/return/i.test(c.header)) continue
       const v = values.get(c.header)
+      // Meesho's newer "Return Discount": the seller types it for every saree; the app doesn't work it out.
+      if (!v && isReturnDiscount(c.header)) problems.push({ row: i, field: c.header, source: 'row', message: `Type the ${c.header} for this saree (in the Meesho box), e.g. 22.` })
       if (!v) continue
       const n = Number(v)
       if (!Number.isFinite(n) || n <= 0) problems.push({ row: i, field: c.header, source: 'row', message: `${c.header} must be a number above 0.` })
@@ -106,6 +213,16 @@ export function checkRows(template, sources, rows) {
     if (typeCol && slaCol && values.get(typeCol.header).toLowerCase() === 'express' && !['1', '2'].includes(values.get(slaCol.header))) {
       problems.push({ row: i, field: slaCol.header, source: slaCol.source, message: 'With Express, Procurement SLA is in hours: use 1 or 2 (hours).' })
     }
+    // Marketplaces refuse contact details and links in the name and description (buyers must order through them),
+    // and copies, fakes and other brands' names.
+    for (const c of template.columns) {
+      if (c.source !== 'row' || !(c.rowField === 'productName' || isDescriptionHeader(c.header))) continue
+      const v = values.get(c.header) || ''
+      const blocked = findWords(v, sources.blockedWords || [])
+      if (blocked.length) problems.push({ row: i, field: c.header, source: 'row', message: `${c.header} has “${blocked.join('”, “')}”. ${template.marketplace} can block listings that name other brands or copies: take it out (Settings → Listing words).` })
+      const found = CONTACT_PATTERNS.find(([re]) => re.test(v))
+      if (found) problems.push({ row: i, field: c.header, source: 'row', message: `${c.header} has ${found[1]}. ${template.marketplace} does not allow contact details or links in listings: take it out.` })
+    }
     const price = Number(row.price)
     const mrp = Number(row.mrp)
     if (Number.isFinite(price) && Number.isFinite(mrp) && price > mrp) {
@@ -114,6 +231,21 @@ export function checkRows(template, sources, rows) {
   })
   return problems
 }
+
+// The saree's own colour as typed (Color, Colour, Saree Color …; not Blouse Color), in capitals; '' when not typed.
+const SAREE_COLOUR = /^(saree |sari |brand |primary )?colou?r$/i
+export function sareeColour(row) {
+  const extra = row?.extra instanceof Map ? Object.fromEntries(row.extra) : row?.extra || {}
+  const keys = Object.keys(extra).filter((k) => SAREE_COLOUR.test(k.trim()))
+  // Plain "Color" first; Flipkart's "Brand Color" only when Color is empty.
+  keys.sort((a, b) => (/^colou?r$/i.test(a.trim()) ? -1 : /^colou?r$/i.test(b.trim()) ? 1 : 0))
+  for (const k of keys) {
+    const v = str(extra[k]).split(MULTI_SEPARATOR)[0].trim().replace(/\s+/g, ' ').toUpperCase()
+    if (v) return v
+  }
+  return ''
+}
+const otherColour = (a, b) => Boolean(a) && Boolean(b) && a !== b
 
 /**
  * The strict duplicate check on Save: every SKU, and the main (first) photo of every saree, is checked against
@@ -175,21 +307,24 @@ export async function findDuplicates(rows, { exceptBatchId, marketplace } = {}) 
   // other photos may be shared, so one design can be listed several times with its photos in a different
   // order and a different first photo. "Same" means the same link, or the same picture (same shot and angle,
   // even saved again, resized or slightly cropped), but not the same pose in another colour.
+  // Two sarees whose saree colours are typed differently (NAVY BLUE and BLACK) are different colours of a
+  // design, so they never clash by look, only when the very same photo link is used for both.
   const mains = rows.map((r) => str(r.images?.[0]))
+  const colours = rows.map(sareeColour)
   if (mains.some(Boolean)) {
-    const batches = await CatalogueBatch.find(exceptBatchId ? { _id: { $ne: exceptBatchId } } : {}).select('account marketplace rows.sku rows.skuKey rows.images').lean()
+    const batches = await CatalogueBatch.find(exceptBatchId ? { _id: { $ne: exceptBatchId } } : {}).select('account marketplace rows.sku rows.skuKey rows.images rows.extra').lean()
     const older = []
     for (const b of batches) for (const old of b.rows) {
       const url = str(old.images?.[0])
-      if (url) older.push({ url, sku: old.sku, skuKey: old.skuKey, marketplace: b.marketplace, label: accounts.get(String(b.account)) || 'a deleted account' })
+      if (url) older.push({ url, sku: old.sku, skuKey: old.skuKey, colour: sareeColour(old), marketplace: b.marketplace, label: accounts.get(String(b.account)) || 'a deleted account' })
     }
     const prints = await fingerprintsFor([...mains, ...older.map((o) => o.url)])
-    const same = (a, b) => a === b || samePhoto(prints.get(a), prints.get(b))
+    const same = (a, b, colourA, colourB) => a === b || (!otherColour(colourA, colourB) && samePhoto(prints.get(a), prints.get(b)))
 
     mains.forEach((u, i) => {
       if (!u) return
       // Same main photo as an earlier saree in this catalogue (the same SKU twice is reported above).
-      const j = mains.findIndex((v, k) => k < i && v && keys[k] !== keys[i] && same(v, u))
+      const j = mains.findIndex((v, k) => k < i && v && keys[k] !== keys[i] && same(v, u, colours[k], colours[i]))
       if (j >= 0) {
         duplicates.push({ row: i, kind: 'photo', sku: rows[i].sku, message: `The main (first) photo of SKU ${rows[i].sku} is the same as the main photo of ${rows[j].where || `saree ${j + 1}`} (SKU ${rows[j].sku}). Put a different photo first.`, accounts: [] })
         return
@@ -198,7 +333,7 @@ export async function findDuplicates(rows, { exceptBatchId, marketplace } = {}) 
       for (const old of older) {
         // The same saree (same SKU) made for the other platform may use the same photos.
         if (otherPlatform(old.marketplace) && old.skuKey === keys[i]) continue
-        if (!same(old.url, u)) continue
+        if (!same(old.url, u, old.colour, colours[i])) continue
         const key = `${old.sku}:${old.label}`
         if (reported.has(key)) continue
         reported.add(key)
@@ -212,15 +347,99 @@ export async function findDuplicates(rows, { exceptBatchId, marketplace } = {}) 
 // Formulas the templates use, worked out so the file has the answers even if it is uploaded without
 // opening it in Excel first. Unknown formulas are left for Excel to calculate.
 export function evaluateFormula(formula, rowValues) {
-  const cellVal = (col) => rowValues.get(col)
-  let m = /^IF\(([A-Z]+)\d+>(\d+(?:\.\d+)?),\1\d+-(\d+(?:\.\d+)?),""\)$/.exec(formula)
-  if (m) {
-    const x = Number(cellVal(m[1]))
-    return Number.isFinite(x) && x > Number(m[2]) ? Math.round((x - Number(m[3])) * 100) / 100 : ''
+  try {
+    return new FormulaParser(String(formula).replace(/^=/, ''), rowValues).run()
+  } catch {
+    return undefined // a formula this small evaluator doesn't know: left to the template
   }
-  m = /^IF\(([A-Z]+)\d+="([^"]*)","([^"]*)",""\)$/.exec(formula)
-  if (m) return str(cellVal(m[1])).toLowerCase() === m[2].toLowerCase() ? m[3] : ''
-  return undefined
+}
+
+// The few Excel formulas marketplace templates put in their data rows, worked out for one row so the file carries
+// the value (uploaders read the saved value, not the formula): numbers, "text", cells of the same row (F5),
+// + - * /, comparisons (= <> > < >= <=), and IF, INT, MIN, MAX, ROUND, ABS.
+// e.g. Meesho: IF(F5>28,F5-28,"") (returns price) and IF(INT(MIN(F5*30/100,28))=0,"",INT(MIN(F5*30/100,28))) (return discount).
+class FormulaParser {
+  constructor(text, rowValues) {
+    this.toks = text.match(/\s+|"[^"]*"|\d+(?:\.\d+)?|[A-Z]+\d+|[A-Z]+(?=\()|<>|>=|<=|[-+*/=<>(),]|./g).filter((t) => !/^\s+$/.test(t))
+    this.i = 0
+    this.rowValues = rowValues
+  }
+  peek() { return this.toks[this.i] }
+  next() { return this.toks[this.i++] }
+  expect(t) { if (this.next() !== t) throw new Error('bad formula') }
+  run() {
+    const v = this.compare()
+    if (this.i !== this.toks.length) throw new Error('bad formula')
+    return typeof v === 'number' ? Math.round(v * 100) / 100 : v
+  }
+  compare() {
+    const a = this.add()
+    const op = this.peek()
+    if (!['=', '<>', '>', '<', '>=', '<='].includes(op)) return a
+    this.next()
+    const b = this.add()
+    if (op === '=' || op === '<>') {
+      const same = typeof a === 'number' || typeof b === 'number' ? num(a) === num(b) : String(a).toLowerCase() === String(b).toLowerCase()
+      return op === '=' ? same : !same
+    }
+    const [x, y] = [num(a), num(b)]
+    return op === '>' ? x > y : op === '<' ? x < y : op === '>=' ? x >= y : x <= y
+  }
+  add() {
+    let v = this.mul()
+    while (this.peek() === '+' || this.peek() === '-') v = this.next() === '+' ? num(v) + num(this.mul()) : num(v) - num(this.mul())
+    return v
+  }
+  mul() {
+    let v = this.unary()
+    while (this.peek() === '*' || this.peek() === '/') {
+      const op = this.next()
+      const b = num(this.unary())
+      if (op === '/' && b === 0) throw new Error('divide by zero')
+      v = op === '*' ? num(v) * b : num(v) / b
+    }
+    return v
+  }
+  unary() {
+    if (this.peek() === '-') { this.next(); return -num(this.unary()) }
+    return this.primary()
+  }
+  primary() {
+    const t = this.next()
+    if (t === undefined) throw new Error('bad formula')
+    if (t === '(') { const v = this.compare(); this.expect(')'); return v }
+    if (/^\d/.test(t)) return Number(t)
+    if (t.startsWith('"')) return t.slice(1, -1)
+    if (/^[A-Z]+\d+$/.test(t)) {
+      const v = this.rowValues.get(t.replace(/\d+$/, ''))
+      return v === undefined || v === null ? '' : NUMERIC.test(String(v)) ? Number(v) : v
+    }
+    if (this.peek() === '(') {
+      this.next()
+      const args = []
+      if (this.peek() !== ')') { args.push(this.compare()); while (this.peek() === ',') { this.next(); args.push(this.compare()) } }
+      this.expect(')')
+      if (t === 'IF') return args[0] === true || (typeof args[0] === 'number' && args[0] !== 0) ? args[1] : (args.length > 2 ? args[2] : false)
+      const n = args.map(num)
+      switch (t) {
+        case 'INT': return Math.floor(n[0])
+        case 'MIN': return Math.min(...n)
+        case 'MAX': return Math.max(...n)
+        case 'ABS': return Math.abs(n[0])
+        case 'ROUND': { const f = 10 ** (n[1] || 0); return Math.round(n[0] * f) / f }
+        default: throw new Error(`unknown function ${t}`)
+      }
+    }
+    throw new Error('bad formula')
+  }
+}
+// A value as a number, the way Excel does sums: empty is 0, text that isn't a number can't be added.
+function num(v) {
+  if (v === '' || v === false) return 0
+  if (v === true) return 1
+  const n = typeof v === 'number' ? v : Number(v)
+  if (!Number.isFinite(n)) throw new Error('not a number')
+  return n
 }
 
 
@@ -230,7 +449,7 @@ export async function buildFile(template, fileBuffer, sources, rows) {
     throw new Error(`This template takes at most ${template.lastDataRow - template.firstDataRow + 1} sarees at a time.`)
   }
   const cells = new Map()
-  rows.forEach((row, i) => {
+  variantGroups(rows).forEach((row, i) => {
     const r = template.firstDataRow + i
     const values = valuesFor(template, sources, row)
     const byCol = new Map()
@@ -249,6 +468,7 @@ export async function buildFile(template, fileBuffer, sources, rows) {
     }
     for (const c of template.columns) {
       if (!c.formula || rowCells.has(c.col) || !['formula', 'row'].includes(c.source)) continue
+      if (isReturnDiscount(c.header)) continue // typed by the seller, never worked out
       const formula = c.formula.replace(new RegExp(`([A-Z]+)${template.firstDataRow}(?!\\d)`, 'g'), `$1${r}`)
       const value = evaluateFormula(formula, byCol)
       if (value !== undefined) rowCells.set(c.col, { value, formula })

@@ -24,12 +24,13 @@ const connectionInfo = {
   not_configured: { label: 'Not configured', cls: 'text-slate-600 bg-slate-100', dot: 'bg-slate-400' },
 }
 
-const blank = { marketplace: 'Flipkart', storeName: '', sellerId: '', email: '', phone: '', gstin: '', pickupPincode: '', status: 'active', notes: '' }
+const blank = { marketplace: 'Flipkart', storeName: '', sellerId: '', email: '', phone: '', gstin: '', pickupPincode: '', status: 'active', notes: '', meeshoPhotoListings: false }
 const EDITABLE = ['storeName', 'sellerId', 'email', 'phone', 'gstin', 'pickupPincode', 'notes']
 
 // Only send the fields the API accepts (it rejects unknown ones on update).
 const payloadFor = (form) => {
   const body = Object.fromEntries(EDITABLE.map((k) => [k, (form[k] ?? '').trim()]))
+  if (form.marketplace === 'Meesho') body.meeshoPhotoListings = Boolean(form.meeshoPhotoListings)
   return form.id ? body : { ...body, marketplace: form.marketplace }
 }
 
@@ -91,6 +92,18 @@ function AccountForm({ initial, onCancel, onSave, saving }) {
           <label className="label">Notes</label>
           <textarea className="input" rows={2} value={form.notes} onChange={set('notes')} />
         </div>
+        {form.marketplace === 'Meesho' && (
+          <label className="flex cursor-pointer gap-3 rounded-lg border border-slate-200 p-3 text-sm sm:col-span-2">
+            <input type="checkbox" className="mt-0.5 h-4 w-4" checked={Boolean(form.meeshoPhotoListings)} onChange={(e) => setForm({ ...form, meeshoPhotoListings: e.target.checked })} />
+            <span>
+              <span className="font-medium text-slate-800">Photo listings in this account's Meesho file</span>
+              <span className="block text-xs text-slate-500">
+                With <b>Make photo listings</b> on New Catalogue, each colour gets one listing per photo: 001 with photo 1 first, 002 with photo 2 first, and so on.
+                Off: Meesho gets only 001 of each colour. On: it gets all of them, like Flipkart. Meesho may still treat them as duplicates, so try one design first and check QC.
+              </span>
+            </span>
+          </label>
+        )}
         <div className="flex gap-3 rounded-lg bg-amber-50 p-3 text-xs text-amber-800 sm:col-span-2">
           <Info className="h-4 w-4 shrink-0" />
           Uploads use the marketplace's Excel/CSV files, so no password or API key is needed. If you later get official

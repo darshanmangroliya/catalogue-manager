@@ -9,7 +9,8 @@ import { indexToCol, colToIndex, openWorkbook, readSheet, readSheetMeta, readDef
 //   system   for the marketplace only ("ERROR STATUS"); left empty
 // Fields hidden from the forms and always filled with a fixed value, by field name.
 // Fields that older uploads had as "calculated" and are now typed per saree (empty = calculated).
-export const ROW_WITH_FORMULA = ['wrong/defective returns price']
+// Meesho's newer template calls it "Wrong/Defective Return Discount(₹)" (a discount off the Meesho price, 30% up to ₹28).
+export const ROW_WITH_FORMULA = ['wrong/defective returns price', 'wrong/defective return discount(₹)', 'wrong/defective return discount']
 
 export const HIDDEN_DEFAULTS = { 'included components': 'Saree with Blouse Piece' }
 
@@ -65,6 +66,9 @@ const MEESHO_COLUMNS = {
   'brand name': { source: 'account' },
   // Typed per saree; if left empty, the template's own formula (Meesho price - 28) is used.
   'wrong/defective returns price': { source: 'row' },
+  // Newer Meesho template: a discount; if left empty, its formula (30% of the Meesho price, at most ₹28) is used.
+  'wrong/defective return discount(₹)': { source: 'row' },
+  'wrong/defective return discount': { source: 'row' },
   // Not asked for: always filled with this value (can be shown again under All fields).
   'included components': { source: 'fixed', fixedValue: 'Saree with Blouse Piece', hidden: true },
   // Colour usually changes from saree to saree.
@@ -228,7 +232,7 @@ export const isFabricField = (marketplace, header) => (FABRIC_FIELDS[marketplace
 const NOT_RECOMMENDED = new Set([
   'group id', 'brand', 'brand name', 'brand color', 'importer name', 'importer address', 'importer pincode', 'importer details',
   'ean/upc', 'ean/upc - measuring unit', 'video url', 'main palette image url', 'flipkart product link', 'parent variant fsn',
-  'luxury cess', 'inventory', 'stock', 'wrong/defective returns price',
+  'luxury cess', 'inventory', 'stock', 'wrong/defective returns price', 'wrong/defective return discount(₹)', 'wrong/defective return discount',
 ])
 const RECOMMENDED_TEXT = /keyword|key feature/i
 export function isRecommended(marketplace, c) {

@@ -8,8 +8,9 @@ import { nextSequence } from '../models/Counter.js'
 import ApiError from '../utils/ApiError.js'
 import { fromMap, toMap } from '../utils/mapKeys.js'
 import JSZip from 'jszip'
-import { buildFile, checkRows, findDuplicates, skuKey } from '../services/catalogueBuilder.service.js'
+import { buildFile, checkRows, findDuplicates, isReturnDiscount, listingsFor, skuKey } from '../services/catalogueBuilder.service.js'
 import { hostImage } from '../services/imageHosting.service.js'
+import { loadBlockedWords, loadMeeshoWords } from './meeshoWords.controller.js'
 
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 
@@ -40,7 +41,7 @@ async function loadContext({ templateId, accountId, categoryId }, { withFile = f
   }
   if (account.status !== 'active') throw ApiError.badRequest(`${account.label} is switched off. Turn it on in Seller Accounts first.`)
   const preset = category.presets.find((p) => String(p.template) === String(template._id))
-  const sources = { accountValues: fromMap(account.listingDefaults), categoryValues: fromMap(preset?.values) }
+  const sources = { accountValues: fromMap(account.listingDefaults), categoryValues: fromMap(preset?.values), meeshoWords: template.marketplace === 'Meesho' ? await loadMeeshoWords() : [], blockedWords: await loadBlockedWords() }
   // The account's own copy of the template (Flipkart: the one with its seller ID in the name), if any.
   const own = await AccountTemplateFile.findOne({ template: template._id, account: account._id }).select(withFile ? '+file' : '')
   const effective = effectiveTemplate(template, own)
@@ -88,7 +89,7 @@ function serializeBatch(b, { account, category, template } = {}) {
     template: tpl?.name ? { id: String(tpl._id), name: tpl.name } : { id: String(b.template) },
     fileName: b.fileName,
     downloadName: downloadName(b, tpl?.fileName ? tpl : null),
-    rows: b.rows.map((r) => ({ sku: r.sku, productName: r.productName, price: r.price, mrp: r.mrp, images: r.images, extra: fromMap(r.extra), group: r.group || '' })),
+    rows: b.rows.map((r) => ({ sku: r.sku, productName: r.productName, price: r.price, mrp: r.mrp, images: r.images, extra: fromMap(r.extra), group: r.group || '', live: (b.liveSkus || []).includes(r.skuKey) })),
     createdAt: b.createdAt,
   }
 }
@@ -106,7 +107,7 @@ export async function generate(req, res) {
   const { template, account, category, sources, effective, source } = await loadContext(req.body, { withFile: true })
   let file
   try {
-    file = await buildFile(effective, source.file, sources, req.body.rows)
+    file = await buildFile(effective, source.file, sources, listingsFor(template.marketplace, req.body.rows, account))
   } catch (err) {
     throw ApiError.badRequest(err.message)
   }
@@ -118,7 +119,7 @@ export async function generate(req, res) {
     account: account._id,
     category: category._id,
     template: template._id,
-    rows: req.body.rows.map(({ where: _where, ...r }) => ({ ...r, skuKey: skuKey(r.sku), extra: toMap(r.extra) })),
+    rows: listingsFor(template.marketplace, req.body.rows, account).map(({ where: _where, ...r }) => ({ ...r, skuKey: skuKey(r.sku), extra: toMap(r.extra) })),
     fileName,
     downloadName: marketplaceFileName(template.marketplace, source.fileName, null),
     file,
@@ -126,7 +127,7 @@ export async function generate(req, res) {
   })
   // Record each saree as a listing of the account, so future duplicate checks see it.
   await AccountCatalogue.insertMany(
-    req.body.rows.map((r) => ({ account: account._id, marketplace: account.marketplace, sellerSku: r.sku, sellerSkuKey: skuKey(r.sku), title: r.productName || null, status: 'Pending', source: 'app' })),
+    listingsFor(template.marketplace, req.body.rows, account).map((r) => ({ account: account._id, marketplace: account.marketplace, sellerSku: r.sku, sellerSkuKey: skuKey(r.sku), title: r.productName || null, status: 'Pending', source: 'app' })),
   )
   res.status(201).json({ batch: serializeBatch(batch, { account, category, template }) })
 }
@@ -149,9 +150,86 @@ export async function downloadBatch(req, res) {
 export async function removeBatch(req, res) {
   const b = await CatalogueBatch.findById(req.params.id)
   if (!b) throw ApiError.notFound('Catalogue not found.')
-  await AccountCatalogue.deleteMany({ account: b.account, source: 'app', catalogue: null, sellerSkuKey: { $in: b.rows.map((r) => r.skuKey) } })
+  // SKUs already live on the account stay recorded there, so they are never listed again by mistake.
+  const live = new Set(b.liveSkus || [])
+  await AccountCatalogue.deleteMany({ account: b.account, source: 'app', catalogue: null, sellerSkuKey: { $in: b.rows.map((r) => r.skuKey).filter((k) => !live.has(k)) } })
   await b.deleteOne()
   res.json({ ok: true })
+}
+
+// POST /api/catalogue-builder/batches/:id/live  { skus: [sku] }  — which of this catalogue's sarees are already live
+// on its account (e.g. 5 of a file passed QC). Remake leaves them out, and the account keeps them as uploaded, so
+// the same SKU can't be listed there again. The list replaces the previous one (untick to undo).
+export async function markLive(req, res) {
+  const b = await CatalogueBatch.findById(req.params.id).populate('account', 'label storeName').populate('category', 'name').populate('template', 'name fileName')
+  if (!b) throw ApiError.notFound('Catalogue not found.')
+  const want = new Set((req.body?.skus || []).map((s) => skuKey(String(s))))
+  const keys = b.rows.map((r) => r.skuKey)
+  const unknown = [...want].filter((k) => !keys.includes(k))
+  if (unknown.length) throw ApiError.badRequest(`${unknown.join(', ')} ${unknown.length === 1 ? 'is' : 'are'} not in ${b.batchCode}.`)
+  b.liveSkus = keys.filter((k) => want.has(k))
+  await b.save()
+  const accountId = b.account._id || b.account
+  await AccountCatalogue.updateMany({ account: accountId, source: 'app', sellerSkuKey: { $in: b.liveSkus } }, { $set: { status: 'Uploaded' } })
+  await AccountCatalogue.updateMany({ account: accountId, source: 'app', sellerSkuKey: { $in: keys.filter((k) => !want.has(k)) }, status: 'Uploaded' }, { $set: { status: 'Pending' } })
+  res.json({ batch: serializeBatch(b) })
+}
+
+// POST /api/catalogue-builder/batches/:id/remake  — makes the file again from the saved sarees, with the
+// account's template as it is now. For when Flipkart refuses a file ("Feed is already present"): download a new
+// template in Seller Hub, upload it for the account on Platform Templates, then remake. Same catalogue, same
+// SKUs: nothing is typed again and the duplicate check isn't run again (these SKUs are this catalogue's own).
+export async function remakeBatch(req, res) {
+  const b = await CatalogueBatch.findById(req.params.id)
+  if (!b) throw ApiError.notFound('Catalogue not found.')
+  const ctx = await loadContext({ templateId: b.template, accountId: b.account, categoryId: b.category }, { withFile: true })
+  // body.fill: { [field]: value } for a field the template now asks for and the saved sarees don't have
+  // (e.g. Meesho's newer "Wrong/Defective Return Discount(₹)"): given to every saree that has it empty, and kept.
+  const fill = Object.fromEntries(Object.entries(req.body?.fill || {}).map(([k, v]) => [String(k), String(v ?? '').trim()]).filter(([, v]) => v))
+  const saved = b.rows.map((r) => {
+    const extra = fromMap(r.extra)
+    for (const [k, v] of Object.entries(fill)) if (!String(extra[k] ?? '').trim()) extra[k] = v
+    return { sku: r.sku, productName: r.productName, price: r.price, mrp: r.mrp, images: [...r.images], extra, group: r.group || '' }
+  })
+  // Sarees already live on the account (marked "Live") stay out of the new file.
+  const live = new Set(b.liveSkus || [])
+  const pending = saved.filter((r) => !live.has(skuKey(r.sku)))
+  if (!pending.length) throw ApiError.badRequest(`Every saree in ${b.batchCode} is marked live: there is nothing left to remake.`)
+  const rows = listingsFor(ctx.template.marketplace, pending, ctx.account)
+  // A Meesho catalogue holding photo listings (002, 003 … of a colour) keeps them only while photo listings are on
+  // for the account: never drop them without being asked.
+  if (rows.length < pending.length && !req.body?.dropPhotoListings) {
+    const n = pending.length - rows.length
+    return res.status(409).json({
+      error: { message: `Not remade: ${b.batchCode} has ${n} photo listing${n === 1 ? '' : 's'}, and Meesho gets them only when “Photo listings” is on for ${ctx.account.label}. Switch it on in Seller Accounts (edit the account), then press Remake again.`, code: 'PHOTO_LISTINGS' },
+      problems: [],
+      duplicates: [],
+    })
+  }
+  const problems = checkRows(ctx.effective, ctx.sources, rows)
+  if (problems.length) {
+    // Fields every saree is missing that can be typed once for all of them (the Return Discount).
+    const ask = [...new Set(problems.filter((p) => p.source === 'row' && isReturnDiscount(p.field)).map((p) => p.field))]
+    const only = ask.length && problems.every((p) => ask.includes(p.field))
+    return res.status(409).json({ error: { message: `Not remade: ${problems[0].message}` }, problems, duplicates: [], ask: only ? ask : [] })
+  }
+  try {
+    b.file = await buildFile(ctx.effective, ctx.source.file, ctx.sources, rows)
+  } catch (err) {
+    throw ApiError.badRequest(err.message)
+  }
+  b.downloadName = marketplaceFileName(ctx.template.marketplace, ctx.source.fileName, null)
+  const dropped = pending.filter((r) => !rows.includes(r)).map((r) => skuKey(r.sku))
+  if (Object.keys(fill).length) {
+    // Keep the typed values with the catalogue, so the next Remake doesn't ask again.
+    b.rows = b.rows.map((r, i) => ({ ...r.toObject(), extra: toMap(saved[i].extra) }))
+  }
+  if (dropped.length) {
+    b.rows = b.rows.filter((r) => !dropped.includes(r.skuKey))
+    await AccountCatalogue.deleteMany({ account: b.account, source: 'app', catalogue: null, sellerSkuKey: { $in: dropped } })
+  }
+  await b.save()
+  res.json({ batch: serializeBatch(b, { account: ctx.account, category: ctx.category, template: ctx.template }) })
 }
 
 // POST /api/catalogue-builder/images (multipart: images[])  — uploads photos and returns their links.
@@ -177,7 +255,11 @@ async function runChecksAll(body) {
   for (const ctx of contexts) {
     for (const p of checkRows(ctx.effective, ctx.sources, body.rows)) {
       // Account details differ per account: say which account a missing one belongs to.
-      const message = p.source === 'account' ? `${ctx.account.label}: ${p.message}` : p.message
+      // A field only this account's own template file has (a newer Flipkart/Meesho file) has no box on the screen.
+      const onlyInOwnFile = !ctx.template.columns.some((c) => c.header === p.field)
+      const message = onlyInOwnFile
+        ? `${ctx.account.label}: ${p.field} is new in this account's ${ctx.template.marketplace} template file and has no value. On Platform Templates, upload this file as the main ${ctx.template.marketplace} template too (your settings are kept), then fill ${p.field} there.`
+        : p.source === 'account' ? `${ctx.account.label}: ${p.message}` : p.message
       const key = `${p.row}|${p.field}|${message}`
       if (seen.has(key)) continue
       seen.add(key)
@@ -204,21 +286,30 @@ export async function generateAll(req, res) {
       duplicates,
     })
   }
-  const template = contexts[0].template
-  // Build every file first, so a problem with one account makes nothing at all.
-  const files = []
-  const sources = []
+  const built = await buildFilesFor(req.body, contexts)
+  res.status(201).json({ batches: await saveBatches(req.body, built, req.user) })
+}
+
+// Every account's file for one platform, built before anything is saved, so a problem with one account
+// makes nothing at all. The file-making itself is the same as for one account (loadContext + buildFile).
+async function buildFilesFor(body, contexts) {
+  const built = []
   for (const { account } of contexts) {
-    const ctx = await loadContext({ templateId: req.body.templateId, categoryId: req.body.categoryId, accountId: account._id }, { withFile: true })
-    sources.push(ctx.source)
+    const ctx = await loadContext({ templateId: body.templateId, categoryId: body.categoryId, accountId: account._id }, { withFile: true })
     try {
-      files.push(await buildFile(ctx.effective, ctx.source.file, ctx.sources, req.body.rows))
+      built.push({ ctx, file: await buildFile(ctx.effective, ctx.source.file, ctx.sources, listingsFor(ctx.template.marketplace, body.rows, ctx.account)) })
     } catch (err) {
       throw ApiError.badRequest(`${ctx.account.label}: ${err.message}`)
     }
   }
+  return built
+}
+
+// Saves one catalogue per account (file + its SKUs recorded on the account) and returns them for the screen.
+async function saveBatches(body, built, user) {
   const batches = []
-  for (const [i, { account, category }] of contexts.entries()) {
+  for (const { ctx: { template, account, category, source }, file } of built) {
+    const rows = listingsFor(template.marketplace, body.rows, account)
     const batchCode = `NC-${await nextSequence('catalogue-batch', 3000)}`
     const batch = await CatalogueBatch.create({
       batchCode,
@@ -226,17 +317,96 @@ export async function generateAll(req, res) {
       account: account._id,
       category: category._id,
       template: template._id,
-      rows: req.body.rows.map(({ where: _where, ...r }) => ({ ...r, skuKey: skuKey(r.sku), extra: toMap(r.extra) })),
+      rows: rows.map(({ where: _where, ...r }) => ({ ...r, skuKey: skuKey(r.sku), extra: toMap(r.extra) })),
       fileName: `${safeName(`${batchCode} ${account.label} ${category.name}`)}.xlsx`,
-      downloadName: marketplaceFileName(template.marketplace, sources[i].fileName, null),
-      file: files[i],
-      createdBy: req.user._id,
+      downloadName: marketplaceFileName(template.marketplace, source.fileName, null),
+      file,
+      createdBy: user._id,
     })
     await AccountCatalogue.insertMany(
-      req.body.rows.map((r) => ({ account: account._id, marketplace: account.marketplace, sellerSku: r.sku, sellerSkuKey: skuKey(r.sku), title: r.productName || null, status: 'Pending', source: 'app' })),
+      rows.map((r) => ({ account: account._id, marketplace: account.marketplace, sellerSku: r.sku, sellerSkuKey: skuKey(r.sku), title: r.productName || null, status: 'Pending', source: 'app' })),
     )
     batches.push(serializeBatch(batch, { account, category, template }))
   }
+  return batches
+}
+
+// ---- Meesho and Flipkart together --------------------------------------------------------------------
+// body: { categoryId, groups: [{ templateId, accountIds, rows }] }, one group per platform. The sarees are
+// typed once on the screen; each group carries them as that platform's rows (its own prices and fields),
+// in the same order, so row i is the same saree in every group.
+// Each group is checked and its files are made exactly as "several accounts of one platform" does
+// (generate-all). The same saree going to Meesho and to Flipkart is not a clash (one SKU per saree across
+// platforms). Any problem in any group blocks everything: nothing is made for any account.
+
+async function runChecksMulti(body) {
+  const groups = []
+  for (const g of body.groups) groups.push({ body: { ...g, categoryId: body.categoryId }, ...(await runChecksAll({ ...g, categoryId: body.categoryId })) })
+  const markets = groups.map((g) => g.contexts[0].template.marketplace)
+  if (new Set(markets).size !== markets.length) throw ApiError.badRequest('Choose one template per platform.')
+  const many = groups.length > 1
+  const seen = new Set()
+  const problems = []
+  const duplicates = []
+  groups.forEach((g, i) => {
+    for (const p of g.problems) {
+      // Say which platform a problem is on; a missing account detail already names its account.
+      const message = many && p.source !== 'account' ? `${markets[i]}: ${p.message}` : p.message
+      const key = `p|${p.row}|${p.field}|${message}`
+      if (!seen.has(key)) { seen.add(key); problems.push({ ...p, message, marketplace: markets[i] }) }
+    }
+    for (const d of g.duplicates) {
+      // A clash inside the list (same SKU or photo twice) shows up once for each platform: report it once.
+      const key = `d|${d.row}|${d.message}`
+      if (!seen.has(key)) { seen.add(key); duplicates.push({ ...d, marketplace: markets[i] }) }
+    }
+  })
+  duplicates.sort((a, b) => a.row - b.row)
+  const accountProblems = await templateFileProblems(groups.flatMap((g) => g.contexts))
+  return { groups, problems, duplicates, accountProblems, ok: problems.length === 0 && duplicates.length === 0 && accountProblems.length === 0 }
+}
+
+// Flipkart takes each downloaded template file only once ("Feed is already present in our system"): an account
+// whose current template file already made a catalogue here needs a fresh download before the next one.
+async function templateFileProblems(contexts) {
+  const out = []
+  for (const ctx of contexts) {
+    if (ctx.template.marketplace !== 'Flipkart') continue
+    const name = marketplaceFileName('Flipkart', ctx.source.fileName, null)
+    const used = name && await CatalogueBatch.findOne({ account: ctx.account._id, marketplace: 'Flipkart', downloadName: name }).select('batchCode createdAt').sort({ createdAt: -1 })
+    if (used) {
+      out.push({
+        accountId: String(ctx.account._id),
+        marketplace: 'Flipkart',
+        message: `${ctx.account.label}: its Flipkart template (${name}) was already used for ${used.batchCode}. Flipkart takes a template file only once (“Feed is already present”). Download a fresh template in Seller Hub and drop it in the Fresh template box next to ${ctx.account.label}.`,
+      })
+    }
+  }
+  return out
+}
+
+// POST /api/catalogue-builder/check-multi
+export async function checkMulti(req, res) {
+  const { problems, duplicates, accountProblems, ok } = await runChecksMulti(req.body)
+  res.json({ ok, problems, duplicates, accountProblems })
+}
+
+// POST /api/catalogue-builder/generate-multi
+export async function generateMulti(req, res) {
+  const { groups, problems, duplicates, accountProblems, ok } = await runChecksMulti(req.body)
+  if (!ok) {
+    return res.status(409).json({
+      error: { message: duplicates.length ? 'Some SKUs or photos already exist. Nothing was made for any account; fix them and save again.' : accountProblems.length && !problems.length ? accountProblems[0].message : 'Some details are missing or not allowed. Nothing was made.' },
+      problems,
+      duplicates,
+      accountProblems,
+    })
+  }
+  // Every file of every platform first; only then save any of them.
+  const built = []
+  for (const g of groups) built.push(await buildFilesFor(g.body, g.contexts))
+  const batches = []
+  for (const [i, g] of groups.entries()) batches.push(...(await saveBatches(g.body, built[i], req.user)))
   res.status(201).json({ batches })
 }
 

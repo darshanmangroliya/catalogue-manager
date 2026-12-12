@@ -8,6 +8,7 @@
   "scripts": {
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
+    "serve": "node src/server.js --port 3006",
     "setup": "node src/scripts/setup-env.js",
     "setup:shared": "node src/scripts/setup-shared.js",
     "db:copy-to-atlas": "node src/scripts/copy-to-atlas.js",

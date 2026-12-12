@@ -45,17 +45,39 @@ export const builderSchema = z.object({
   rows: z.array(builderRowSchema).min(1, 'Add at least one saree').max(500, 'At most 500 sarees at a time'),
 })
 
+const accountIdsSchema = z
+  .array(objectId)
+  .min(1, 'Choose at least one seller account')
+  .max(10)
+  .refine((ids) => new Set(ids).size === ids.length, { message: 'Each account can be chosen only once' })
+const rowsSchema = z.array(builderRowSchema).min(1, 'Add at least one saree').max(500, 'At most 500 sarees at a time')
+
 // Several accounts of one platform, one shared list of sarees (the same SKU goes to every chosen account).
 export const builderAllSchema = z.object({
   templateId: objectId,
   categoryId: objectId,
-  accountIds: z
-    .array(objectId)
-    .min(1, 'Choose at least one seller account')
-    .max(10)
-    .refine((ids) => new Set(ids).size === ids.length, { message: 'Each account can be chosen only once' }),
-  rows: z.array(builderRowSchema).min(1, 'Add at least one saree').max(500, 'At most 500 sarees at a time'),
+  accountIds: accountIdsSchema,
+  rows: rowsSchema,
 })
+
+// Meesho and Flipkart together: one group per platform, each with its template, accounts and its own rows
+// (the same sarees in the same order, with that platform's prices and fields).
+export const builderMultiSchema = z
+  .object({
+    categoryId: objectId,
+    groups: z
+      .array(
+        z.object({
+          templateId: objectId,
+          accountIds: accountIdsSchema,
+          rows: rowsSchema,
+        }),
+      )
+      .min(1, 'Choose at least one seller account')
+      .max(2, 'Choose at most one Meesho and one Flipkart template'),
+  })
+  .refine((b) => new Set(b.groups.map((g) => g.templateId)).size === b.groups.length, { message: 'Choose one template per platform', path: ['groups'] })
+  .refine((b) => b.groups.every((g) => g.rows.length === b.groups[0].rows.length), { message: 'Every platform needs the same sarees', path: ['groups'] })
 
 export const cloudinarySchema = z.object({
   cloudName: z.string().trim().min(1, 'Enter the Cloud name').max(100).regex(/^[a-z0-9_-]+$/i, 'The Cloud name has only letters, numbers, - and _'),
@@ -80,4 +102,21 @@ export const flipkartFeesSchema = z.object({
   productGstPct: percent,
   tcsPct: percent,
   tdsPct: percent,
+})
+
+// Words Meesho refuses in the name and description, each with what its file gets instead.
+export const meeshoWordsSchema = z.object({
+  words: z
+    .array(
+      z.object({
+        word: z.string().trim().min(1, 'Enter the word').max(60, 'Keep it under 60 characters'),
+        instead: z.string().trim().max(60, 'Keep it under 60 characters').default(''),
+      }),
+    )
+    .max(200, 'At most 200 words'),
+})
+
+// Words never allowed in a listing's name or description (copies, fakes, other brands).
+export const blockedWordsSchema = z.object({
+  words: z.array(z.string().trim().min(1, 'Enter the word').max(60, 'Keep it under 60 characters')).max(500, 'At most 500 words'),
 })

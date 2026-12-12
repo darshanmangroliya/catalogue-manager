@@ -2,10 +2,10 @@ import api from './client.js'
 
 export const templatesApi = {
   list: () => api.get('/templates').then((r) => r.data.templates),
-  upload: (file) => {
+  upload: (file, marketplace) => {
     const fd = new FormData()
     fd.append('file', file)
-    return api.post('/templates', fd, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 120000 }).then((r) => r.data)
+    return api.post(`/templates${marketplace ? `?marketplace=${marketplace}` : ''}`, fd, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 120000 }).then((r) => r.data)
   },
   update: (id, data) => api.patch(`/templates/${id}`, data).then((r) => r.data.template),
   remove: (id) => api.delete(`/templates/${id}`).then((r) => r.data),
@@ -25,6 +25,7 @@ export const builderApi = {
   check: (data) => api.post('/catalogue-builder/check', data).then((r) => r.data),
   checkAll: (data) => api.post('/catalogue-builder/check-all', data).then((r) => r.data),
   generateAll: (data) => api.post('/catalogue-builder/generate-all', data, { timeout: 180000 }).then((r) => r.data.batches),
+  generateMulti: (data) => api.post('/catalogue-builder/generate-multi', data, { timeout: 300000 }).then((r) => r.data.batches),
   zipUrl: (ids) => `/api/catalogue-builder/batches/zip?ids=${ids.join(',')}`,
   generate: (data) => api.post('/catalogue-builder/generate', data, { timeout: 120000 }).then((r) => r.data.batch),
   uploadImages: (files) => {
@@ -33,6 +34,8 @@ export const builderApi = {
     return api.post('/catalogue-builder/images', fd, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 180000 }).then((r) => r.data.images)
   },
   batches: () => api.get('/catalogue-builder/batches').then((r) => r.data.batches),
+  remakeBatch: (id, body = {}) => api.post(`/catalogue-builder/batches/${id}/remake`, body, { timeout: 120000 }).then((r) => r.data.batch),
+  markLive: (id, skus) => api.post(`/catalogue-builder/batches/${id}/live`, { skus }).then((r) => r.data.batch),
   removeBatch: (id) => api.delete(`/catalogue-builder/batches/${id}`).then((r) => r.data),
   batchFileUrl: (id) => `/api/catalogue-builder/batches/${id}/file`,
 }
@@ -47,4 +50,15 @@ export const photoHostingApi = {
 export const flipkartFeesApi = {
   get: () => api.get('/settings/flipkart-fees').then((r) => r.data.fees),
   save: (fees) => api.put('/settings/flipkart-fees', fees).then((r) => r.data.fees),
+}
+
+// Words Meesho's QC refuses in names and descriptions, each with what the Meesho file gets instead.
+export const meeshoWordsApi = {
+  get: () => api.get('/settings/meesho-words').then((r) => r.data.words),
+  save: (words) => api.put('/settings/meesho-words', { words }).then((r) => r.data.words),
+}
+
+export const blockedWordsApi = {
+  get: () => api.get('/settings/blocked-words').then((r) => r.data.words),
+  save: (words) => api.put('/settings/blocked-words', { words }).then((r) => r.data.words),
 }
