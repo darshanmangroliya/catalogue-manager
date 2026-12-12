@@ -7,7 +7,8 @@ import ApiError from '../utils/ApiError.js'
 import * as builder from '../controllers/catalogueBuilder.controller.js'
 import * as photoHosting from '../controllers/photoHosting.controller.js'
 import * as flipkartFees from '../controllers/flipkartFees.controller.js'
-import { builderSchema, builderAllSchema, builderMultiSchema, cloudinarySchema, flipkartFeesSchema } from '../validators/builder.schemas.js'
+import * as meeshoWords from '../controllers/meeshoWords.controller.js'
+import { builderSchema, builderAllSchema, builderMultiSchema, cloudinarySchema, flipkartFeesSchema, meeshoWordsSchema } from '../validators/builder.schemas.js'
 
 export const builderRouter = Router()
 builderRouter.use(requireAuth)
@@ -32,3 +33,5 @@ settingsRouter.put('/photo-hosting', validate({ body: cloudinarySchema }), photo
 settingsRouter.delete('/photo-hosting', photoHosting.remove)
 settingsRouter.get('/flipkart-fees', flipkartFees.get)
 settingsRouter.put('/flipkart-fees', validate({ body: flipkartFeesSchema }), flipkartFees.save)
+settingsRouter.get('/meesho-words', meeshoWords.get)
+settingsRouter.put('/meesho-words', validate({ body: meeshoWordsSchema }), meeshoWords.save)

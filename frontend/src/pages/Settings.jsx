@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { User, PlugZap, ScanSearch, Image as ImageIcon, Bell, Database, Save, Download, Upload, Cloud } from 'lucide-react'
+import { User, PlugZap, ScanSearch, Image as ImageIcon, Bell, Database, Save, Download, Upload, Cloud, Ban } from 'lucide-react'
 import PhotoHostingSettings from '../components/PhotoHostingSettings.jsx'
+import MeeshoWordsSettings from '../components/MeeshoWordsSettings.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
 import { apiError } from '../api/client.js'
 import { useToast } from '../context/ToastContext.jsx'
@@ -14,6 +15,7 @@ import { sleep } from '../utils/format.js'
 const TABS = [
   ['profile', 'Profile & security', User],
   ['photos', 'Photo hosting', Cloud],
+  ['meesho-words', 'Words Meesho refuses', Ban],
   ['integrations', 'Marketplace integrations', PlugZap],
   ['duplicates', 'Duplicate rules', ScanSearch],
   ['images', 'Image processing', ImageIcon],
@@ -163,6 +165,7 @@ export default function Settings() {
           )}
 
           {tab === 'photos' && <PhotoHostingSettings />}
+          {tab === 'meesho-words' && <MeeshoWordsSettings />}
 
           {tab === 'integrations' && (
             <>
@@ -229,7 +232,7 @@ export default function Settings() {
             </>
           )}
 
-          {!['data', 'integrations', 'profile', 'duplicates', 'photos'].includes(tab) && (
+          {!['data', 'integrations', 'profile', 'duplicates', 'photos', 'meesho-words'].includes(tab) && (
             <div className="mt-6 flex justify-end border-t border-slate-100 pt-4">
               <button className="btn-primary" onClick={save} disabled={saving}>{saving ? <Spinner className="h-4 w-4 text-white" /> : <Save className="h-4 w-4" />} Save changes</button>
             </div>

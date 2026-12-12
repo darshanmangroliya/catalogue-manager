@@ -495,6 +495,10 @@ One problem anywhere stops the whole batch for every account, on both platforms.
 
 Meesho and Flipkart use different field names and lists for the same saree (for example Meesho *Color* and Flipkart *Color* plus *Brand Color*; Flipkart needs an approved Brand per account and has no product name column). The design, SKU, photos and shared fields are typed once on New Catalogue; each platform's template, account details and category details stay separate on Platform Templates. To list one saree on both platforms, tick the Meesho and Flipkart accounts together: each platform's file is made exactly as it would be on its own.
 
+**Done for you so files pass QC:**
+- *Meesho refused words.* Meesho's QC refuses some words in the product name and description as "Error keywords", for example *navy* (a brand name). The Meesho file gets *dark blue* instead. What you typed, and the Flipkart file, stay as they are. The list is in **Settings → Words Meesho refuses**. Add any word Meesho rejects in future.
+- *Flipkart Group ID.* Colours of one design share a Group ID, so Flipkart shows them as one product. Flipkart refuses a group with the same colour twice ("Grouping Failed"), so when a design repeats a colour (for example with **Make photo listings**), each colour's 1st listing forms one group, each colour's 2nd listing the next group, and so on.
+
 ### 7.4 After saving: Catalogues made here
 
 At the bottom of the page, each saved file is listed with its code (for example *NC-3001*), platform, account, category, number of sarees, SKUs and date.

@@ -14,7 +14,7 @@ export const skuKey = (sku) => str(sku).toUpperCase()
 const NUMERIC = /^-?\d+(\.\d+)?$/
 
 /** The value each column gets for one saree row, before checks. */
-export function valuesFor(template, { accountValues = {}, categoryValues = {} }, row) {
+export function valuesFor(template, { accountValues = {}, categoryValues = {}, meeshoWords = [] }, row) {
   const out = new Map()
   for (const c of template.columns) {
     let v = ''
@@ -38,6 +38,8 @@ export function valuesFor(template, { accountValues = {}, categoryValues = {} },
         break
       default: v = '' // formula / system columns are left to the template
     }
+    // Meesho refuses some brand-like words in the name and description: its file gets the listed word instead.
+    if (template.marketplace === 'Meesho' && c.source === 'row' && (c.rowField === 'productName' || isDescriptionHeader(c.header))) v = replaceWords(v, meeshoWords)
     // Colours of one design: Flipkart shows them as one product with colour choices when they share a Group ID.
     if (GROUP_HEADERS.includes(c.header.toLowerCase()) && str(row.group)) v = row.group
     if (!str(v) && !['formula', 'system'].includes(c.source)) v = emptyValueFor(template.marketplace, c.header)
@@ -59,8 +61,22 @@ export const GROUP_HEADERS = ['group id']
 export const MULTI_SEPARATOR = '::'
 const partsOf = (c, v) => (c.multi ? v.split(MULTI_SEPARATOR).map((x) => x.trim()).filter(Boolean) : [v])
 
-// Words Meesho's QC marks as "Error keywords" in the product name or description, with what to write instead.
-export const MEESHO_ERROR_WORDS = [['navy', '“dark blue”']]
+// Words Meesho's QC refuses as "Error keywords" in the product name or description (brand names), with what the
+// Meesho file gets instead. The seller can change the list in Settings. Longer phrases are matched first, so
+// "navy blue" becomes "dark blue" (not "dark blue blue").
+export const DEFAULT_MEESHO_WORDS = [{ word: 'navy blue', instead: 'dark blue' }, { word: 'navy', instead: 'dark blue' }]
+
+const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+const sameCase = (found, to) => (found === found.toUpperCase() && found !== found.toLowerCase() ? to.toUpperCase() : found[0] === found[0].toUpperCase() && found[0] !== found[0].toLowerCase() ? to.charAt(0).toUpperCase() + to.slice(1) : to)
+
+/** Replaces each listed word or phrase (whole words, any case) with its "instead", keeping capitals. */
+export function replaceWords(text, words = []) {
+  const list = words.filter((w) => str(w?.word)).map((w) => ({ word: str(w.word).toLowerCase(), instead: str(w.instead) }))
+  if (!text || !list.length) return text
+  const map = new Map(list.map((w) => [w.word, w.instead]))
+  const re = new RegExp(`(?<![\\p{L}\\p{N}])(${[...map.keys()].sort((a, b) => b.length - a.length).map(escapeRe).join('|')})(?![\\p{L}\\p{N}])`, 'giu')
+  return String(text).replace(re, (found) => sameCase(found, map.get(found.toLowerCase())))
+}
 
 /**
  * Flipkart shows listings that share a Group ID as one product with colour choices, so no two of them may have the
@@ -136,18 +152,6 @@ export function checkRows(template, sources, rows) {
     const slaCol = template.columns.find((c) => /^procurement sla/i.test(c.header))
     if (typeCol && slaCol && values.get(typeCol.header).toLowerCase() === 'express' && !['1', '2'].includes(values.get(slaCol.header))) {
       problems.push({ row: i, field: slaCol.header, source: slaCol.source, message: 'With Express, Procurement SLA is in hours: use 1 or 2 (hours).' })
-    }
-    // Meesho refuses some words in the name and description as "Error keywords" (brand names): say so before
-    // the file is made, with another way to write it.
-    if (template.marketplace === 'Meesho') {
-      for (const c of template.columns) {
-        if (c.source !== 'row' || !(c.rowField === 'productName' || isDescriptionHeader(c.header))) continue
-        for (const [word, instead] of MEESHO_ERROR_WORDS) {
-          if (new RegExp(`(?<![\\p{L}])${word}(?![\\p{L}])`, 'iu').test(values.get(c.header) || '')) {
-            problems.push({ row: i, field: c.header, source: 'row', message: `Meesho refuses the word “${word}” in ${c.header} (it is a brand name). Write ${instead} instead.` })
-          }
-        }
-      }
     }
     const price = Number(row.price)
     const mrp = Number(row.mrp)

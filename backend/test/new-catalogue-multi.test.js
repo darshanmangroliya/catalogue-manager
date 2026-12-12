@@ -227,13 +227,29 @@ test('Flipkart Group ID: listings of one design that repeat a colour are split s
   assert.deepEqual(variantGroups(fine), fine)
 })
 
-test('Meesho refuses "navy" in the name or description: Save says so and makes nothing', async () => {
-  const { m1, mt, cat } = await setup()
-  const rows = meeshoRows().map((x) => ({ ...x, extra: { ...x.extra, 'Product Description': 'Maroon saree with a navy blue blouse piece.' } }))
-  const res = await agent.post('/api/catalogue-builder/check-multi').send({ categoryId: cat.id, groups: [{ templateId: mt.id, accountIds: [m1.id], rows }] })
-  assert.equal(res.body.ok, false)
-  assert.ok(res.body.problems.some((p) => /Meesho refuses the word “navy” in Product Description/.test(p.message)), JSON.stringify(res.body.problems))
-  // "dark blue" is fine.
-  const ok = meeshoRows().map((x) => ({ ...x, extra: { ...x.extra, 'Product Description': 'Maroon saree with a dark blue blouse piece.' } }))
-  assert.equal((await agent.post('/api/catalogue-builder/check-multi').send({ categoryId: cat.id, groups: [{ templateId: mt.id, accountIds: [m1.id], rows: ok }] })).body.ok, true)
+test('Meesho refuses "navy" (a brand name): its file gets "dark blue" instead, Flipkart\'s keeps the text; the list can be changed', async () => {
+  const { m1, f1, mt, ft, cat } = await setup()
+  const text = 'Maroon saree with a navy blue blouse piece. Navy border.'
+  const mRows = meeshoRows().map((x) => ({ ...x, productName: 'Navy Kolam Saree', extra: { ...x.extra, 'Product Description': text } }))
+  const fRows = flipkartRows().map((x) => ({ ...x, extra: { ...x.extra, Description: text } }))
+  const body = { categoryId: cat.id, groups: [{ templateId: mt.id, accountIds: [m1.id], rows: mRows }, { templateId: ft.id, accountIds: [f1.id], rows: fRows }] }
+  assert.equal((await agent.post('/api/catalogue-builder/check-multi').send(body)).body.ok, true)
+  const made = await agent.post('/api/catalogue-builder/generate-multi').send(body)
+  assert.equal(made.status, 201, JSON.stringify(made.body))
+  const files = await filesOf(made.body.batches)
+  const sheetText = (id) => Object.entries(files[id].parts).filter(([n]) => n.startsWith('xl/worksheets/')).map(([, x]) => x).join('')
+  assert.ok(sheetText(m1.id).includes('Maroon saree with a dark blue blouse piece. Dark blue border.'))
+  assert.ok(sheetText(m1.id).includes('Dark blue Kolam Saree'))
+  assert.ok(!/navy/i.test(sheetText(m1.id)))
+  assert.equal(files[f1.id].rows[0].extra.Description, text) // Flipkart's sarees are untouched
+  // The saved sarees keep what was typed.
+  assert.equal(files[m1.id].rows[0].extra['Product Description'], text)
+
+  // The list is in Settings: starts with the defaults, and can be changed.
+  assert.deepEqual((await agent.get('/api/settings/meesho-words')).body.words.map((w) => w.word), ['navy blue', 'navy'])
+  const saved = await agent.put('/api/settings/meesho-words').send({ words: [{ word: 'Kolam', instead: 'rangoli' }] })
+  assert.equal(saved.status, 200, JSON.stringify(saved.body))
+  assert.equal((await agent.put('/api/settings/meesho-words').send({ words: [{ word: '', instead: 'x' }] })).status, 400)
+  const { replaceWords } = await import('../src/services/catalogueBuilder.service.js')
+  assert.equal(replaceWords('Kolam design, kolamwork', saved.body.words), 'Rangoli design, kolamwork')
 })

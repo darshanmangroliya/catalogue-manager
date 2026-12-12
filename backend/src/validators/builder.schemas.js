@@ -103,3 +103,15 @@ export const flipkartFeesSchema = z.object({
   tcsPct: percent,
   tdsPct: percent,
 })
+
+// Words Meesho refuses in the name and description, each with what its file gets instead.
+export const meeshoWordsSchema = z.object({
+  words: z
+    .array(
+      z.object({
+        word: z.string().trim().min(1, 'Enter the word').max(60, 'Keep it under 60 characters'),
+        instead: z.string().trim().max(60, 'Keep it under 60 characters').default(''),
+      }),
+    )
+    .max(200, 'At most 200 words'),
+})

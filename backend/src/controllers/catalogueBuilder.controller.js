@@ -10,6 +10,7 @@ import { fromMap, toMap } from '../utils/mapKeys.js'
 import JSZip from 'jszip'
 import { buildFile, checkRows, findDuplicates, skuKey } from '../services/catalogueBuilder.service.js'
 import { hostImage } from '../services/imageHosting.service.js'
+import { loadMeeshoWords } from './meeshoWords.controller.js'
 
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 
@@ -40,7 +41,7 @@ async function loadContext({ templateId, accountId, categoryId }, { withFile = f
   }
   if (account.status !== 'active') throw ApiError.badRequest(`${account.label} is switched off. Turn it on in Seller Accounts first.`)
   const preset = category.presets.find((p) => String(p.template) === String(template._id))
-  const sources = { accountValues: fromMap(account.listingDefaults), categoryValues: fromMap(preset?.values) }
+  const sources = { accountValues: fromMap(account.listingDefaults), categoryValues: fromMap(preset?.values), meeshoWords: template.marketplace === 'Meesho' ? await loadMeeshoWords() : [] }
   // The account's own copy of the template (Flipkart: the one with its seller ID in the name), if any.
   const own = await AccountTemplateFile.findOne({ template: template._id, account: account._id }).select(withFile ? '+file' : '')
   const effective = effectiveTemplate(template, own)

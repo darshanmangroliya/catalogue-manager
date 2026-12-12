@@ -50,3 +50,9 @@ export const flipkartFeesApi = {
   get: () => api.get('/settings/flipkart-fees').then((r) => r.data.fees),
   save: (fees) => api.put('/settings/flipkart-fees', fees).then((r) => r.data.fees),
 }
+
+// Words Meesho's QC refuses in names and descriptions, each with what the Meesho file gets instead.
+export const meeshoWordsApi = {
+  get: () => api.get('/settings/meesho-words').then((r) => r.data.words),
+  save: (words) => api.put('/settings/meesho-words', { words }).then((r) => r.data.words),
+}
