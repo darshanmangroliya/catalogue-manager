@@ -208,7 +208,11 @@ async function runChecksAll(body) {
   for (const ctx of contexts) {
     for (const p of checkRows(ctx.effective, ctx.sources, body.rows)) {
       // Account details differ per account: say which account a missing one belongs to.
-      const message = p.source === 'account' ? `${ctx.account.label}: ${p.message}` : p.message
+      // A field only this account's own template file has (a newer Flipkart/Meesho file) has no box on the screen.
+      const onlyInOwnFile = !ctx.template.columns.some((c) => c.header === p.field)
+      const message = onlyInOwnFile
+        ? `${ctx.account.label}: ${p.field} is new in this account's ${ctx.template.marketplace} template file and has no value. On Platform Templates, upload this file as the main ${ctx.template.marketplace} template too (your settings are kept), then fill ${p.field} there.`
+        : p.source === 'account' ? `${ctx.account.label}: ${p.message}` : p.message
       const key = `${p.row}|${p.field}|${message}`
       if (seen.has(key)) continue
       seen.add(key)
@@ -311,23 +315,44 @@ async function runChecksMulti(body) {
     }
   })
   duplicates.sort((a, b) => a.row - b.row)
-  return { groups, problems, duplicates, ok: problems.length === 0 && duplicates.length === 0 }
+  const accountProblems = await templateFileProblems(groups.flatMap((g) => g.contexts))
+  return { groups, problems, duplicates, accountProblems, ok: problems.length === 0 && duplicates.length === 0 && accountProblems.length === 0 }
+}
+
+// Flipkart takes each downloaded template file only once ("Feed is already present in our system"): an account
+// whose current template file already made a catalogue here needs a fresh download before the next one.
+async function templateFileProblems(contexts) {
+  const out = []
+  for (const ctx of contexts) {
+    if (ctx.template.marketplace !== 'Flipkart') continue
+    const name = marketplaceFileName('Flipkart', ctx.source.fileName, null)
+    const used = name && await CatalogueBatch.findOne({ account: ctx.account._id, marketplace: 'Flipkart', downloadName: name }).select('batchCode createdAt').sort({ createdAt: -1 })
+    if (used) {
+      out.push({
+        accountId: String(ctx.account._id),
+        marketplace: 'Flipkart',
+        message: `${ctx.account.label}: its Flipkart template (${name}) was already used for ${used.batchCode}. Flipkart takes a template file only once (“Feed is already present”). Download a fresh template in Seller Hub and drop it in the Fresh template box next to ${ctx.account.label}.`,
+      })
+    }
+  }
+  return out
 }
 
 // POST /api/catalogue-builder/check-multi
 export async function checkMulti(req, res) {
-  const { problems, duplicates, ok } = await runChecksMulti(req.body)
-  res.json({ ok, problems, duplicates })
+  const { problems, duplicates, accountProblems, ok } = await runChecksMulti(req.body)
+  res.json({ ok, problems, duplicates, accountProblems })
 }
 
 // POST /api/catalogue-builder/generate-multi
 export async function generateMulti(req, res) {
-  const { groups, problems, duplicates, ok } = await runChecksMulti(req.body)
+  const { groups, problems, duplicates, accountProblems, ok } = await runChecksMulti(req.body)
   if (!ok) {
     return res.status(409).json({
-      error: { message: duplicates.length ? 'Some SKUs or photos already exist. Nothing was made for any account; fix them and save again.' : 'Some details are missing or not allowed. Nothing was made.' },
+      error: { message: duplicates.length ? 'Some SKUs or photos already exist. Nothing was made for any account; fix them and save again.' : accountProblems.length && !problems.length ? accountProblems[0].message : 'Some details are missing or not allowed. Nothing was made.' },
       problems,
       duplicates,
+      accountProblems,
     })
   }
   // Every file of every platform first; only then save any of them.

@@ -30,6 +30,42 @@ function Choice({ active, onClick, children, disabled }) {
 
 // One typed field. A field both platforms have fills both; when its value isn't in one platform's list
 // of choices, that platform gets a box of its own just below.
+// Where each platform hands out its bulk-upload template (the seller signs in there; the app can't download it).
+const PANEL = {
+  Flipkart: { url: 'https://seller.flipkart.com/', name: 'Flipkart Seller Hub', how: 'signed in to this account: Listings → Create Catalog → Manual-filling Excel Template → Download template' },
+  Meesho: { url: 'https://supplier.meesho.com/', name: 'Meesho Supplier Panel', how: 'Catalog Uploads → bulk upload → download the Sarees template' },
+}
+
+// "Fresh template" box: a link to the panel to download the template, and a button (or drop) to add it here.
+function FreshTemplateBox({ marketplace, label, fileName, status, busy, onFile }) {
+  const input = useRef(null)
+  const [over, setOver] = useState(false)
+  const p = PANEL[marketplace]
+  return (
+    <div
+      className={`mt-2 rounded-lg border border-dashed p-2.5 text-xs ${over ? 'border-indigo-400 bg-indigo-50' : status?.bad ? 'border-red-300 bg-red-50' : 'border-slate-300 bg-white'}`}
+      onDragOver={(e) => { e.preventDefault(); setOver(true) }}
+      onDragLeave={() => setOver(false)}
+      onDrop={(e) => { e.preventDefault(); setOver(false); const f = e.dataTransfer.files?.[0]; if (f) onFile(f) }}
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="font-medium text-slate-700">Fresh template · {label}</span>
+        {status && <span className={status.bad ? 'font-medium text-red-700' : 'text-emerald-700'}>{status.bad ? '⚠ ' : '✓ '}{status.text}</span>}
+      </div>
+      {fileName && <p className="mt-0.5 truncate text-slate-500">Now: {fileName}</p>}
+      <div className="mt-1.5 flex flex-wrap items-center gap-2">
+        <a className="font-medium text-indigo-600 underline" href={p.url} target="_blank" rel="noreferrer">1. Open {p.name}</a>
+        <span className="text-slate-400">({p.how})</span>
+        <input ref={input} type="file" accept=".xlsx,.xls" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) onFile(f) }} />
+        <button type="button" className="btn-secondary px-2 py-1 text-xs" disabled={busy} onClick={() => input.current?.click()}>
+          {busy ? <Spinner className="h-3 w-3" /> : null} 2. Add the downloaded file
+        </button>
+        <span className="text-slate-400">or drop it here</span>
+      </div>
+    </div>
+  )
+}
+
 // What Meesho's own formula puts in the returns column when it is left empty.
 function autoReturns(header, price) {
   const p = Number(price)
@@ -100,6 +136,7 @@ export default function NewCatalogue() {
   const [result, setResult] = useState(null) // { problems, duplicates } after a blocked save, by row
   const [saving, setSaving] = useState(false)
   const [uploadingKey, setUploadingKey] = useState(null)
+  const [freshBusy, setFreshBusy] = useState(null) // account id, or 'Meesho', while its fresh template uploads
   const [removing, setRemoving] = useState(null)
   const [clearing, setClearing] = useState(false)
   // Flipkart rate card for the bank settlement estimate (starting values until the seller saves theirs).
@@ -200,6 +237,38 @@ export default function NewCatalogue() {
   const flipkartFileOf = (a) => accountFiles[a.id] || templateOf('Flipkart')?.fileName
   const usedFileBatch = (a) => batches.find((b) => b.marketplace === 'Flipkart' && b.account.id === a.id && b.downloadName && b.downloadName === flipkartFileOf(a))
   const reusedFiles = chosenBy.Flipkart.map((a) => [a, usedFileBatch(a)]).filter(([, b]) => b)
+  const accountProblem = (id) => result?.accountProblems?.find((p) => p.accountId === id)
+
+  // A fresh Flipkart template for one account (Flipkart puts the seller ID in it and takes each file once).
+  const freshFlipkart = async (a, file) => {
+    if (!templateIds.Flipkart) return toast('Upload a Flipkart template on Platform Templates first.', 'error')
+    setFreshBusy(a.id)
+    try {
+      const res = await templatesApi.uploadAccountFile(templateIds.Flipkart, a.id, file)
+      setAccountFiles((x) => ({ ...x, [a.id]: res.fileName }))
+      setResult(null)
+      toast(res.newFields?.length ? `${a.storeName}: new template added. It has new fields: ${res.newFields.join(', ')}. Save will say if any need a value.` : `${a.storeName}: fresh template added. Your saved details are kept.`)
+    } catch (err) {
+      toast(apiError(err).message, 'error', 'Template not added')
+    } finally {
+      setFreshBusy(null)
+    }
+  }
+  // A fresh Meesho template: one file for every Meesho account; replaces the main one and keeps its settings.
+  const freshMeesho = async (file) => {
+    setFreshBusy('Meesho')
+    try {
+      const res = await templatesApi.upload(file, 'Meesho')
+      setTemplates(await templatesApi.list())
+      setTemplateIds((x) => ({ ...x, Meesho: res.template.id }))
+      setResult(null)
+      toast(res.replaced ? 'Fresh Meesho template added. Your saved settings are kept.' : `New Meesho template “${res.template.name}” added. Fill its details on Platform Templates if Save asks for them.`)
+    } catch (err) {
+      toast(apiError(err).message, 'error', 'Template not added')
+    } finally {
+      setFreshBusy(null)
+    }
+  }
 
   const toggleAccount = (id) => {
     setAccountIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]))
@@ -318,7 +387,7 @@ export default function NewCatalogue() {
     } catch (err) {
       const data = err.response?.data
       if (err.response?.status === 409 && (data?.duplicates || data?.problems)) {
-        setResult({ problems: data.problems || [], duplicates: data.duplicates || [] })
+        setResult({ problems: data.problems || [], duplicates: data.duplicates || [], accountProblems: data.accountProblems || [] })
         toast(data.error.message, 'error', 'Nothing was made')
       } else {
         const { message, fields } = apiError(err)
@@ -361,7 +430,7 @@ export default function NewCatalogue() {
     }
   }
 
-  const blocked = result && (result.duplicates.length > 0 || result.problems.length > 0)
+  const blocked = result && (result.duplicates.length > 0 || result.problems.length > 0 || result.accountProblems?.length > 0)
 
   return (
     <div className="pb-24">
@@ -392,6 +461,20 @@ export default function NewCatalogue() {
                       ))}
                     </div>
                   ) : <p className="text-sm text-slate-500">No active {m} accounts. <Link className="text-indigo-600 hover:underline" to="/accounts">Add one in Seller Accounts</Link>.</p>}
+                  {m === 'Flipkart' && chosenBy.Flipkart.map((a) => {
+                    const usedBy = usedFileBatch(a)
+                    const bad = usedBy || accountProblem(a.id)
+                    return (
+                      <FreshTemplateBox key={a.id} marketplace="Flipkart" label={a.storeName} fileName={templateOf('Flipkart') ? flipkartFileOf(a) : ''} busy={freshBusy === a.id}
+                        status={!templateOf('Flipkart') ? { bad: true, text: 'No Flipkart template yet' } : bad ? { bad: true, text: usedBy ? `Already used for ${usedBy.batchCode}: add a fresh one` : 'Already used: add a fresh one' } : { text: 'Not used yet' }}
+                        onFile={(f) => freshFlipkart(a, f)} />
+                    )
+                  })}
+                  {m === 'Meesho' && hasM && (
+                    <FreshTemplateBox marketplace="Meesho" label={chosenBy.Meesho.length === 1 ? chosenBy.Meesho[0].storeName : `all ${chosenBy.Meesho.length} Meesho accounts (one file for all)`} fileName={templateOf('Meesho')?.fileName || ''} busy={freshBusy === 'Meesho'}
+                      status={templateOf('Meesho') ? { text: `Added ${new Date(templateOf('Meesho').updatedAt || templateOf('Meesho').createdAt).toLocaleDateString()}` } : { bad: true, text: 'No Meesho template yet' }}
+                      onFile={freshMeesho} />
+                  )}
                 </div>
               ))}
             </div>
@@ -419,7 +502,7 @@ export default function NewCatalogue() {
             {reusedFiles.map(([a, b]) => (
               <p key={a.id}>{a.storeName}'s template file was already used for {b.batchCode} ({new Date(b.createdAt).toLocaleDateString()}). Flipkart will refuse it with “Feed is already present”.</p>
             ))}
-            <p>In Flipkart Seller Hub, signed in to that account, open Listings → Create Catalog → Manual-filling Excel Template → <b>Download template</b>. Then <Link className="font-medium underline" to="/templates">on Platform Templates → Seller account details</Link>, pick the account and press <b>Replace this account's template</b>. If Flipkart refused a file already made, press <b>Remake</b> next to it under <i>Catalogues made here</i>: it is made again with the new template, without typing anything.</p>
+            <p>In Flipkart Seller Hub, signed in to that account, download a fresh template, then add it in the <b>Fresh template</b> box next to the account above. Save is blocked until then. If Flipkart refused a file already made, press <b>Remake</b> next to it under <i>Catalogues made here</i> after adding the fresh template: it is made again without typing anything.</p>
           </div>
         )}
         {missingTemplate.map((m) => (
@@ -453,7 +536,8 @@ export default function NewCatalogue() {
           <AlertTriangle className="h-5 w-5 shrink-0" />
           <div>
             <p className="font-semibold">Nothing was made for any account{both ? ', on Meesho or Flipkart' : ''}.</p>
-            <p>{result.duplicates.length ? `${result.duplicates.length} SKU or main photo clash${result.duplicates.length === 1 ? '' : 'es'} found across your accounts. ` : ''}Fix the parts marked in red below and press Save again.</p>
+            {result.accountProblems?.map((p) => <p key={p.accountId} className="mb-1">{p.message}</p>)}
+            <p>{result.duplicates.length ? `${result.duplicates.length} SKU or main photo clash${result.duplicates.length === 1 ? '' : 'es'} found across your accounts. ` : ''}Fix the parts marked in red {result.accountProblems?.length ? 'above and ' : ''}below and press Save again.</p>
           </div>
         </div>
       )}

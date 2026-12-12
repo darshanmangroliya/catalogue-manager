@@ -2,10 +2,10 @@ import api from './client.js'
 
 export const templatesApi = {
   list: () => api.get('/templates').then((r) => r.data.templates),
-  upload: (file) => {
+  upload: (file, marketplace) => {
     const fd = new FormData()
     fd.append('file', file)
-    return api.post('/templates', fd, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 120000 }).then((r) => r.data)
+    return api.post(`/templates${marketplace ? `?marketplace=${marketplace}` : ''}`, fd, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 120000 }).then((r) => r.data)
   },
   update: (id, data) => api.patch(`/templates/${id}`, data).then((r) => r.data.template),
   remove: (id) => api.delete(`/templates/${id}`).then((r) => r.data),

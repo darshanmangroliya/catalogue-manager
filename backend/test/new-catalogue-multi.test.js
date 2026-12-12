@@ -369,3 +369,29 @@ test('a Meesho account with photo listings switched on gets them in its file; th
   assert.equal(re.status, 200, JSON.stringify(re.body))
   assert.equal(re.body.batch.rows.length, 3)
 })
+
+test('a Flipkart template file already used blocks the next catalogue for that account until a fresh one is added', async () => {
+  const { f1, f2, ft, cat } = await setup()
+  const first = await agent.post('/api/catalogue-builder/generate-multi').send({ categoryId: cat.id, groups: [{ templateId: ft.id, accountIds: [f1.id, f2.id], rows: flipkartRows() }] })
+  assert.equal(first.status, 201, JSON.stringify(first.body))
+  // New sarees, same template files: Flipkart would answer "Feed is already present".
+  const next = flipkartRows().map((r, i) => ({ ...r, sku: `NEW DESIGN - ${['BLUE', 'RED'][i]} 001`, group: 'NEW DESIGN', images: r.images.map((u) => u.replace('.jpg', '-new.jpg')) }))
+  const body = { categoryId: cat.id, groups: [{ templateId: ft.id, accountIds: [f1.id, f2.id], rows: next }] }
+  const blocked = await agent.post('/api/catalogue-builder/generate-multi').send(body)
+  assert.equal(blocked.status, 409, JSON.stringify(blocked.body))
+  assert.deepEqual(blocked.body.accountProblems.map((p) => p.accountId).sort(), [f1.id, f2.id].sort())
+  assert.match(blocked.body.accountProblems.find((p) => p.accountId === f2.id).message, /\(C_sari_bbbb2222_1012-1730FK_REQ2\.xlsx?\) was already used for NC-\d+/)
+  assert.equal((await agent.post('/api/catalogue-builder/check-multi').send(body)).body.ok, false)
+
+  // A fresh download for each account (a new name from Flipkart) clears it.
+  for (const [a, name] of [[f1, 'C_sari_aaaa1111_1212-0900FK_REQ1.xls'], [f2, 'C_sari_bbbb2222_1212-0905FK_REQ2.xls']]) {
+    assert.equal((await agent.put(`/api/templates/${ft.id}/accounts/${a.id}/file`).attach('file', await flipkartTemplate(), name)).status, 200)
+  }
+  const ok = await agent.post('/api/catalogue-builder/generate-multi').send(body)
+  assert.equal(ok.status, 201, JSON.stringify(ok.body))
+  assert.deepEqual(ok.body.batches.map((b) => b.downloadName).sort(), ['C_sari_aaaa1111_1212-0900FK_REQ1.xls', 'C_sari_bbbb2222_1212-0905FK_REQ2.xls'])
+  // The Meesho box refuses a Flipkart file before changing anything.
+  const wrong = await agent.post('/api/templates?marketplace=Meesho').attach('file', await flipkartTemplate(), 'C_sari_x.xls')
+  assert.equal(wrong.status, 400)
+  assert.match(wrong.body.error.message, /not a Meesho one/)
+})
