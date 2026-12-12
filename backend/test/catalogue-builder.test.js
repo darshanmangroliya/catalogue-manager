@@ -1,7 +1,7 @@
 import { test, before, after, beforeEach, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import request from 'supertest'
-import { startTestApp, stopTestApp, clearDB, owner, testImage } from './helpers.js'
+import { startTestApp, stopTestApp, clearDB, owner, modelPhoto, testImage } from './helpers.js'
 import { meeshoTemplate, meeshoOnceValues, accountValues, categoryValues, saree } from './fixtures/meeshoTemplate.js'
 import { flipkartTemplate } from './fixtures/flipkartTemplate.js'
 import sharp from 'sharp'
@@ -354,6 +354,42 @@ test('main photo: the same picture under another link is caught, the same pose i
   await agent.post('/api/catalogue-builder/check').send({ ...body, rows: [{ ...saree(4), images: ['https://photos.example.com/pink.jpg'] }, { ...saree(6), images: ['http://127.0.0.1/x.jpg'] }] })
   assert.equal(asked.filter((u) => u.endsWith('pink.jpg')).length, 1)
   assert.ok(!asked.some((u) => u.includes('127.0.0.1')))
+})
+
+test('main photo: colours of one design on the same model and pose never block each other', async () => {
+  const { a1, t: tpl, cat } = await setup()
+  const body = { templateId: tpl.id, accountId: a1.id, categoryId: cat.id }
+  const { rememberPhoto } = await import('../src/services/photoMatch.service.js')
+  const navy = await modelPhoto({ saree: '#1c2547' })
+  const black = await modelPhoto({ saree: '#18181a' })
+  await rememberPhoto(photoLink('dot-navy'), navy)
+  await rememberPhoto(photoLink('dot-black'), black)
+  // The test template's Color list has only Blue and Red: Blue stands for navy blue, Red for black.
+  const navyRow = { ...saree(1, { Color: 'Blue' }), sku: 'DOT SQUARE - NAVY BLUE 005', images: [photoLink('dot-navy')] }
+  const blackRow = { ...saree(2, { Color: 'Red' }), sku: 'DOT SQUARE - BLACK 005', images: [photoLink('dot-black')], group: 'DOT SQUARE - NAVY BLUE 005' }
+
+  // Both colours in one catalogue: no clash, and not even when the colour names are left empty (the photos differ).
+  let res = await agent.post('/api/catalogue-builder/check').send({ ...body, rows: [navyRow, blackRow] })
+  assert.equal(res.body.ok, true, JSON.stringify(res.body))
+  res = await agent.post('/api/catalogue-builder/check').send({ ...body, rows: [{ ...navyRow, extra: {} }, { ...blackRow, extra: {} }] })
+  assert.deepEqual(res.body.duplicates, [])
+
+  // Black made earlier in this account, navy now: no clash either.
+  assert.equal((await agent.post('/api/catalogue-builder/generate').send({ ...body, rows: [blackRow] })).status, 201)
+  res = await agent.post('/api/catalogue-builder/check').send({ ...body, rows: [navyRow] })
+  assert.equal(res.body.ok, true, JSON.stringify(res.body))
+
+  // Typed as different colours, two photos that look alike (here a re-saved copy) don't clash: they are two colours.
+  await rememberPhoto(photoLink('dot-black-again'), await sharp(black).resize(600).jpeg({ quality: 70 }).toBuffer())
+  res = await agent.post('/api/catalogue-builder/check').send({ ...body, rows: [{ ...navyRow, images: [photoLink('dot-black-again')] }] })
+  assert.equal(res.body.ok, true, JSON.stringify(res.body))
+
+  // But a re-upload of the same black photo for black again is still caught, and so is the very same photo link
+  // under another colour name.
+  res = await agent.post('/api/catalogue-builder/check').send({ ...body, rows: [{ ...blackRow, sku: 'DOT SQUARE - BLACK 006', images: [photoLink('dot-black-again')] }] })
+  assert.deepEqual(res.body.duplicates.map((d) => d.kind), ['photo'])
+  res = await agent.post('/api/catalogue-builder/check').send({ ...body, rows: [{ ...navyRow, images: [photoLink('dot-black')] }] })
+  assert.deepEqual(res.body.duplicates.map((d) => d.kind), ['photo'])
 })
 
 test('older Flipkart templates move the saree/blouse length and blouse type to "same for every listing" once; purity stays per category', async () => {
