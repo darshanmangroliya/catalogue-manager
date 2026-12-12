@@ -179,6 +179,11 @@ export default function NewCatalogue() {
   const skuLimits = usedTemplates.map((t) => t.columns.find((c) => c.rowField === 'sku' && c.maxLength)?.maxLength).filter(Boolean)
   const skuLimit = skuLimits.length ? Math.min(...skuLimits) : undefined
   const missingTemplate = loaded ? platforms.filter((m) => !used[m]) : []
+  // Flipkart takes each downloaded template file only once ("Feed is already present in our system. Please
+  // download a new file."). A Flipkart account whose template file already made a catalogue here needs a new one.
+  const flipkartFileOf = (a) => accountFiles[a.id] || templateOf('Flipkart')?.fileName
+  const usedFileBatch = (a) => batches.find((b) => b.marketplace === 'Flipkart' && b.account.id === a.id && b.downloadName && b.downloadName === flipkartFileOf(a))
+  const reusedFiles = chosenBy.Flipkart.map((a) => [a, usedFileBatch(a)]).filter(([, b]) => b)
 
   const toggleAccount = (id) => {
     setAccountIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]))
@@ -346,7 +351,7 @@ export default function NewCatalogue() {
                             <span>
                               {a.storeName}
                               {m === 'Flipkart' && templateOf('Flipkart') && (
-                                <span className="block text-[11px] font-normal text-slate-500">Template: {accountFiles[a.id] || templateOf('Flipkart').fileName}</span>
+                                <span className="block text-[11px] font-normal text-slate-500">Template: {flipkartFileOf(a)}</span>
                               )}
                             </span>
                           </span>
@@ -375,6 +380,15 @@ export default function NewCatalogue() {
             </div>
           </div>
         ))}
+        {reusedFiles.length > 0 && (
+          <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
+            <p className="font-semibold">Flipkart takes each template file only once</p>
+            {reusedFiles.map(([a, b]) => (
+              <p key={a.id}>{a.storeName}'s template file was already used for {b.batchCode} ({new Date(b.createdAt).toLocaleDateString()}). Flipkart will refuse it with “Feed is already present”.</p>
+            ))}
+            <p>In Flipkart Seller Hub, signed in to that account, open Listings → Create Catalog → Manual-filling Excel Template → <b>Download template</b>. Then <Link className="font-medium underline" to="/templates">on Platform Templates → Seller account details</Link>, pick the account and press <b>Replace this account's template</b>.</p>
+          </div>
+        )}
         {missingTemplate.map((m) => (
           <p key={m} className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
             No {m} template yet. <Link className="font-medium underline" to="/templates">Upload it on Platform Templates</Link>.
