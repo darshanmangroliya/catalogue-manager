@@ -30,9 +30,14 @@ const binary = (res, cb) => {
 // Two Meesho accounts, two Flipkart accounts (the second with its own copy of the template, as Flipkart gives
 // each seller a file with its seller ID in the name), both templates, and one category set up for both.
 async function setup() {
-  const [m1, m2, f1, f2] = []
-    .concat(await Promise.all([account('Meesho', 1), account('Meesho', 2), account('Flipkart', 1), account('Flipkart', 2)].map((a) => agent.post('/api/accounts').send(a))))
-    .map((r) => r.body.account)
+  // One at a time, as a person adds them (each account gets the next account number).
+  const made = []
+  for (const a of [account('Meesho', 1), account('Meesho', 2), account('Flipkart', 1), account('Flipkart', 2)]) {
+    const res = await agent.post('/api/accounts').send(a)
+    assert.equal(res.status, 201, JSON.stringify(res.body))
+    made.push(res.body.account)
+  }
+  const [m1, m2, f1, f2] = made
   const mt = (await agent.post('/api/templates').attach('file', await meeshoTemplate(), 'Sarees-10003-MeeshoTemplate.xlsx')).body.template
   await agent.patch(`/api/templates/${mt.id}`).send({ columns: Object.entries(meeshoOnceValues).map(([header, fixedValue]) => ({ header, fixedValue })) })
   for (const a of [m1, m2]) assert.equal((await agent.put(`/api/templates/${mt.id}/accounts/${a.id}`).send({ values: accountValues })).status, 200)
