@@ -30,6 +30,14 @@ function Choice({ active, onClick, children, disabled }) {
 
 // One typed field. A field both platforms have fills both; when its value isn't in one platform's list
 // of choices, that platform gets a box of its own just below.
+// What Meesho's own formula puts in the returns column when it is left empty.
+function autoReturns(header, price) {
+  const p = Number(price)
+  if (!Number.isFinite(p) || p <= 0) return 'Auto'
+  const v = /discount/i.test(header) ? Math.min(Math.floor(p * 0.3), 28) : p - 28
+  return v > 0 ? `Auto: ${v}` : 'Auto'
+}
+
 function PlatformField({ field, extra, onExtra, price, colourName, many }) {
   const c = field.column
   const value = fieldValue(field, extra)
@@ -46,8 +54,9 @@ function PlatformField({ field, extra, onExtra, price, colourName, many }) {
           {many && <p className="mt-1 text-xs text-slate-500">Write it for colour 1. Each other colour gets the same text with its own saree and blouse colour names in place of colour 1's.</p>}
         </>
       ) : c.hasFormula ? (
-        // Typed per design; left empty, the template works it out (Meesho: selling price - 28).
-        <input className="input" inputMode="decimal" value={value || ''} placeholder={Number(price) > 28 ? `Auto: ${Number(price) - 28}` : 'Auto'} onChange={(e) => set(e.target.value)} />
+        // Typed per design; left empty, the template works it out (Meesho's older file: selling price - 28;
+        // its newer "Return Discount": 30% of the selling price, at most ₹28).
+        <input className="input" inputMode="decimal" value={value || ''} placeholder={autoReturns(c.header, price)} onChange={(e) => set(e.target.value)} />
       ) : (
         <FieldInput compact column={c} value={value} onChange={set} />
       )}

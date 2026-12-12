@@ -48,7 +48,7 @@ platformTemplateSchema.index({ marketplace: 1, name: 1 })
 platformTemplateSchema.statics.applyRowFormulaDefaults = async function applyRowFormulaDefaults() {
   try {
     const Counter = mongoose.model('Counter')
-    const marker = 'migration:row-formula-fields-v1'
+    const marker = 'migration:row-formula-fields-v2' // v2: Meesho's "Wrong/Defective Return Discount(₹)"
     if (await Counter.exists({ _id: marker })) return 0
     let changed = 0
     for (const t of await this.find()) {

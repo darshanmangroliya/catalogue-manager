@@ -342,15 +342,99 @@ export async function findDuplicates(rows, { exceptBatchId, marketplace } = {}) 
 // Formulas the templates use, worked out so the file has the answers even if it is uploaded without
 // opening it in Excel first. Unknown formulas are left for Excel to calculate.
 export function evaluateFormula(formula, rowValues) {
-  const cellVal = (col) => rowValues.get(col)
-  let m = /^IF\(([A-Z]+)\d+>(\d+(?:\.\d+)?),\1\d+-(\d+(?:\.\d+)?),""\)$/.exec(formula)
-  if (m) {
-    const x = Number(cellVal(m[1]))
-    return Number.isFinite(x) && x > Number(m[2]) ? Math.round((x - Number(m[3])) * 100) / 100 : ''
+  try {
+    return new FormulaParser(String(formula).replace(/^=/, ''), rowValues).run()
+  } catch {
+    return undefined // a formula this small evaluator doesn't know: left to the template
   }
-  m = /^IF\(([A-Z]+)\d+="([^"]*)","([^"]*)",""\)$/.exec(formula)
-  if (m) return str(cellVal(m[1])).toLowerCase() === m[2].toLowerCase() ? m[3] : ''
-  return undefined
+}
+
+// The few Excel formulas marketplace templates put in their data rows, worked out for one row so the file carries
+// the value (uploaders read the saved value, not the formula): numbers, "text", cells of the same row (F5),
+// + - * /, comparisons (= <> > < >= <=), and IF, INT, MIN, MAX, ROUND, ABS.
+// e.g. Meesho: IF(F5>28,F5-28,"") (returns price) and IF(INT(MIN(F5*30/100,28))=0,"",INT(MIN(F5*30/100,28))) (return discount).
+class FormulaParser {
+  constructor(text, rowValues) {
+    this.toks = text.match(/\s+|"[^"]*"|\d+(?:\.\d+)?|[A-Z]+\d+|[A-Z]+(?=\()|<>|>=|<=|[-+*/=<>(),]|./g).filter((t) => !/^\s+$/.test(t))
+    this.i = 0
+    this.rowValues = rowValues
+  }
+  peek() { return this.toks[this.i] }
+  next() { return this.toks[this.i++] }
+  expect(t) { if (this.next() !== t) throw new Error('bad formula') }
+  run() {
+    const v = this.compare()
+    if (this.i !== this.toks.length) throw new Error('bad formula')
+    return typeof v === 'number' ? Math.round(v * 100) / 100 : v
+  }
+  compare() {
+    const a = this.add()
+    const op = this.peek()
+    if (!['=', '<>', '>', '<', '>=', '<='].includes(op)) return a
+    this.next()
+    const b = this.add()
+    if (op === '=' || op === '<>') {
+      const same = typeof a === 'number' || typeof b === 'number' ? num(a) === num(b) : String(a).toLowerCase() === String(b).toLowerCase()
+      return op === '=' ? same : !same
+    }
+    const [x, y] = [num(a), num(b)]
+    return op === '>' ? x > y : op === '<' ? x < y : op === '>=' ? x >= y : x <= y
+  }
+  add() {
+    let v = this.mul()
+    while (this.peek() === '+' || this.peek() === '-') v = this.next() === '+' ? num(v) + num(this.mul()) : num(v) - num(this.mul())
+    return v
+  }
+  mul() {
+    let v = this.unary()
+    while (this.peek() === '*' || this.peek() === '/') {
+      const op = this.next()
+      const b = num(this.unary())
+      if (op === '/' && b === 0) throw new Error('divide by zero')
+      v = op === '*' ? num(v) * b : num(v) / b
+    }
+    return v
+  }
+  unary() {
+    if (this.peek() === '-') { this.next(); return -num(this.unary()) }
+    return this.primary()
+  }
+  primary() {
+    const t = this.next()
+    if (t === undefined) throw new Error('bad formula')
+    if (t === '(') { const v = this.compare(); this.expect(')'); return v }
+    if (/^\d/.test(t)) return Number(t)
+    if (t.startsWith('"')) return t.slice(1, -1)
+    if (/^[A-Z]+\d+$/.test(t)) {
+      const v = this.rowValues.get(t.replace(/\d+$/, ''))
+      return v === undefined || v === null ? '' : NUMERIC.test(String(v)) ? Number(v) : v
+    }
+    if (this.peek() === '(') {
+      this.next()
+      const args = []
+      if (this.peek() !== ')') { args.push(this.compare()); while (this.peek() === ',') { this.next(); args.push(this.compare()) } }
+      this.expect(')')
+      if (t === 'IF') return args[0] === true || (typeof args[0] === 'number' && args[0] !== 0) ? args[1] : (args.length > 2 ? args[2] : false)
+      const n = args.map(num)
+      switch (t) {
+        case 'INT': return Math.floor(n[0])
+        case 'MIN': return Math.min(...n)
+        case 'MAX': return Math.max(...n)
+        case 'ABS': return Math.abs(n[0])
+        case 'ROUND': { const f = 10 ** (n[1] || 0); return Math.round(n[0] * f) / f }
+        default: throw new Error(`unknown function ${t}`)
+      }
+    }
+    throw new Error('bad formula')
+  }
+}
+// A value as a number, the way Excel does sums: empty is 0, text that isn't a number can't be added.
+function num(v) {
+  if (v === '' || v === false) return 0
+  if (v === true) return 1
+  const n = typeof v === 'number' ? v : Number(v)
+  if (!Number.isFinite(n)) throw new Error('not a number')
+  return n
 }
 
 
