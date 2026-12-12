@@ -154,6 +154,29 @@ export async function removeBatch(req, res) {
   res.json({ ok: true })
 }
 
+// POST /api/catalogue-builder/batches/:id/remake  — makes the file again from the saved sarees, with the
+// account's template as it is now. For when Flipkart refuses a file ("Feed is already present"): download a new
+// template in Seller Hub, upload it for the account on Platform Templates, then remake. Same catalogue, same
+// SKUs: nothing is typed again and the duplicate check isn't run again (these SKUs are this catalogue's own).
+export async function remakeBatch(req, res) {
+  const b = await CatalogueBatch.findById(req.params.id)
+  if (!b) throw ApiError.notFound('Catalogue not found.')
+  const ctx = await loadContext({ templateId: b.template, accountId: b.account, categoryId: b.category }, { withFile: true })
+  const rows = b.rows.map((r) => ({ sku: r.sku, productName: r.productName, price: r.price, mrp: r.mrp, images: [...r.images], extra: fromMap(r.extra), group: r.group || '' }))
+  const problems = checkRows(ctx.effective, ctx.sources, rows)
+  if (problems.length) {
+    return res.status(409).json({ error: { message: `Not remade: ${problems[0].message}` }, problems, duplicates: [] })
+  }
+  try {
+    b.file = await buildFile(ctx.effective, ctx.source.file, ctx.sources, rows)
+  } catch (err) {
+    throw ApiError.badRequest(err.message)
+  }
+  b.downloadName = marketplaceFileName(ctx.template.marketplace, ctx.source.fileName, null)
+  await b.save()
+  res.json({ batch: serializeBatch(b, { account: ctx.account, category: ctx.category, template: ctx.template }) })
+}
+
 // POST /api/catalogue-builder/images (multipart: images[])  — uploads photos and returns their links.
 export async function uploadImages(req, res) {
   if (!req.files?.length) throw ApiError.badRequest('Choose at least one photo.')

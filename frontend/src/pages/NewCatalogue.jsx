@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { AlertTriangle, Check, CheckCircle2, Copy, Download, Eraser, ImagePlus, Link2, Palette, Plus, Trash2, X } from 'lucide-react'
+import { AlertTriangle, Check, RefreshCw, CheckCircle2, Copy, Download, Eraser, ImagePlus, Link2, Palette, Plus, Trash2, X } from 'lucide-react'
 import PageHeader from '../components/ui/PageHeader.jsx'
 import ConfirmDialog from '../components/ui/ConfirmDialog.jsx'
 import Spinner from '../components/ui/Spinner.jsx'
@@ -316,6 +316,23 @@ export default function NewCatalogue() {
     }
   }
 
+  // Flipkart refused a file ("Feed is already present"): after a new template is uploaded for the account,
+  // the same catalogue is made again from its saved sarees, for that account only.
+  const [remaking, setRemaking] = useState(null)
+  const remakeBatch = async (b) => {
+    setRemaking(b.id)
+    try {
+      const nb = await builderApi.remakeBatch(b.id)
+      toast(`${nb.batchCode} remade for ${nb.account.label}${nb.downloadName ? ` as ${nb.downloadName}` : ''}. Downloading…`, 'success')
+      download(builderApi.batchFileUrl(nb.id))
+      loadBatches()
+    } catch (err) {
+      toast(apiError(err).message, 'error', 'Not remade')
+    } finally {
+      setRemaking(null)
+    }
+  }
+
   const removeBatch = async () => {
     try {
       await builderApi.removeBatch(removing.id)
@@ -386,7 +403,7 @@ export default function NewCatalogue() {
             {reusedFiles.map(([a, b]) => (
               <p key={a.id}>{a.storeName}'s template file was already used for {b.batchCode} ({new Date(b.createdAt).toLocaleDateString()}). Flipkart will refuse it with “Feed is already present”.</p>
             ))}
-            <p>In Flipkart Seller Hub, signed in to that account, open Listings → Create Catalog → Manual-filling Excel Template → <b>Download template</b>. Then <Link className="font-medium underline" to="/templates">on Platform Templates → Seller account details</Link>, pick the account and press <b>Replace this account's template</b>.</p>
+            <p>In Flipkart Seller Hub, signed in to that account, open Listings → Create Catalog → Manual-filling Excel Template → <b>Download template</b>. Then <Link className="font-medium underline" to="/templates">on Platform Templates → Seller account details</Link>, pick the account and press <b>Replace this account's template</b>. If Flipkart refused a file already made, press <b>Remake</b> next to it under <i>Catalogues made here</i>: it is made again with the new template, without typing anything.</p>
           </div>
         )}
         {missingTemplate.map((m) => (
@@ -651,6 +668,10 @@ export default function NewCatalogue() {
                 </div>
                 <div className="flex gap-2">
                   <a className="btn-secondary px-2.5" href={builderApi.batchFileUrl(b.id)}><Download className="h-4 w-4" /> File</a>
+                  <button className="btn-secondary px-2.5" onClick={() => remakeBatch(b)} disabled={remaking !== null}
+                    title="Makes this file again from its saved sarees, with the account's current template (e.g. after Flipkart says “Feed is already present” and you upload a new template)">
+                    {remaking === b.id ? <Spinner className="h-4 w-4" /> : <RefreshCw className="h-4 w-4" />} Remake
+                  </button>
                   <button className="btn-ghost px-2 text-red-600 hover:bg-red-50" onClick={() => setRemoving(b)} aria-label={`Delete ${b.batchCode}`}><Trash2 className="h-4 w-4" /></button>
                 </div>
               </div>

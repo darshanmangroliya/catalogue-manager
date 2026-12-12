@@ -34,6 +34,7 @@ export const builderApi = {
     return api.post('/catalogue-builder/images', fd, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 180000 }).then((r) => r.data.images)
   },
   batches: () => api.get('/catalogue-builder/batches').then((r) => r.data.batches),
+  remakeBatch: (id) => api.post(`/catalogue-builder/batches/${id}/remake`, {}, { timeout: 120000 }).then((r) => r.data.batch),
   removeBatch: (id) => api.delete(`/catalogue-builder/batches/${id}`).then((r) => r.data),
   batchFileUrl: (id) => `/api/catalogue-builder/batches/${id}/file`,
 }

@@ -181,3 +181,32 @@ test('the request must have one template per platform, and the same sarees for e
   assert.equal(one.status, 201, JSON.stringify(one.body))
   assert.equal(one.body.batches.length, 1)
 })
+
+test('a file Flipkart refused can be remade for that account alone, with its new template, without typing again', async () => {
+  const { m1, f1, f2, mt, ft, cat } = await setup()
+  const made = await agent.post('/api/catalogue-builder/generate-multi').send({ categoryId: cat.id, groups: [{ templateId: mt.id, accountIds: [m1.id], rows: meeshoRows() }, { templateId: ft.id, accountIds: [f1.id, f2.id], rows: flipkartRows() }] })
+  assert.equal(made.status, 201, JSON.stringify(made.body))
+  const before = await filesOf(made.body.batches)
+  const fb = made.body.batches.find((b) => b.account.id === f1.id)
+
+  // Flipkart says "Feed is already present": a new template is downloaded and uploaded for this account.
+  assert.equal((await agent.put(`/api/templates/${ft.id}/accounts/${f1.id}/file`).attach('file', await flipkartTemplate(), 'C_sari_cccc3333_1213-0900FK_REQ9.xls')).status, 200)
+  const res = await agent.post(`/api/catalogue-builder/batches/${fb.id}/remake`)
+  assert.equal(res.status, 200, JSON.stringify(res.body))
+  assert.equal(res.body.batch.batchCode, fb.batchCode)
+  assert.equal(res.body.batch.downloadName, 'C_sari_cccc3333_1213-0900FK_REQ9.xls')
+
+  const after = await filesOf((await agent.get('/api/catalogue-builder/batches')).body.batches)
+  // Same sarees and cells in the remade file; the other accounts' catalogues are untouched.
+  assert.deepEqual(after[f1.id].parts, before[f1.id].parts)
+  assert.deepEqual(after[f1.id].rows, before[f1.id].rows)
+  assert.match(after[f1.id].disposition, /C_sari_cccc3333_1213-0900FK_REQ9\.xls/)
+  for (const id of [m1.id, f2.id]) assert.deepEqual(after[id], before[id])
+  assert.equal(Object.keys(after).length, 3)
+
+  // A detail missing now (e.g. the Brand was cleared) stops the remake and says why; the old file stays.
+  await agent.put(`/api/templates/${ft.id}/accounts/${f1.id}`).send({ values: { Brand: '' } })
+  const blocked = await agent.post(`/api/catalogue-builder/batches/${fb.id}/remake`)
+  assert.equal(blocked.status, 409)
+  assert.match(blocked.body.error.message, /Brand/)
+})

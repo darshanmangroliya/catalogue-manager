@@ -499,6 +499,8 @@ Meesho and Flipkart use different field names and lists for the same saree (for 
 
 At the bottom of the page, each saved file is listed with its code (for example *NC-3001*), platform, account, category, number of sarees, SKUs and date.
 
+Each account's file is its own entry. **File** downloads it again. **Remake** makes it again from its saved sarees with the account's current template, without typing anything. Use it when Flipkart says *Feed is already present in our system. Please download a new file*: Flipkart takes each downloaded template only once, so download a new template in Seller Hub, upload it for that account on Platform Templates → Seller account details → **Replace this account's template**, then press **Remake** and upload the new file. The bin deletes only that one entry, for a file that was never uploaded, and frees its SKUs.
+
 - **File** downloads it again. For Flipkart, a note shows the exact name to upload it under; Flipkart refuses a renamed file.
 - Each saree in it is recorded as a **Pending** listing of that account, so it blocks a duplicate straight away.
 - The bin deletes it after asking. Do this only if the file was **not** uploaded (for example the marketplace rejected it); its SKUs become free again.
