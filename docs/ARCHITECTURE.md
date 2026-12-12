@@ -214,7 +214,7 @@ Every dependency is free and open source (MIT, ISC, BSD or Apache-2.0). None has
 | multer 2 | Receives uploaded images and CSV files (MIT) |
 | sharp | Image checks, rotation, resizing, compression, thumbnails and the perceptual hash. Apache-2.0; installs a prebuilt Windows binary, no build tools needed |
 | csv-parse | Reads bulk-create and listing-import CSV files (MIT) |
-| mongodb-memory-server, supertest | Tests only: a temporary database and HTTP test client |
+| mongodb-memory-server, supertest | Tests only: a temporary database and HTTP test client. Its MongoDB binary (~100 MB) is downloaded on the first `npm test`, not during `npm install` (`config.mongodbMemoryServer.disablePostinstall` in package.json) |
 
 MongoDB Community Server (free, local) is the only program to install besides Node.js and Git.
 

@@ -1,5 +1,6 @@
 // Test setup: an in-memory MongoDB (mongodb-memory-server) and test secrets, so tests never touch
-// your real database. The first run downloads a MongoDB binary (~100 MB) into the npm cache.
+// your real database. The first test run downloads a MongoDB binary (~100 MB) into the npm cache;
+// npm install skips that download (see "config.mongodbMemoryServer" in package.json).
 import './env.js'
 import fs from 'node:fs'
 import { MongoMemoryServer } from 'mongodb-memory-server'
