@@ -497,6 +497,8 @@ Meesho and Flipkart use different field names and lists for the same saree (for 
 
 **Done for you so files pass QC:**
 - *Meesho refused words.* Meesho's QC refuses some words in the product name and description as "Error keywords", for example *navy* (a brand name). The Meesho file gets *dark blue* instead. What you typed, and the Flipkart file, stay as they are. The list is in **Settings → Words Meesho refuses**. Add any word Meesho rejects in future.
+- *Photo listings go to Flipkart only.* Meesho blocks the same saree listed again with the same photos as a duplicate, and repeated blocks can affect the whole account. So the Meesho file gets only the first listing of each colour of a design; the extra listings made with **Make photo listings** (002, 003 …) go to Flipkart. **Remake** on an older Meesho entry takes them out too.
+- *No contact details.* Phone numbers, emails, web links and "WhatsApp us" are refused in names and descriptions.
 - *Flipkart Group ID.* Colours of one design share a Group ID, so Flipkart shows them as one product. Flipkart refuses a group with the same colour twice ("Grouping Failed"), so when a design repeats a colour (for example with **Make photo listings**), each colour's 1st listing forms one group, each colour's 2nd listing the next group, and so on.
 
 ### 7.4 After saving: Catalogues made here

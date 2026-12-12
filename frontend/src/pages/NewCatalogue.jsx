@@ -259,7 +259,7 @@ export default function NewCatalogue() {
     const next = listingPerPhoto(designs, d, c, skuLimit)
     const made = next[d].colours.slice(c + 1, c + cz.images.length).map((x) => x.sku)
     setDesigns(() => next)
-    toast(`Added ${made.length} listing${made.length === 1 ? '' : 's'}: ${made.join(', ')}. Each has a different main photo. You can change the SKUs.`)
+    toast(`Added ${made.length} listing${made.length === 1 ? '' : 's'}: ${made.join(', ')}. Each has a different main photo. You can change the SKUs.${hasM ? ' They go to Flipkart only: Meesho blocks the same saree listed again as a duplicate.' : ''}`)
   }
   const pasteLink = (d, c) => {
     const url = window.prompt('Paste the image link (it must start with https://)')
@@ -582,6 +582,9 @@ export default function NewCatalogue() {
                             title={`Adds ${cz.images.length - 1} more listing${cz.images.length === 2 ? '' : 's'} of this saree, each with another photo first and the next SKU number (… 001 → … 002)`}>
                             <Copy className="h-5 w-5" /> Make photo listings
                           </button>
+                        )}
+                        {cz.images.length > 1 && hasM && (
+                          <p className="mt-1 text-xs text-slate-500">Photo listings go to Flipkart only. Meesho gets the first listing of each colour, because it blocks the same saree listed again as a duplicate.</p>
                         )}
                       </div>
                       {c > 0 && askName && dz.productName && (

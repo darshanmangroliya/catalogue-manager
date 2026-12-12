@@ -270,3 +270,39 @@ test('contact details and links in a name or description are refused before any 
   // Ordinary text with numbers (sizes, years) is fine.
   assert.equal((await check('5.5 m saree with a 0.8 m blouse piece, made in 2026.')).ok, true)
 })
+
+test('photo listings (the same colour again) go to Flipkart only; Meesho gets the first listing of each colour', async () => {
+  const { m1, f1, mt, ft, cat } = await setup()
+  const { listingsFor } = await import('../src/services/catalogueBuilder.service.js')
+  // Blue 001, its photo listing Blue 002 (same colour, other photo first), and Red 001: one design.
+  const extra = (rows) => [...rows, { ...rows[0], sku: 'JAM WEAVE - BLUE 002', images: [...rows[0].images].reverse(), where: 'design 1, colour 3' }]
+  const mRows = extra(meeshoRows())
+  const fRows = extra(flipkartRows())
+  assert.deepEqual(listingsFor('Meesho', mRows).map((r) => r.sku), [SKUS[0], SKUS[1]])
+  assert.equal(listingsFor('Flipkart', fRows).length, 3)
+  // A saree on its own (no design code) is always kept.
+  assert.equal(listingsFor('Meesho', [{ sku: 'A', group: '', extra: { Color: 'Red' } }, { sku: 'B', group: '', extra: { Color: 'Red' } }]).length, 2)
+
+  const made = await agent.post('/api/catalogue-builder/generate-multi').send({ categoryId: cat.id, groups: [{ templateId: mt.id, accountIds: [m1.id], rows: mRows }, { templateId: ft.id, accountIds: [f1.id], rows: fRows }] })
+  assert.equal(made.status, 201, JSON.stringify(made.body))
+  const by = Object.fromEntries(made.body.batches.map((b) => [b.marketplace, b]))
+  assert.deepEqual(by.Meesho.rows.map((r) => r.sku), [SKUS[0], SKUS[1]])
+  assert.deepEqual(by.Flipkart.rows.map((r) => r.sku), [SKUS[0], SKUS[1], 'JAM WEAVE - BLUE 002'])
+  const files = await filesOf(made.body.batches)
+  const sheets = (id) => Object.entries(files[id].parts).filter(([n]) => n.startsWith('xl/worksheets/')).map(([, x]) => x).join('')
+  assert.ok(!sheets(m1.id).includes('JAM WEAVE - BLUE 002'))
+  assert.ok(sheets(f1.id).includes('JAM WEAVE - BLUE 002'))
+
+  // A Meesho catalogue made before this still holds its photo listing: Remake takes it out and frees that SKU there.
+  const CatalogueBatch = (await import('../src/models/CatalogueBatch.js')).default
+  const AccountCatalogue = (await import('../src/models/AccountCatalogue.js')).default
+  const old = await CatalogueBatch.findById(by.Meesho.id)
+  old.rows.push({ ...old.rows[0].toObject(), sku: 'JAM WEAVE - BLUE 002', skuKey: 'JAM WEAVE - BLUE 002' })
+  await old.save()
+  await AccountCatalogue.create({ account: m1.id, marketplace: 'Meesho', sellerSku: 'JAM WEAVE - BLUE 002', sellerSkuKey: 'JAM WEAVE - BLUE 002', source: 'app', status: 'Pending' })
+  const re = await agent.post(`/api/catalogue-builder/batches/${by.Meesho.id}/remake`)
+  assert.equal(re.status, 200, JSON.stringify(re.body))
+  assert.deepEqual(re.body.batch.rows.map((r) => r.sku), [SKUS[0], SKUS[1]])
+  assert.equal(await AccountCatalogue.countDocuments({ account: m1.id, sellerSkuKey: 'JAM WEAVE - BLUE 002' }), 0)
+  assert.equal(await AccountCatalogue.countDocuments({ account: f1.id, sellerSkuKey: 'JAM WEAVE - BLUE 002' }), 1)
+})

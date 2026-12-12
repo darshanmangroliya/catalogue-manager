@@ -93,6 +93,25 @@ const CONTACT_PATTERNS = [
   [/\b(?:whats\s?app|call\s+(?:me|us|now)|contact\s+(?:me|us))\b/i, 'a request to contact you'],
 ]
 
+const colourKey = (r) => Object.entries(r.extra || {}).filter(([k]) => /^colou?r$/i.test(k)).map(([, v]) => str(v).toLowerCase()).join('|')
+
+/**
+ * The sarees that go into a platform's file. Meesho blocks the same saree listed again with the same photos as a
+ * duplicate, so Meesho gets only the first listing of each colour of a design; the extra listings of the same
+ * colour ("Make photo listings": 002, 003 …) go to Flipkart only. Other platforms get every row.
+ */
+export function listingsFor(marketplace, rows) {
+  if (marketplace !== 'Meesho') return rows
+  const seen = new Set()
+  return rows.filter((r) => {
+    if (!str(r.group)) return true
+    const key = `${str(r.group)}|${colourKey(r)}`
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+}
+
 /**
  * Flipkart shows listings that share a Group ID as one product with colour choices, so no two of them may have the
  * same colour ("Grouping Failed. This product has matching variant attributes"). Listings of one design that repeat
@@ -102,7 +121,7 @@ const CONTACT_PATTERNS = [
  * different are left as they are.
  */
 export function variantGroups(rows) {
-  const colourOf = (r) => Object.entries(r.extra || {}).filter(([k]) => /^colou?r$/i.test(k)).map(([, v]) => str(v).toLowerCase()).join('|')
+  const colourOf = colourKey
   const byGroup = new Map()
   rows.forEach((r, i) => { if (str(r.group)) byGroup.set(str(r.group), [...(byGroup.get(str(r.group)) || []), i]) })
   const out = rows.map((r) => ({ ...r }))
