@@ -257,3 +257,16 @@ test('Meesho refuses "navy" (a brand name): its file gets "dark blue" instead, F
   assert.equal((await agent.put('/api/settings/meesho-words').send({ words: [{ word: '', instead: 'x' }] })).status, 400)
   assert.equal(replaceWords('Kolam design, kolamwork', saved.body.words), 'Rangoli design, kolamwork')
 })
+
+test('contact details and links in a name or description are refused before any file is made', async () => {
+  const { m1, mt, cat } = await setup()
+  const withText = (t) => meeshoRows().map((x) => ({ ...x, extra: { ...x.extra, 'Product Description': t } }))
+  const check = async (t) => (await agent.post('/api/catalogue-builder/check-multi').send({ categoryId: cat.id, groups: [{ templateId: mt.id, accountIds: [m1.id], rows: withText(t) }] })).body
+  for (const [t, what] of [['Order on WhatsApp 98765 43210', 'phone number'], ['See www.luxaro.in for more', 'web link'], ['Mail sales@luxaro.in', 'email address']]) {
+    const res = await check(t)
+    assert.equal(res.ok, false, t)
+    assert.ok(res.problems.some((p) => p.message.includes(what)), JSON.stringify(res.problems))
+  }
+  // Ordinary text with numbers (sizes, years) is fine.
+  assert.equal((await check('5.5 m saree with a 0.8 m blouse piece, made in 2026.')).ok, true)
+})

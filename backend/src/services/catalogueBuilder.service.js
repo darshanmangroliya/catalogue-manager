@@ -85,6 +85,14 @@ export function replaceWords(text, words = []) {
   return String(text).replace(re, (found) => sameCase(found, map.get(found.toLowerCase())))
 }
 
+// Contact details and links, which Meesho and Flipkart do not allow in a listing's name or description.
+const CONTACT_PATTERNS = [
+  [/\b[\w.+-]+@[\w-]+\.[\w.]+\b/, 'an email address'],
+  [/(?:https?:\/\/|www\.)\S+|\b[a-z0-9-]+\.(?:com|in|net|org|shop|store)\b/i, 'a web link'],
+  [/(?:\+?91[\s-]?)?\b[6-9]\d{4}[\s-]?\d{5}\b/, 'a phone number'],
+  [/\b(?:whats\s?app|call\s+(?:me|us|now)|contact\s+(?:me|us))\b/i, 'a request to contact you'],
+]
+
 /**
  * Flipkart shows listings that share a Group ID as one product with colour choices, so no two of them may have the
  * same colour ("Grouping Failed. This product has matching variant attributes"). Listings of one design that repeat
@@ -159,6 +167,13 @@ export function checkRows(template, sources, rows) {
     const slaCol = template.columns.find((c) => /^procurement sla/i.test(c.header))
     if (typeCol && slaCol && values.get(typeCol.header).toLowerCase() === 'express' && !['1', '2'].includes(values.get(slaCol.header))) {
       problems.push({ row: i, field: slaCol.header, source: slaCol.source, message: 'With Express, Procurement SLA is in hours: use 1 or 2 (hours).' })
+    }
+    // Marketplaces refuse contact details and links in the name and description (buyers must order through them).
+    for (const c of template.columns) {
+      if (c.source !== 'row' || !(c.rowField === 'productName' || isDescriptionHeader(c.header))) continue
+      const v = values.get(c.header) || ''
+      const found = CONTACT_PATTERNS.find(([re]) => re.test(v))
+      if (found) problems.push({ row: i, field: c.header, source: 'row', message: `${c.header} has ${found[1]}. ${template.marketplace} does not allow contact details or links in listings: take it out.` })
     }
     const price = Number(row.price)
     const mrp = Number(row.mrp)
