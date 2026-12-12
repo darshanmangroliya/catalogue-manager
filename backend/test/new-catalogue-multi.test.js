@@ -422,3 +422,34 @@ test('Remake with Meesho\'s newer template asks once for the Return Discount and
   // Kept with the catalogue: the next Remake doesn't ask again.
   assert.equal((await agent.post(`/api/catalogue-builder/batches/${id}/remake`)).status, 200)
 })
+
+test('sarees already live can be marked: Remake leaves them out and their SKUs stay taken on the account', async () => {
+  const { m1, mt, cat } = await setup()
+  await agent.patch(`/api/accounts/${m1.id}`).send({ meeshoPhotoListings: true })
+  const base = meeshoRows()[0]
+  const p = [...base.images, base.images[0].replace(/\.(\w+)$/, '-3.$1')]
+  const orders = [[0, 1, 2], [1, 0, 2], [2, 0, 1]]
+  const rows = ['001', '002', '003'].map((n, i) => ({ ...base, sku: `KOLAM - BLUE ${n}`, images: orders[i].map((k) => p[k]), group: 'KOLAM', where: `design 1, colour ${i + 1}` }))
+  const made = await agent.post('/api/catalogue-builder/generate-multi').send({ categoryId: cat.id, groups: [{ templateId: mt.id, accountIds: [m1.id], rows }] })
+  assert.equal(made.status, 201, JSON.stringify(made.body))
+  const id = made.body.batches[0].id
+
+  assert.equal((await agent.post(`/api/catalogue-builder/batches/${id}/live`).send({ skus: ['NOPE 1'] })).status, 400)
+  const marked = await agent.post(`/api/catalogue-builder/batches/${id}/live`).send({ skus: ['kolam - blue 002'] })
+  assert.equal(marked.status, 200, JSON.stringify(marked.body))
+  assert.deepEqual(marked.body.batch.rows.map((r) => r.live), [false, true, false])
+
+  const re = await agent.post(`/api/catalogue-builder/batches/${id}/remake`)
+  assert.equal(re.status, 200, JSON.stringify(re.body))
+  assert.equal(re.body.batch.rows.length, 3) // the catalogue still lists all three …
+  const files = await filesOf([re.body.batch])
+  const sheet = Object.entries(files[m1.id].parts).filter(([n]) => n.startsWith('xl/worksheets/')).map(([, x]) => x).join('')
+  assert.ok(sheet.includes('KOLAM - BLUE 001') && sheet.includes('KOLAM - BLUE 003'))
+  assert.ok(!sheet.includes('KOLAM - BLUE 002')) // … but the file leaves the live one out
+
+  const AccountCatalogue = (await import('../src/models/AccountCatalogue.js')).default
+  assert.equal((await AccountCatalogue.findOne({ account: m1.id, sellerSkuKey: 'KOLAM - BLUE 002' })).status, 'Uploaded')
+  // Deleting the catalogue keeps the live SKU on the account, so it can't be listed there again.
+  assert.equal((await agent.delete(`/api/catalogue-builder/batches/${id}`)).status, 200)
+  assert.deepEqual((await AccountCatalogue.find({ account: m1.id, sellerSkuKey: /^KOLAM/ })).map((x) => x.sellerSkuKey), ['KOLAM - BLUE 002'])
+})

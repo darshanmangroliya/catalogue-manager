@@ -35,6 +35,7 @@ export const builderApi = {
   },
   batches: () => api.get('/catalogue-builder/batches').then((r) => r.data.batches),
   remakeBatch: (id, body = {}) => api.post(`/catalogue-builder/batches/${id}/remake`, body, { timeout: 120000 }).then((r) => r.data.batch),
+  markLive: (id, skus) => api.post(`/catalogue-builder/batches/${id}/live`, { skus }).then((r) => r.data.batch),
   removeBatch: (id) => api.delete(`/catalogue-builder/batches/${id}`).then((r) => r.data),
   batchFileUrl: (id) => `/api/catalogue-builder/batches/${id}/file`,
 }

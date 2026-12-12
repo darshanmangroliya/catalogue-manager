@@ -425,6 +425,20 @@ export default function NewCatalogue() {
     }
   }
 
+  // Sarees of a catalogue already live on its account: ticked here, Remake leaves them out of the file.
+  const [liveEdit, setLiveEdit] = useState(null) // { id, skus: Set }
+  const saveLive = async (b) => {
+    try {
+      const nb = await builderApi.markLive(b.id, [...liveEdit.skus])
+      setLiveEdit(null)
+      const n = nb.rows.filter((r) => r.live).length
+      toast(n ? `${n} saree${n === 1 ? ' is' : 's are'} marked live on ${nb.account.label}. Remake leaves ${n === 1 ? 'it' : 'them'} out of the file.` : 'No sarees are marked live.')
+      loadBatches()
+    } catch (err) {
+      toast(apiError(err).message, 'error', 'Not saved')
+    }
+  }
+
   const removeBatch = async () => {
     try {
       await builderApi.removeBatch(removing.id)
@@ -794,6 +808,27 @@ export default function NewCatalogue() {
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-medium text-slate-800">{b.batchCode} · <MarketplaceTag marketplace={b.marketplace} short /> {b.account.label} · {b.category.name}</p>
                   <p className="truncate text-xs text-slate-500">{b.rows.length} saree{b.rows.length === 1 ? '' : 's'}: {b.rows.map((r) => r.sku).join(', ')} · {new Date(b.createdAt).toLocaleString()}</p>
+                  {b.rows.some((r) => r.live) && (
+                    <p className="truncate text-xs text-emerald-700">Live already ({b.rows.filter((r) => r.live).length}): {b.rows.filter((r) => r.live).map((r) => r.sku).join(', ')}. Remake leaves these out.</p>
+                  )}
+                  {liveEdit?.id === b.id && (
+                    <div className="mt-2 rounded-lg bg-emerald-50 p-2 text-xs text-slate-700">
+                      <p className="mb-1.5 font-medium">Tick the sarees already live on {b.account.label} (they passed QC). Remake leaves them out, so they aren't uploaded twice.</p>
+                      <div className="grid gap-1 sm:grid-cols-2 lg:grid-cols-3">
+                        {b.rows.map((r) => (
+                          <label key={r.sku} className="flex cursor-pointer items-center gap-2">
+                            <input type="checkbox" className="h-4 w-4" checked={liveEdit.skus.has(r.sku)}
+                              onChange={(e) => setLiveEdit((x) => { const skus = new Set(x.skus); if (e.target.checked) skus.add(r.sku); else skus.delete(r.sku); return { ...x, skus } })} />
+                            <span className="truncate">{r.sku}</span>
+                          </label>
+                        ))}
+                      </div>
+                      <div className="mt-2 flex gap-2">
+                        <button type="button" className="btn-primary px-3 py-1.5" onClick={() => saveLive(b)}>Save</button>
+                        <button type="button" className="btn-ghost px-2 py-1.5" onClick={() => setLiveEdit(null)}>Cancel</button>
+                      </div>
+                    </div>
+                  )}
                   {b.downloadName && b.downloadName !== b.fileName && (
                     <p className="truncate text-xs text-slate-500">Downloads as <span className="font-medium">{b.downloadName}</span>. Upload it to Flipkart under this exact name.</p>
                   )}
@@ -818,6 +853,10 @@ export default function NewCatalogue() {
                   <button className="btn-secondary px-2.5" onClick={() => remakeBatch(b)} disabled={remaking !== null}
                     title="Makes this file again from its saved sarees, with the account's current template (e.g. after Flipkart says “Feed is already present” and you upload a new template)">
                     {remaking === b.id ? <Spinner className="h-4 w-4" /> : <RefreshCw className="h-4 w-4" />} Remake
+                  </button>
+                  <button className="btn-secondary px-2.5" onClick={() => setLiveEdit(liveEdit?.id === b.id ? null : { id: b.id, skus: new Set(b.rows.filter((r) => r.live).map((r) => r.sku)) })}
+                    title="Tick the sarees of this file that are already live on the account">
+                    <CheckCircle2 className="h-4 w-4" /> Live
                   </button>
                   <button className="btn-ghost px-2 text-red-600 hover:bg-red-50" onClick={() => setRemoving(b)} aria-label={`Delete ${b.batchCode}`}><Trash2 className="h-4 w-4" /></button>
                 </div>

@@ -89,7 +89,7 @@ function serializeBatch(b, { account, category, template } = {}) {
     template: tpl?.name ? { id: String(tpl._id), name: tpl.name } : { id: String(b.template) },
     fileName: b.fileName,
     downloadName: downloadName(b, tpl?.fileName ? tpl : null),
-    rows: b.rows.map((r) => ({ sku: r.sku, productName: r.productName, price: r.price, mrp: r.mrp, images: r.images, extra: fromMap(r.extra), group: r.group || '' })),
+    rows: b.rows.map((r) => ({ sku: r.sku, productName: r.productName, price: r.price, mrp: r.mrp, images: r.images, extra: fromMap(r.extra), group: r.group || '', live: (b.liveSkus || []).includes(r.skuKey) })),
     createdAt: b.createdAt,
   }
 }
@@ -150,9 +150,29 @@ export async function downloadBatch(req, res) {
 export async function removeBatch(req, res) {
   const b = await CatalogueBatch.findById(req.params.id)
   if (!b) throw ApiError.notFound('Catalogue not found.')
-  await AccountCatalogue.deleteMany({ account: b.account, source: 'app', catalogue: null, sellerSkuKey: { $in: b.rows.map((r) => r.skuKey) } })
+  // SKUs already live on the account stay recorded there, so they are never listed again by mistake.
+  const live = new Set(b.liveSkus || [])
+  await AccountCatalogue.deleteMany({ account: b.account, source: 'app', catalogue: null, sellerSkuKey: { $in: b.rows.map((r) => r.skuKey).filter((k) => !live.has(k)) } })
   await b.deleteOne()
   res.json({ ok: true })
+}
+
+// POST /api/catalogue-builder/batches/:id/live  { skus: [sku] }  — which of this catalogue's sarees are already live
+// on its account (e.g. 5 of a file passed QC). Remake leaves them out, and the account keeps them as uploaded, so
+// the same SKU can't be listed there again. The list replaces the previous one (untick to undo).
+export async function markLive(req, res) {
+  const b = await CatalogueBatch.findById(req.params.id).populate('account', 'label storeName').populate('category', 'name').populate('template', 'name fileName')
+  if (!b) throw ApiError.notFound('Catalogue not found.')
+  const want = new Set((req.body?.skus || []).map((s) => skuKey(String(s))))
+  const keys = b.rows.map((r) => r.skuKey)
+  const unknown = [...want].filter((k) => !keys.includes(k))
+  if (unknown.length) throw ApiError.badRequest(`${unknown.join(', ')} ${unknown.length === 1 ? 'is' : 'are'} not in ${b.batchCode}.`)
+  b.liveSkus = keys.filter((k) => want.has(k))
+  await b.save()
+  const accountId = b.account._id || b.account
+  await AccountCatalogue.updateMany({ account: accountId, source: 'app', sellerSkuKey: { $in: b.liveSkus } }, { $set: { status: 'Uploaded' } })
+  await AccountCatalogue.updateMany({ account: accountId, source: 'app', sellerSkuKey: { $in: keys.filter((k) => !want.has(k)) }, status: 'Uploaded' }, { $set: { status: 'Pending' } })
+  res.json({ batch: serializeBatch(b) })
 }
 
 // POST /api/catalogue-builder/batches/:id/remake  — makes the file again from the saved sarees, with the
@@ -171,11 +191,15 @@ export async function remakeBatch(req, res) {
     for (const [k, v] of Object.entries(fill)) if (!String(extra[k] ?? '').trim()) extra[k] = v
     return { sku: r.sku, productName: r.productName, price: r.price, mrp: r.mrp, images: [...r.images], extra, group: r.group || '' }
   })
-  const rows = listingsFor(ctx.template.marketplace, saved, ctx.account)
+  // Sarees already live on the account (marked "Live") stay out of the new file.
+  const live = new Set(b.liveSkus || [])
+  const pending = saved.filter((r) => !live.has(skuKey(r.sku)))
+  if (!pending.length) throw ApiError.badRequest(`Every saree in ${b.batchCode} is marked live: there is nothing left to remake.`)
+  const rows = listingsFor(ctx.template.marketplace, pending, ctx.account)
   // A Meesho catalogue holding photo listings (002, 003 … of a colour) keeps them only while photo listings are on
   // for the account: never drop them without being asked.
-  if (rows.length < saved.length && !req.body?.dropPhotoListings) {
-    const n = saved.length - rows.length
+  if (rows.length < pending.length && !req.body?.dropPhotoListings) {
+    const n = pending.length - rows.length
     return res.status(409).json({
       error: { message: `Not remade: ${b.batchCode} has ${n} photo listing${n === 1 ? '' : 's'}, and Meesho gets them only when “Photo listings” is on for ${ctx.account.label}. Switch it on in Seller Accounts (edit the account), then press Remake again.`, code: 'PHOTO_LISTINGS' },
       problems: [],
@@ -195,7 +219,7 @@ export async function remakeBatch(req, res) {
     throw ApiError.badRequest(err.message)
   }
   b.downloadName = marketplaceFileName(ctx.template.marketplace, ctx.source.fileName, null)
-  const dropped = saved.filter((r) => !rows.includes(r)).map((r) => skuKey(r.sku))
+  const dropped = pending.filter((r) => !rows.includes(r)).map((r) => skuKey(r.sku))
   if (Object.keys(fill).length) {
     // Keep the typed values with the catalogue, so the next Remake doesn't ask again.
     b.rows = b.rows.map((r, i) => ({ ...r.toObject(), extra: toMap(saved[i].extra) }))

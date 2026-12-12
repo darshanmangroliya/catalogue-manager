@@ -25,6 +25,7 @@ builderRouter.get('/batches/zip', builder.downloadZip)
 builderRouter.get('/batches/:id/file', builder.downloadBatch)
 builderRouter.delete('/batches/:id', builder.removeBatch)
 builderRouter.post('/batches/:id/remake', builder.remakeBatch)
+builderRouter.post('/batches/:id/live', builder.markLive)
 
 export const settingsRouter = Router()
 settingsRouter.use(requireAuth)
