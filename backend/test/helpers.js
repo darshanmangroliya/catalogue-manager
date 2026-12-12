@@ -39,6 +39,19 @@ export function testImage({ colour = 'maroon', width = 900, height = 1200, forma
   return sharp(Buffer.from(svg))[format]().toBuffer()
 }
 
+// A studio-style saree photo: a model (face, neck, arm) on a beige wall wearing a saree of `saree` colour with
+// light dots, so two colours of one design in the same pose can be tried. `scale` < 1 makes the model smaller.
+export function modelPhoto({ saree = '#1c2547', dots = '#d8d8d8', scale = 1, width = 900, height = 1200 } = {}) {
+  let pattern = ''
+  for (let y = 380; y < 1150; y += 40) for (let x = 250; x < 680; x += 40) pattern += `<rect x="${x}" y="${y}" width="10" height="10" fill="${dots}"/>`
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="#e9e4dc"/>
+    <g transform="translate(${450 * (1 - scale)},${600 * (1 - scale)}) scale(${scale})">
+    <ellipse cx="450" cy="200" rx="80" ry="100" fill="#c68e6a"/><rect x="390" y="290" width="120" height="90" fill="#c68e6a"/>
+    <polygon points="250,380 650,380 700,1180 200,1180" fill="${saree}"/>${pattern}
+    <rect x="520" y="300" width="160" height="500" fill="${saree}" opacity="0.9"/><rect x="200" y="380" width="50" height="300" fill="#c68e6a"/></g></svg>`
+  return sharp(Buffer.from(svg)).jpeg({ quality: 85 }).toBuffer()
+}
+
 // Every field a Ready catalogue needs.
 export const fullProduct = {
   name: 'Kanjivaram Pure Silk Saree with Zari Border',

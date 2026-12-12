@@ -115,6 +115,21 @@ export function checkRows(template, sources, rows) {
   return problems
 }
 
+// The saree's own colour as typed (Color, Colour, Saree Color …; not Blouse Color), in capitals; '' when not typed.
+const SAREE_COLOUR = /^(saree |sari |brand |primary )?colou?r$/i
+export function sareeColour(row) {
+  const extra = row?.extra instanceof Map ? Object.fromEntries(row.extra) : row?.extra || {}
+  const keys = Object.keys(extra).filter((k) => SAREE_COLOUR.test(k.trim()))
+  // Plain "Color" first; Flipkart's "Brand Color" only when Color is empty.
+  keys.sort((a, b) => (/^colou?r$/i.test(a.trim()) ? -1 : /^colou?r$/i.test(b.trim()) ? 1 : 0))
+  for (const k of keys) {
+    const v = str(extra[k]).split(MULTI_SEPARATOR)[0].trim().replace(/\s+/g, ' ').toUpperCase()
+    if (v) return v
+  }
+  return ''
+}
+const otherColour = (a, b) => Boolean(a) && Boolean(b) && a !== b
+
 /**
  * The strict duplicate check on Save: every SKU, and the main (first) photo of every saree, is checked against
  * ALL seller accounts (imported/recorded listings, earlier catalogues made here, existing products) and against
@@ -175,21 +190,24 @@ export async function findDuplicates(rows, { exceptBatchId, marketplace } = {}) 
   // other photos may be shared, so one design can be listed several times with its photos in a different
   // order and a different first photo. "Same" means the same link, or the same picture (same shot and angle,
   // even saved again, resized or slightly cropped), but not the same pose in another colour.
+  // Two sarees whose saree colours are typed differently (NAVY BLUE and BLACK) are different colours of a
+  // design, so they never clash by look, only when the very same photo link is used for both.
   const mains = rows.map((r) => str(r.images?.[0]))
+  const colours = rows.map(sareeColour)
   if (mains.some(Boolean)) {
-    const batches = await CatalogueBatch.find(exceptBatchId ? { _id: { $ne: exceptBatchId } } : {}).select('account marketplace rows.sku rows.skuKey rows.images').lean()
+    const batches = await CatalogueBatch.find(exceptBatchId ? { _id: { $ne: exceptBatchId } } : {}).select('account marketplace rows.sku rows.skuKey rows.images rows.extra').lean()
     const older = []
     for (const b of batches) for (const old of b.rows) {
       const url = str(old.images?.[0])
-      if (url) older.push({ url, sku: old.sku, skuKey: old.skuKey, marketplace: b.marketplace, label: accounts.get(String(b.account)) || 'a deleted account' })
+      if (url) older.push({ url, sku: old.sku, skuKey: old.skuKey, colour: sareeColour(old), marketplace: b.marketplace, label: accounts.get(String(b.account)) || 'a deleted account' })
     }
     const prints = await fingerprintsFor([...mains, ...older.map((o) => o.url)])
-    const same = (a, b) => a === b || samePhoto(prints.get(a), prints.get(b))
+    const same = (a, b, colourA, colourB) => a === b || (!otherColour(colourA, colourB) && samePhoto(prints.get(a), prints.get(b)))
 
     mains.forEach((u, i) => {
       if (!u) return
       // Same main photo as an earlier saree in this catalogue (the same SKU twice is reported above).
-      const j = mains.findIndex((v, k) => k < i && v && keys[k] !== keys[i] && same(v, u))
+      const j = mains.findIndex((v, k) => k < i && v && keys[k] !== keys[i] && same(v, u, colours[k], colours[i]))
       if (j >= 0) {
         duplicates.push({ row: i, kind: 'photo', sku: rows[i].sku, message: `The main (first) photo of SKU ${rows[i].sku} is the same as the main photo of ${rows[j].where || `saree ${j + 1}`} (SKU ${rows[j].sku}). Put a different photo first.`, accounts: [] })
         return
@@ -198,7 +216,7 @@ export async function findDuplicates(rows, { exceptBatchId, marketplace } = {}) 
       for (const old of older) {
         // The same saree (same SKU) made for the other platform may use the same photos.
         if (otherPlatform(old.marketplace) && old.skuKey === keys[i]) continue
-        if (!same(old.url, u)) continue
+        if (!same(old.url, u, old.colour, colours[i])) continue
         const key = `${old.sku}:${old.label}`
         if (reported.has(key)) continue
         reported.add(key)
