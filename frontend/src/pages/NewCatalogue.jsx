@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { AlertTriangle, Check, RefreshCw, CheckCircle2, Copy, Download, Eraser, ImagePlus, Link2, Palette, Plus, Trash2, X } from 'lucide-react'
+import { AlertTriangle, Check, ChevronLeft, RefreshCw, CheckCircle2, Copy, Download, Eraser, ImagePlus, Link2, Palette, Plus, Trash2, X } from 'lucide-react'
 import PageHeader from '../components/ui/PageHeader.jsx'
 import ConfirmDialog from '../components/ui/ConfirmDialog.jsx'
 import Spinner from '../components/ui/Spinner.jsx'
@@ -555,7 +555,7 @@ export default function NewCatalogue() {
                         )}
                       </div>
                       <div className={`mt-3 ${many ? 'sm:pl-9' : ''}`}>
-                        <p className="label">Photos <span className="font-normal text-slate-400">({cz.images.length}/{imageSlots}, the first is the main photo{fewerPhotos ? `. ${fewerPhotos[0]} takes the first ${fewerPhotos[1]}` : ''}. Only the SKU and the main photo are checked for duplicates)</span></p>
+                        <p className="label">Photos <span className="font-normal text-slate-400">({cz.images.length}/{imageSlots}, the first is the main photo{fewerPhotos ? `. ${fewerPhotos[0]} takes the first ${fewerPhotos[1]}` : ''}. Keep the same order for every colour, e.g. front, pallu, blouse, border: both files use it. Only the SKU and the main photo are checked for duplicates)</span></p>
                         <div className="flex flex-wrap items-center gap-2">
                           {cz.images.map((url, k) => (
                             <div key={url + k} className="relative h-20 w-16 overflow-hidden rounded-lg border border-slate-200 bg-slate-50">
@@ -563,6 +563,14 @@ export default function NewCatalogue() {
                               <button className="absolute top-0.5 right-0.5 rounded-full bg-white/90 p-0.5 text-slate-600 shadow hover:text-red-600" onClick={() => setColour(d, c, { images: cz.images.filter((_, j) => j !== k) })} aria-label="Remove photo">
                                 <X className="h-3 w-3" />
                               </button>
+                              <span className="absolute bottom-0 left-0 rounded-tr bg-black/60 px-1 text-[10px] font-semibold text-white">{k + 1}</span>
+                              {k > 0 && (
+                                // Same order for every colour (e.g. 1 front, 2 pallu, 3 blouse, 4 border): move a photo one place earlier.
+                                <button className="absolute right-0.5 bottom-0.5 rounded-full bg-white/90 p-0.5 text-slate-600 shadow hover:text-indigo-600" aria-label={`Move photo ${k + 1} to place ${k}`} title="Move one place earlier"
+                                  onClick={() => setColour(d, c, { images: cz.images.map((u, j) => (j === k - 1 ? cz.images[k] : j === k ? cz.images[k - 1] : u)) })}>
+                                  <ChevronLeft className="h-3 w-3" />
+                                </button>
+                              )}
                             </div>
                           ))}
                           {cz.images.length < imageSlots && (
