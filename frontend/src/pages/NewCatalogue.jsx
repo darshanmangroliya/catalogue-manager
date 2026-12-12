@@ -133,6 +133,13 @@ export default function NewCatalogue() {
   const both = platforms.length > 1
   const hasM = chosenBy.Meesho.length > 0
   const hasF = chosenBy.Flipkart.length > 0
+  // Meesho accounts that take photo listings (switched on in Seller Accounts), and those that get the first listing only.
+  const mPhotoOn = chosenBy.Meesho.filter((a) => a.meeshoPhotoListings)
+  const mPhotoOff = chosenBy.Meesho.filter((a) => !a.meeshoPhotoListings)
+  const photoNote = !hasM ? ''
+    : !mPhotoOff.length ? 'They go to Meesho too (photo listings are on for these Meesho accounts). Try one design first and check QC.'
+      : !mPhotoOn.length ? 'They go to Flipkart only. To send them to Meesho too, switch on photo listings for the account in Seller Accounts.'
+        : `They go to Flipkart and to ${mPhotoOn.map((a) => a.label).join(', ')}; ${mPhotoOff.map((a) => a.label).join(', ')} get${mPhotoOff.length === 1 ? 's' : ''} the first listing of each colour only.`
   const templateOf = (m) => templates.find((t) => t.id === templateIds[m])
   // The templates in use: one per platform with a chosen account.
   const used = Object.fromEntries(PLATFORMS.map((m) => [m, platforms.includes(m) ? templateOf(m) || null : null]))
@@ -259,7 +266,7 @@ export default function NewCatalogue() {
     const next = listingPerPhoto(designs, d, c, skuLimit)
     const made = next[d].colours.slice(c + 1, c + cz.images.length).map((x) => x.sku)
     setDesigns(() => next)
-    toast(`Added ${made.length} listing${made.length === 1 ? '' : 's'}: ${made.join(', ')}. Each has a different main photo. You can change the SKUs.${hasM ? ' They go to Flipkart only: Meesho blocks the same saree listed again as a duplicate.' : ''}`)
+    toast(`Added ${made.length} listing${made.length === 1 ? '' : 's'}: ${made.join(', ')}. Each has a different main photo. You can change the SKUs.${photoNote ? ` ${photoNote}` : ''}`)
   }
   const pasteLink = (d, c) => {
     const url = window.prompt('Paste the image link (it must start with https://)')
@@ -592,7 +599,7 @@ export default function NewCatalogue() {
                           </button>
                         )}
                         {cz.images.length > 1 && hasM && (
-                          <p className="mt-1 text-xs text-slate-500">Photo listings go to Flipkart only. Meesho gets the first listing of each colour, because it blocks the same saree listed again as a duplicate.</p>
+                          <p className="mt-1 text-xs text-slate-500">Photo listings: {photoNote}</p>
                         )}
                       </div>
                       {c > 0 && askName && dz.productName && (

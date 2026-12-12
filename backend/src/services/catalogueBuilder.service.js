@@ -118,10 +118,11 @@ const colourKey = (r) => Object.entries(r.extra || {}).filter(([k]) => /^colou?r
 /**
  * The sarees that go into a platform's file. Meesho blocks the same saree listed again with the same photos as a
  * duplicate, so Meesho gets only the first listing of each colour of a design; the extra listings of the same
- * colour ("Make photo listings": 002, 003 …) go to Flipkart only. Other platforms get every row.
+ * colour ("Make photo listings": 002, 003 …) go to Flipkart only, unless the Meesho account has photo listings
+ * switched on (Seller Accounts). Other platforms get every row.
  */
-export function listingsFor(marketplace, rows) {
-  if (marketplace !== 'Meesho') return rows
+export function listingsFor(marketplace, rows, account = null) {
+  if (marketplace !== 'Meesho' || account?.meeshoPhotoListings) return rows
   const seen = new Set()
   return rows.filter((r) => {
     if (!str(r.group)) return true

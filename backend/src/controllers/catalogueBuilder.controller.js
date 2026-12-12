@@ -107,7 +107,7 @@ export async function generate(req, res) {
   const { template, account, category, sources, effective, source } = await loadContext(req.body, { withFile: true })
   let file
   try {
-    file = await buildFile(effective, source.file, sources, listingsFor(template.marketplace, req.body.rows))
+    file = await buildFile(effective, source.file, sources, listingsFor(template.marketplace, req.body.rows, account))
   } catch (err) {
     throw ApiError.badRequest(err.message)
   }
@@ -119,7 +119,7 @@ export async function generate(req, res) {
     account: account._id,
     category: category._id,
     template: template._id,
-    rows: listingsFor(template.marketplace, req.body.rows).map(({ where: _where, ...r }) => ({ ...r, skuKey: skuKey(r.sku), extra: toMap(r.extra) })),
+    rows: listingsFor(template.marketplace, req.body.rows, account).map(({ where: _where, ...r }) => ({ ...r, skuKey: skuKey(r.sku), extra: toMap(r.extra) })),
     fileName,
     downloadName: marketplaceFileName(template.marketplace, source.fileName, null),
     file,
@@ -127,7 +127,7 @@ export async function generate(req, res) {
   })
   // Record each saree as a listing of the account, so future duplicate checks see it.
   await AccountCatalogue.insertMany(
-    listingsFor(template.marketplace, req.body.rows).map((r) => ({ account: account._id, marketplace: account.marketplace, sellerSku: r.sku, sellerSkuKey: skuKey(r.sku), title: r.productName || null, status: 'Pending', source: 'app' })),
+    listingsFor(template.marketplace, req.body.rows, account).map((r) => ({ account: account._id, marketplace: account.marketplace, sellerSku: r.sku, sellerSkuKey: skuKey(r.sku), title: r.productName || null, status: 'Pending', source: 'app' })),
   )
   res.status(201).json({ batch: serializeBatch(batch, { account, category, template }) })
 }
@@ -165,7 +165,7 @@ export async function remakeBatch(req, res) {
   const ctx = await loadContext({ templateId: b.template, accountId: b.account, categoryId: b.category }, { withFile: true })
   const saved = b.rows.map((r) => ({ sku: r.sku, productName: r.productName, price: r.price, mrp: r.mrp, images: [...r.images], extra: fromMap(r.extra), group: r.group || '' }))
   // A Meesho catalogue made before photo listings went to Flipkart only loses them here (and frees their SKUs on this account).
-  const rows = listingsFor(ctx.template.marketplace, saved)
+  const rows = listingsFor(ctx.template.marketplace, saved, ctx.account)
   const problems = checkRows(ctx.effective, ctx.sources, rows)
   if (problems.length) {
     return res.status(409).json({ error: { message: `Not remade: ${problems[0].message}` }, problems, duplicates: [] })
@@ -246,7 +246,7 @@ async function buildFilesFor(body, contexts) {
   for (const { account } of contexts) {
     const ctx = await loadContext({ templateId: body.templateId, categoryId: body.categoryId, accountId: account._id }, { withFile: true })
     try {
-      built.push({ ctx, file: await buildFile(ctx.effective, ctx.source.file, ctx.sources, listingsFor(ctx.template.marketplace, body.rows)) })
+      built.push({ ctx, file: await buildFile(ctx.effective, ctx.source.file, ctx.sources, listingsFor(ctx.template.marketplace, body.rows, ctx.account)) })
     } catch (err) {
       throw ApiError.badRequest(`${ctx.account.label}: ${err.message}`)
     }
@@ -258,7 +258,7 @@ async function buildFilesFor(body, contexts) {
 async function saveBatches(body, built, user) {
   const batches = []
   for (const { ctx: { template, account, category, source }, file } of built) {
-    const rows = listingsFor(template.marketplace, body.rows)
+    const rows = listingsFor(template.marketplace, body.rows, account)
     const batchCode = `NC-${await nextSequence('catalogue-batch', 3000)}`
     const batch = await CatalogueBatch.create({
       batchCode,

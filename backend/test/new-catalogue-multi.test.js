@@ -336,3 +336,36 @@ test('photo listings (the same colour again) go to Flipkart only; Meesho gets th
   assert.equal(await AccountCatalogue.countDocuments({ account: m1.id, sellerSkuKey: 'JAM WEAVE - BLUE 002' }), 0)
   assert.equal(await AccountCatalogue.countDocuments({ account: f1.id, sellerSkuKey: 'JAM WEAVE - BLUE 002' }), 1)
 })
+
+test('a Meesho account with photo listings switched on gets them in its file; the others keep the first listing only', async () => {
+  const { m1, m2, mt, cat } = await setup()
+  assert.equal(m1.meeshoPhotoListings, false) // off unless switched on
+  const on = await agent.patch(`/api/accounts/${m1.id}`).send({ meeshoPhotoListings: true })
+  assert.equal(on.status, 200, JSON.stringify(on.body))
+  assert.equal(on.body.account.meeshoPhotoListings, true)
+
+  // Maroon 001 (photos 1-2-3), Maroon 002 (photo 2 first), Maroon 003 (photo 3 first): the order the screen makes.
+  const base = meeshoRows()[0]
+  const p = [...base.images, base.images[0].replace(/\.(\w+)$/, '-3.$1')]
+  const rows = [
+    { ...base, sku: 'KOLAM - MAROON 001', productName: 'Maroon Kolam Saree', images: [...p] },
+    { ...base, sku: 'KOLAM - MAROON 002', productName: 'Maroon Kolam Saree', images: [p[1], p[0], p[2]] },
+    { ...base, sku: 'KOLAM - MAROON 003', productName: 'Maroon Kolam Saree', images: [p[2], p[0], p[1]] },
+  ].map((r, i) => ({ ...r, group: 'KOLAM', where: `design 1, colour ${i + 1}` }))
+  const made = await agent.post('/api/catalogue-builder/generate-multi').send({ categoryId: cat.id, groups: [{ templateId: mt.id, accountIds: [m1.id, m2.id], rows }] })
+  assert.equal(made.status, 201, JSON.stringify(made.body))
+  const by = Object.fromEntries(made.body.batches.map((b) => [b.account.id, b]))
+  assert.deepEqual(by[m1.id].rows.map((r) => r.sku), rows.map((r) => r.sku))
+  assert.deepEqual(by[m2.id].rows.map((r) => r.sku), ['KOLAM - MAROON 001'])
+  const files = await filesOf(made.body.batches)
+  const sheet = Object.entries(files[m1.id].parts).filter(([n]) => n.startsWith('xl/worksheets/')).map(([, x]) => x).join('')
+  for (const r of rows) assert.ok(sheet.includes(r.sku), r.sku)
+  // Each has its own photo first, and the word fixes still apply.
+  assert.ok(sheet.includes('Deep red Kolam Saree') && !/maroon/i.test(sheet.replace(/KOLAM - MAROON 00\d/g, '')))
+  assert.deepEqual(files[m1.id].rows.map((r) => r.images[0]), [p[0], p[1], p[2]])
+
+  // Remake keeps them while the switch is on.
+  const re = await agent.post(`/api/catalogue-builder/batches/${by[m1.id].id}/remake`)
+  assert.equal(re.status, 200, JSON.stringify(re.body))
+  assert.equal(re.body.batch.rows.length, 3)
+})
