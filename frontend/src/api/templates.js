@@ -56,3 +56,8 @@ export const meeshoWordsApi = {
   get: () => api.get('/settings/meesho-words').then((r) => r.data.words),
   save: (words) => api.put('/settings/meesho-words', { words }).then((r) => r.data.words),
 }
+
+export const blockedWordsApi = {
+  get: () => api.get('/settings/blocked-words').then((r) => r.data.words),
+  save: (words) => api.put('/settings/blocked-words', { words }).then((r) => r.data.words),
+}

@@ -15,7 +15,7 @@ import { sleep } from '../utils/format.js'
 const TABS = [
   ['profile', 'Profile & security', User],
   ['photos', 'Photo hosting', Cloud],
-  ['meesho-words', 'Words Meesho refuses', Ban],
+  ['meesho-words', 'Listing words', Ban],
   ['integrations', 'Marketplace integrations', PlugZap],
   ['duplicates', 'Duplicate rules', ScanSearch],
   ['images', 'Image processing', ImageIcon],

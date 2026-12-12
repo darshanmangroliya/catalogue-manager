@@ -664,6 +664,20 @@ export default function NewCatalogue() {
         </div>
       </div>
 
+      <details className="card mt-6 px-4 py-3 text-sm text-slate-700">
+        <summary className="cursor-pointer font-medium text-slate-900">Before you upload: a 1-minute check</summary>
+        <p className="mt-2 text-xs text-slate-500">The app already checks the words, prices, SKUs, Group ID and repeated photos. These are the things only you can see:</p>
+        <ol className="mt-2 list-decimal space-y-1 pl-5">
+          <li>Photos: your own, on a plain light background, at least 1000×1000, the saree filling most of the frame.</li>
+          <li>No text, logo, watermark, price or phone number on any photo, and no collage.</li>
+          <li>The colour you picked is the colour in the photo (“Red” must not be maroon in the photo).</li>
+          <li>The photo order is the same for every colour (front, pallu, border, blouse…).</li>
+          <li>Flipkart: each account’s template is a fresh download from Seller Hub, uploaded under the exact name the app gives the file.</li>
+          <li>Each file goes to its own account: the account name is in the file name and the zip folder.</li>
+          <li>Upload a few sarees first on a new account; send the rest once QC passes.</li>
+        </ol>
+      </details>
+
       {batches.length > 0 && (
         <div className="mt-10">
           <h2 className="mb-3 font-semibold text-slate-900">Catalogues made here</h2>

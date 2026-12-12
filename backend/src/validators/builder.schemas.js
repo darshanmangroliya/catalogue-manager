@@ -115,3 +115,8 @@ export const meeshoWordsSchema = z.object({
     )
     .max(200, 'At most 200 words'),
 })
+
+// Words never allowed in a listing's name or description (copies, fakes, other brands).
+export const blockedWordsSchema = z.object({
+  words: z.array(z.string().trim().min(1, 'Enter the word').max(60, 'Keep it under 60 characters')).max(500, 'At most 500 words'),
+})

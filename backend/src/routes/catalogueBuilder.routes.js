@@ -8,7 +8,7 @@ import * as builder from '../controllers/catalogueBuilder.controller.js'
 import * as photoHosting from '../controllers/photoHosting.controller.js'
 import * as flipkartFees from '../controllers/flipkartFees.controller.js'
 import * as meeshoWords from '../controllers/meeshoWords.controller.js'
-import { builderSchema, builderAllSchema, builderMultiSchema, cloudinarySchema, flipkartFeesSchema, meeshoWordsSchema } from '../validators/builder.schemas.js'
+import { builderSchema, builderAllSchema, builderMultiSchema, cloudinarySchema, flipkartFeesSchema, meeshoWordsSchema, blockedWordsSchema } from '../validators/builder.schemas.js'
 
 export const builderRouter = Router()
 builderRouter.use(requireAuth)
@@ -35,3 +35,5 @@ settingsRouter.get('/flipkart-fees', flipkartFees.get)
 settingsRouter.put('/flipkart-fees', validate({ body: flipkartFeesSchema }), flipkartFees.save)
 settingsRouter.get('/meesho-words', meeshoWords.get)
 settingsRouter.put('/meesho-words', validate({ body: meeshoWordsSchema }), meeshoWords.save)
+settingsRouter.get('/blocked-words', meeshoWords.getBlocked)
+settingsRouter.put('/blocked-words', validate({ body: blockedWordsSchema }), meeshoWords.saveBlocked)

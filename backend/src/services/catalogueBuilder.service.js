@@ -65,13 +65,33 @@ const partsOf = (c, v) => (c.multi ? v.split(MULTI_SEPARATOR).map((x) => x.trim(
 // Meesho file gets instead. The seller can change the list in Settings. Longer phrases are matched first, so
 // "navy blue" becomes "dark blue" (not "dark blue blue").
 // Seen on real Meesho QC reports: "navy" (Error), and "maroon" and "an" (brand warnings, which still made the rows
-// INVALID: "You can keep warning keywords except for brands / prohibited listings").
+// INVALID: "You can keep warning keywords except for brands / prohibited listings"). Also flagged for other sellers
+// as brand warnings: desi, real, chocolate, honey (github.com/pransu49/oms-sync pull 42).
 export const DEFAULT_MEESHO_WORDS = [
   { word: 'navy blue', instead: 'dark blue' },
   { word: 'navy', instead: 'dark blue' },
   { word: 'maroon', instead: 'deep red' },
   { word: 'an', instead: 'one' },
+  { word: 'desi', instead: 'traditional' },
+  { word: 'real', instead: 'genuine' },
+  { word: 'chocolate brown', instead: 'dark brown' },
+  { word: 'chocolate', instead: 'dark brown' },
+  { word: 'honey', instead: 'golden' },
 ]
+
+// Words never allowed in a listing's name or description on either platform: copies and fakes (counterfeit and
+// trademark rules), and well-known saree brands and designers, which only their owners may use.
+export const DEFAULT_BLOCKED_WORDS = [
+  'replica', 'first copy', '1st copy', 'master copy', 'copy of', 'dupe', 'fake', 'inspired by', 'look alike', 'lookalike',
+  'Sabyasachi', 'Manish Malhotra', 'Nalli', 'Pothys', 'Kalki', 'Biba', 'Fabindia', 'Manyavar', 'Mohey', 'Global Desi',
+  'Satya Paul', 'Ritu Kumar', 'Taneira', 'Kalamandir', 'Soch', 'Meena Bazaar',
+]
+
+/** The listed words found in a text (whole words, any case). */
+export function findWords(text, words = []) {
+  const t = String(text || '')
+  return words.filter((w) => str(w) && new RegExp(`(?<![\\p{L}\\p{N}])${escapeRe(str(w))}(?![\\p{L}\\p{N}])`, 'iu').test(t))
+}
 
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const sameCase = (found, to) => (found === found.toUpperCase() && found !== found.toLowerCase() ? to.toUpperCase() : found[0] === found[0].toUpperCase() && found[0] !== found[0].toLowerCase() ? to.charAt(0).toUpperCase() + to.slice(1) : to)
@@ -187,10 +207,13 @@ export function checkRows(template, sources, rows) {
     if (typeCol && slaCol && values.get(typeCol.header).toLowerCase() === 'express' && !['1', '2'].includes(values.get(slaCol.header))) {
       problems.push({ row: i, field: slaCol.header, source: slaCol.source, message: 'With Express, Procurement SLA is in hours: use 1 or 2 (hours).' })
     }
-    // Marketplaces refuse contact details and links in the name and description (buyers must order through them).
+    // Marketplaces refuse contact details and links in the name and description (buyers must order through them),
+    // and copies, fakes and other brands' names.
     for (const c of template.columns) {
       if (c.source !== 'row' || !(c.rowField === 'productName' || isDescriptionHeader(c.header))) continue
       const v = values.get(c.header) || ''
+      const blocked = findWords(v, sources.blockedWords || [])
+      if (blocked.length) problems.push({ row: i, field: c.header, source: 'row', message: `${c.header} has “${blocked.join('”, “')}”. ${template.marketplace} can block listings that name other brands or copies: take it out (Settings → Listing words).` })
       const found = CONTACT_PATTERNS.find(([re]) => re.test(v))
       if (found) problems.push({ row: i, field: c.header, source: 'row', message: `${c.header} has ${found[1]}. ${template.marketplace} does not allow contact details or links in listings: take it out.` })
     }

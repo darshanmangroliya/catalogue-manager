@@ -247,7 +247,7 @@ test('Meesho refuses "navy" (a brand name): its file gets "dark blue" instead, F
 
   // The list is in Settings: starts with the defaults, and can be changed.
   const { replaceWords } = await import('../src/services/catalogueBuilder.service.js')
-  assert.deepEqual((await agent.get('/api/settings/meesho-words')).body.words.map((w) => w.word), ['navy blue', 'navy', 'maroon', 'an'])
+  assert.deepEqual((await agent.get('/api/settings/meesho-words')).body.words.map((w) => w.word), ['navy blue', 'navy', 'maroon', 'an', 'desi', 'real', 'chocolate brown', 'chocolate', 'honey'])
   // As on Meesho's QC report: "maroon" and "an" also made the rows INVALID.
   const real = 'This maroon saree comes with an unstitched navy blue blouse piece. Banarasi weave.'
   assert.equal(replaceWords(real, (await agent.get('/api/settings/meesho-words')).body.words), 'This deep red saree comes with one unstitched dark blue blouse piece. Banarasi weave.')
@@ -256,6 +256,36 @@ test('Meesho refuses "navy" (a brand name): its file gets "dark blue" instead, F
   assert.equal(saved.status, 200, JSON.stringify(saved.body))
   assert.equal((await agent.put('/api/settings/meesho-words').send({ words: [{ word: '', instead: 'x' }] })).status, 400)
   assert.equal(replaceWords('Kolam design, kolamwork', saved.body.words), 'Rangoli design, kolamwork')
+})
+
+test('copies and other brands\' names are refused on both platforms; the list is in Settings', async () => {
+  const { m1, f1, mt, ft, cat } = await setup()
+  const withText = (rows, key, t) => rows.map((x) => ({ ...x, extra: { ...x.extra, [key]: t } }))
+  const check = async (t) => (await agent.post('/api/catalogue-builder/check-multi').send({ categoryId: cat.id, groups: [
+    { templateId: mt.id, accountIds: [m1.id], rows: withText(meeshoRows(), 'Product Description', t) },
+    { templateId: ft.id, accountIds: [f1.id], rows: withText(flipkartRows(), 'Description', t) },
+  ] })).body
+  for (const [t, word] of [['Sabyasachi inspired by bridal saree', 'Sabyasachi'], ['Replica of a designer saree', 'replica'], ['A FIRST COPY saree', 'first copy']]) {
+    const res = await check(t)
+    assert.equal(res.ok, false, t)
+    assert.ok(res.problems.some((p) => p.message.startsWith('Meesho') && p.message.toLowerCase().includes(word.toLowerCase())), JSON.stringify(res.problems))
+  }
+  // Flipkart's real file has a Description column (the test template has none): the same check runs there.
+  const { checkRows, DEFAULT_BLOCKED_WORDS } = await import('../src/services/catalogueBuilder.service.js')
+  const fk = { marketplace: 'Flipkart', columns: [{ header: 'Description', source: 'row', options: [], required: false }] }
+  const fkProblems = checkRows(fk, { blockedWords: DEFAULT_BLOCKED_WORDS }, [{ sku: 'X1', extra: { Description: 'Manish Malhotra style lookalike saree' } }])
+  assert.ok(fkProblems.some((p) => p.message.includes('Flipkart can block') && p.message.includes('Manish Malhotra') && p.message.includes('lookalike')), JSON.stringify(fkProblems))
+  // Whole words only: "copyright" and "fakeer" are not "copy of" / "fake".
+  assert.equal((await check('Soft silk saree with zari border, fakeer motif.')).ok, true)
+
+  const list = (await agent.get('/api/settings/blocked-words')).body.words
+  assert.ok(list.includes('replica') && list.includes('Sabyasachi'))
+  const saved = await agent.put('/api/settings/blocked-words').send({ words: ['Kolam'] })
+  assert.equal(saved.status, 200, JSON.stringify(saved.body))
+  assert.deepEqual(saved.body.words, ['Kolam'])
+  assert.equal((await check('Replica saree')).ok, true)
+  assert.equal((await check('Kolam saree')).ok, false)
+  assert.equal((await agent.put('/api/settings/blocked-words').send({ words: [''] })).status, 400)
 })
 
 test('contact details and links in a name or description are refused before any file is made', async () => {

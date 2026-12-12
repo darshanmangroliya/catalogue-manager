@@ -3,11 +3,20 @@ import { Plus, Trash2 } from 'lucide-react'
 import Spinner from './ui/Spinner.jsx'
 import { useToast } from '../context/ToastContext.jsx'
 import { apiError } from '../api/client.js'
-import { meeshoWordsApi } from '../api/templates.js'
+import { blockedWordsApi, meeshoWordsApi } from '../api/templates.js'
 
 // Words Meesho's QC refuses in the product name and description ("Error keywords", e.g. brand names like
 // "navy"). The Meesho file gets the word on the right instead; what you typed, and Flipkart's file, stay as they are.
 export default function MeeshoWordsSettings() {
+  return (
+    <div className="space-y-10">
+      <ReplaceWords />
+      <BlockedWords />
+    </div>
+  )
+}
+
+function ReplaceWords() {
   const toast = useToast()
   const [words, setWords] = useState(null)
   const [saving, setSaving] = useState(false)
@@ -51,6 +60,59 @@ export default function MeeshoWordsSettings() {
         <button type="button" className="btn-primary" onClick={save} disabled={saving}>{saving && <Spinner className="h-4 w-4 text-white" />} Save</button>
       </div>
       <p className="mt-3 text-xs text-slate-500">Longer phrases go first, so “navy blue” becomes “dark blue”, not “dark blue blue”. Only whole words count: “Navy” and “NAVY” are replaced, “navyblue” is not.</p>
+    </div>
+  )
+}
+
+// Copies and other brands' names: both Meesho and Flipkart can block a listing (or the account) for them.
+// Nothing is made while a name or description has one; the seller takes it out.
+function BlockedWords() {
+  const toast = useToast()
+  const [words, setWords] = useState(null)
+  const [adding, setAdding] = useState('')
+  const [saving, setSaving] = useState(false)
+
+  useEffect(() => { blockedWordsApi.get().then(setWords).catch(() => setWords([])) }, [])
+
+  const save = async (next) => {
+    setSaving(true)
+    try {
+      setWords(await blockedWordsApi.save(next))
+      toast('Saved. Checked on every New Catalogue from now on.')
+    } catch (err) {
+      toast(apiError(err).message, 'error', 'Not saved')
+    } finally {
+      setSaving(false)
+    }
+  }
+  const add = () => {
+    const w = adding.trim()
+    if (!w || words.some((x) => x.toLowerCase() === w.toLowerCase())) return setAdding('')
+    setAdding('')
+    save([...words, w])
+  }
+
+  if (!words) return <Spinner className="h-5 w-5" />
+  return (
+    <div>
+      <h2 className="font-semibold text-slate-900">Words never allowed (both platforms)</h2>
+      <p className="mb-4 text-sm text-slate-500">
+        Meesho and Flipkart block listings, and can block the account, when a saree claims to be a copy (“replica”, “first copy”, “inspired by”)
+        or names another brand or designer. If a product name or description has one of these words, nothing is made until you take it out.
+        Whole words only, any capitals.
+      </p>
+      <div className="flex flex-wrap gap-2">
+        {words.map((w) => (
+          <span key={w} className="inline-flex items-center gap-1 rounded-full bg-slate-100 py-1 pl-3 pr-1 text-sm text-slate-700">
+            {w}
+            <button type="button" className="rounded-full p-1 text-slate-400 hover:text-red-600" disabled={saving} onClick={() => save(words.filter((x) => x !== w))} aria-label={`Remove ${w}`}><Trash2 className="h-3.5 w-3.5" /></button>
+          </span>
+        ))}
+      </div>
+      <div className="mt-3 flex gap-2">
+        <input className="input max-w-xs" value={adding} onChange={(e) => setAdding(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} placeholder="Add a word or brand" />
+        <button type="button" className="btn-secondary" onClick={add} disabled={saving || !adding.trim()}><Plus className="h-4 w-4" /> Add</button>
+      </div>
     </div>
   )
 }
