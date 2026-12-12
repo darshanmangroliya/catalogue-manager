@@ -210,3 +210,30 @@ test('a file Flipkart refused can be remade for that account alone, with its new
   assert.equal(blocked.status, 409)
   assert.match(blocked.body.error.message, /Brand/)
 })
+
+test('Flipkart Group ID: listings of one design that repeat a colour are split so no group has a colour twice', async () => {
+  const { variantGroups } = await import('../src/services/catalogueBuilder.service.js')
+  const r = (sku, Color, group = 'DOT - MAROON 002') => ({ sku, extra: { Color }, group })
+  // As Flipkart refused it: 4 photo listings of each colour, all in one group.
+  const rows = ['MAROON', 'BLACK'].flatMap((c) => ['002', '003', '004'].map((n) => r(`DOT - ${c} ${n}`, c[0] + c.slice(1).toLowerCase())))
+  assert.deepEqual(variantGroups(rows).map((x) => x.group), [
+    'DOT - MAROON 002', 'DOT - MAROON 003', 'DOT - MAROON 004',
+    'DOT - MAROON 002', 'DOT - MAROON 003', 'DOT - MAROON 004',
+  ])
+  // A colour with an extra listing that no other colour has: that listing stands alone, with no Group ID.
+  assert.deepEqual(variantGroups([r('A1', 'Red'), r('A2', 'Red'), r('B1', 'Blue')]).map((x) => x.group), ['A1', '', 'A1'])
+  // Groups whose colours all differ, and rows without a group, are left exactly as they were.
+  const fine = [r('A1', 'Red', 'A1'), r('B1', 'Blue', 'A1'), r('C1', 'Red', '')]
+  assert.deepEqual(variantGroups(fine), fine)
+})
+
+test('Meesho refuses "navy" in the name or description: Save says so and makes nothing', async () => {
+  const { m1, mt, cat } = await setup()
+  const rows = meeshoRows().map((x) => ({ ...x, extra: { ...x.extra, 'Product Description': 'Maroon saree with a navy blue blouse piece.' } }))
+  const res = await agent.post('/api/catalogue-builder/check-multi').send({ categoryId: cat.id, groups: [{ templateId: mt.id, accountIds: [m1.id], rows }] })
+  assert.equal(res.body.ok, false)
+  assert.ok(res.body.problems.some((p) => /Meesho refuses the word “navy” in Product Description/.test(p.message)), JSON.stringify(res.body.problems))
+  // "dark blue" is fine.
+  const ok = meeshoRows().map((x) => ({ ...x, extra: { ...x.extra, 'Product Description': 'Maroon saree with a dark blue blouse piece.' } }))
+  assert.equal((await agent.post('/api/catalogue-builder/check-multi').send({ categoryId: cat.id, groups: [{ templateId: mt.id, accountIds: [m1.id], rows: ok }] })).body.ok, true)
+})

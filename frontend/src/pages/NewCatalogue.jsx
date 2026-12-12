@@ -41,7 +41,7 @@ function PlatformField({ field, extra, onExtra, price, colourName, many }) {
       <label className="label">{c.hasFormula ? `${c.header} (₹)` : c.header}{c.required && <span className="text-red-500"> *</span>}</label>
       {description ? (
         <>
-          <FieldInput column={c} value={value} onChange={set} placeholder={`Write it for colour 1, e.g. “${colourName || 'Navy Blue'} saree with …”`} />
+          <FieldInput column={c} value={value} onChange={set} placeholder={`Write it for colour 1, e.g. “${colourName || 'Maroon'} saree with …”`} />
           {field.links.length > 1 && <p className="mt-1 text-xs text-slate-500">Goes into {field.links.map((l) => `${l.platform}'s ${l.column.header}`).join(' and ')}.</p>}
           {many && <p className="mt-1 text-xs text-slate-500">Write it for colour 1. Each other colour gets the same text with its own saree and blouse colour names in place of colour 1's.</p>}
         </>

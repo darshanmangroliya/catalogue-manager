@@ -59,6 +59,37 @@ export const GROUP_HEADERS = ['group id']
 export const MULTI_SEPARATOR = '::'
 const partsOf = (c, v) => (c.multi ? v.split(MULTI_SEPARATOR).map((x) => x.trim()).filter(Boolean) : [v])
 
+// Words Meesho's QC marks as "Error keywords" in the product name or description, with what to write instead.
+export const MEESHO_ERROR_WORDS = [['navy', '“dark blue”']]
+
+/**
+ * Flipkart shows listings that share a Group ID as one product with colour choices, so no two of them may have the
+ * same colour ("Grouping Failed. This product has matching variant attributes"). Listings of one design that repeat
+ * a colour (e.g. "Make photo listings": 002, 003 … of the same colour) are split into groups by their place among
+ * that colour's listings: every colour's 1st listing is one group, every colour's 2nd listing the next, and so on,
+ * each named after its first SKU. A listing left alone in its group gets no Group ID. Groups whose colours are all
+ * different are left as they are.
+ */
+export function variantGroups(rows) {
+  const colourOf = (r) => Object.entries(r.extra || {}).filter(([k]) => /^colou?r$/i.test(k)).map(([, v]) => str(v).toLowerCase()).join('|')
+  const byGroup = new Map()
+  rows.forEach((r, i) => { if (str(r.group)) byGroup.set(str(r.group), [...(byGroup.get(str(r.group)) || []), i]) })
+  const out = rows.map((r) => ({ ...r }))
+  for (const idxs of byGroup.values()) {
+    const colours = idxs.map((i) => colourOf(rows[i]))
+    if (new Set(colours).size === colours.length) continue
+    const seen = new Map()
+    const sets = []
+    idxs.forEach((i, k) => {
+      const n = seen.get(colours[k]) || 0
+      seen.set(colours[k], n + 1)
+      ;(sets[n] ||= []).push(i)
+    })
+    for (const set of sets) for (const i of set) out[i].group = set.length > 1 ? str(rows[set[0]].sku) : ''
+  }
+  return out
+}
+
 /** Checks the merged values of every row against the template: compulsory fields and dropdown values. */
 export function checkRows(template, sources, rows) {
   const problems = []
@@ -105,6 +136,18 @@ export function checkRows(template, sources, rows) {
     const slaCol = template.columns.find((c) => /^procurement sla/i.test(c.header))
     if (typeCol && slaCol && values.get(typeCol.header).toLowerCase() === 'express' && !['1', '2'].includes(values.get(slaCol.header))) {
       problems.push({ row: i, field: slaCol.header, source: slaCol.source, message: 'With Express, Procurement SLA is in hours: use 1 or 2 (hours).' })
+    }
+    // Meesho refuses some words in the name and description as "Error keywords" (brand names): say so before
+    // the file is made, with another way to write it.
+    if (template.marketplace === 'Meesho') {
+      for (const c of template.columns) {
+        if (c.source !== 'row' || !(c.rowField === 'productName' || isDescriptionHeader(c.header))) continue
+        for (const [word, instead] of MEESHO_ERROR_WORDS) {
+          if (new RegExp(`(?<![\\p{L}])${word}(?![\\p{L}])`, 'iu').test(values.get(c.header) || '')) {
+            problems.push({ row: i, field: c.header, source: 'row', message: `Meesho refuses the word “${word}” in ${c.header} (it is a brand name). Write ${instead} instead.` })
+          }
+        }
+      }
     }
     const price = Number(row.price)
     const mrp = Number(row.mrp)
@@ -248,7 +291,7 @@ export async function buildFile(template, fileBuffer, sources, rows) {
     throw new Error(`This template takes at most ${template.lastDataRow - template.firstDataRow + 1} sarees at a time.`)
   }
   const cells = new Map()
-  rows.forEach((row, i) => {
+  variantGroups(rows).forEach((row, i) => {
     const r = template.firstDataRow + i
     const values = valuesFor(template, sources, row)
     const byCol = new Map()
