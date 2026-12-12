@@ -64,7 +64,14 @@ const partsOf = (c, v) => (c.multi ? v.split(MULTI_SEPARATOR).map((x) => x.trim(
 // Words Meesho's QC refuses as "Error keywords" in the product name or description (brand names), with what the
 // Meesho file gets instead. The seller can change the list in Settings. Longer phrases are matched first, so
 // "navy blue" becomes "dark blue" (not "dark blue blue").
-export const DEFAULT_MEESHO_WORDS = [{ word: 'navy blue', instead: 'dark blue' }, { word: 'navy', instead: 'dark blue' }]
+// Seen on real Meesho QC reports: "navy" (Error), and "maroon" and "an" (brand warnings, which still made the rows
+// INVALID: "You can keep warning keywords except for brands / prohibited listings").
+export const DEFAULT_MEESHO_WORDS = [
+  { word: 'navy blue', instead: 'dark blue' },
+  { word: 'navy', instead: 'dark blue' },
+  { word: 'maroon', instead: 'deep red' },
+  { word: 'an', instead: 'one' },
+]
 
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const sameCase = (found, to) => (found === found.toUpperCase() && found !== found.toLowerCase() ? to.toUpperCase() : found[0] === found[0].toUpperCase() && found[0] !== found[0].toLowerCase() ? to.charAt(0).toUpperCase() + to.slice(1) : to)

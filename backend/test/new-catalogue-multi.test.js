@@ -238,7 +238,7 @@ test('Meesho refuses "navy" (a brand name): its file gets "dark blue" instead, F
   assert.equal(made.status, 201, JSON.stringify(made.body))
   const files = await filesOf(made.body.batches)
   const sheetText = (id) => Object.entries(files[id].parts).filter(([n]) => n.startsWith('xl/worksheets/')).map(([, x]) => x).join('')
-  assert.ok(sheetText(m1.id).includes('Maroon saree with a dark blue blouse piece. Dark blue border.'))
+  assert.ok(sheetText(m1.id).includes('Deep red saree with a dark blue blouse piece. Dark blue border.'))
   assert.ok(sheetText(m1.id).includes('Dark blue Kolam Saree'))
   assert.ok(!/navy/i.test(sheetText(m1.id)))
   assert.equal(files[f1.id].rows[0].extra.Description, text) // Flipkart's sarees are untouched
@@ -246,10 +246,14 @@ test('Meesho refuses "navy" (a brand name): its file gets "dark blue" instead, F
   assert.equal(files[m1.id].rows[0].extra['Product Description'], text)
 
   // The list is in Settings: starts with the defaults, and can be changed.
-  assert.deepEqual((await agent.get('/api/settings/meesho-words')).body.words.map((w) => w.word), ['navy blue', 'navy'])
+  const { replaceWords } = await import('../src/services/catalogueBuilder.service.js')
+  assert.deepEqual((await agent.get('/api/settings/meesho-words')).body.words.map((w) => w.word), ['navy blue', 'navy', 'maroon', 'an'])
+  // As on Meesho's QC report: "maroon" and "an" also made the rows INVALID.
+  const real = 'This maroon saree comes with an unstitched navy blue blouse piece. Banarasi weave.'
+  assert.equal(replaceWords(real, (await agent.get('/api/settings/meesho-words')).body.words), 'This deep red saree comes with one unstitched dark blue blouse piece. Banarasi weave.')
+  assert.equal(replaceWords('Maroon Kolam Saree', (await agent.get('/api/settings/meesho-words')).body.words), 'Deep red Kolam Saree')
   const saved = await agent.put('/api/settings/meesho-words').send({ words: [{ word: 'Kolam', instead: 'rangoli' }] })
   assert.equal(saved.status, 200, JSON.stringify(saved.body))
   assert.equal((await agent.put('/api/settings/meesho-words').send({ words: [{ word: '', instead: 'x' }] })).status, 400)
-  const { replaceWords } = await import('../src/services/catalogueBuilder.service.js')
   assert.equal(replaceWords('Kolam design, kolamwork', saved.body.words), 'Rangoli design, kolamwork')
 })
