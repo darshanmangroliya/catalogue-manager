@@ -406,15 +406,20 @@ export default function NewCatalogue() {
   // Flipkart refused a file ("Feed is already present"): after a new template is uploaded for the account,
   // the same catalogue is made again from its saved sarees, for that account only.
   const [remaking, setRemaking] = useState(null)
-  const remakeBatch = async (b) => {
+  // A field the template now asks for that the saved sarees don't have (Meesho's Return Discount): typed once here.
+  const [remakeAsk, setRemakeAsk] = useState(null) // { id, fields, values }
+  const remakeBatch = async (b, fill) => {
     setRemaking(b.id)
     try {
-      const nb = await builderApi.remakeBatch(b.id)
+      const nb = await builderApi.remakeBatch(b.id, fill ? { fill } : {})
+      setRemakeAsk(null)
       toast(`${nb.batchCode} remade for ${nb.account.label}${nb.downloadName ? ` as ${nb.downloadName}` : ''}. Downloading…`, 'success')
       download(builderApi.batchFileUrl(nb.id))
       loadBatches()
     } catch (err) {
-      toast(apiError(err).message, 'error', 'Not remade')
+      const ask = err.response?.data?.ask
+      if (ask?.length) setRemakeAsk({ id: b.id, fields: ask, values: Object.fromEntries(ask.map((f) => [f, ''])) })
+      else toast(apiError(err).message, 'error', 'Not remade')
     } finally {
       setRemaking(null)
     }
@@ -791,6 +796,21 @@ export default function NewCatalogue() {
                   <p className="truncate text-xs text-slate-500">{b.rows.length} saree{b.rows.length === 1 ? '' : 's'}: {b.rows.map((r) => r.sku).join(', ')} · {new Date(b.createdAt).toLocaleString()}</p>
                   {b.downloadName && b.downloadName !== b.fileName && (
                     <p className="truncate text-xs text-slate-500">Downloads as <span className="font-medium">{b.downloadName}</span>. Upload it to Flipkart under this exact name.</p>
+                  )}
+                  {remakeAsk?.id === b.id && (
+                    <form className="mt-2 flex flex-wrap items-end gap-2 rounded-lg bg-amber-50 p-2 text-xs text-amber-900"
+                      onSubmit={(e) => { e.preventDefault(); remakeBatch(b, remakeAsk.values) }}>
+                      <p className="w-full">The new {b.marketplace} template asks for this, and these sarees don't have it yet. Type it once for all {b.rows.length}:</p>
+                      {remakeAsk.fields.map((f) => (
+                        <label key={f} className="flex flex-col gap-1">
+                          <span className="font-medium">{f}</span>
+                          <input className="input w-40" inputMode="decimal" required autoFocus placeholder="e.g. 22" value={remakeAsk.values[f]}
+                            onChange={(e) => setRemakeAsk((x) => ({ ...x, values: { ...x.values, [f]: e.target.value } }))} />
+                        </label>
+                      ))}
+                      <button className="btn-primary px-3 py-2" disabled={remaking !== null}>{remaking === b.id && <Spinner className="h-4 w-4 text-white" />} Remake</button>
+                      <button type="button" className="btn-ghost px-2 py-2" onClick={() => setRemakeAsk(null)}>Cancel</button>
+                    </form>
                   )}
                 </div>
                 <div className="flex gap-2">

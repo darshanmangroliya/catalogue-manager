@@ -330,7 +330,12 @@ test('photo listings (the same colour again) go to Flipkart only; Meesho gets th
   old.rows.push({ ...old.rows[0].toObject(), sku: 'JAM WEAVE - BLUE 002', skuKey: 'JAM WEAVE - BLUE 002' })
   await old.save()
   await AccountCatalogue.create({ account: m1.id, marketplace: 'Meesho', sellerSku: 'JAM WEAVE - BLUE 002', sellerSkuKey: 'JAM WEAVE - BLUE 002', source: 'app', status: 'Pending' })
-  const re = await agent.post(`/api/catalogue-builder/batches/${by.Meesho.id}/remake`)
+  // Remake never drops them unasked: it says to switch photo listings on for the account.
+  const refused = await agent.post(`/api/catalogue-builder/batches/${by.Meesho.id}/remake`)
+  assert.equal(refused.status, 409)
+  assert.equal(refused.body.error.code, 'PHOTO_LISTINGS')
+  assert.equal((await CatalogueBatch.findById(by.Meesho.id)).rows.length, 3)
+  const re = await agent.post(`/api/catalogue-builder/batches/${by.Meesho.id}/remake`).send({ dropPhotoListings: true })
   assert.equal(re.status, 200, JSON.stringify(re.body))
   assert.deepEqual(re.body.batch.rows.map((r) => r.sku), [SKUS[0], SKUS[1]])
   assert.equal(await AccountCatalogue.countDocuments({ account: m1.id, sellerSkuKey: 'JAM WEAVE - BLUE 002' }), 0)
@@ -394,4 +399,26 @@ test('a Flipkart template file already used blocks the next catalogue for that a
   const wrong = await agent.post('/api/templates?marketplace=Meesho').attach('file', await flipkartTemplate(), 'C_sari_x.xls')
   assert.equal(wrong.status, 400)
   assert.match(wrong.body.error.message, /not a Meesho one/)
+})
+
+test('Remake with Meesho\'s newer template asks once for the Return Discount and keeps it', async () => {
+  const { m1, mt, cat } = await setup()
+  const made = await agent.post('/api/catalogue-builder/generate-multi').send({ categoryId: cat.id, groups: [{ templateId: mt.id, accountIds: [m1.id], rows: meeshoRows() }] })
+  assert.equal(made.status, 201, JSON.stringify(made.body))
+  const id = made.body.batches[0].id
+  // Meesho's new file (Return Discount instead of Returns Price) replaces the template; settings are kept.
+  const up = await agent.post('/api/templates?marketplace=Meesho').attach('file', await meeshoTemplate({ returnDiscount: true }), 'Sarees-10003-MeeshoTemplate.xlsx')
+  assert.equal(up.status, 200, JSON.stringify(up.body))
+  const h = 'Wrong/Defective Return Discount(₹)'
+  const asked = await agent.post(`/api/catalogue-builder/batches/${id}/remake`)
+  assert.equal(asked.status, 409)
+  assert.deepEqual(asked.body.ask, [h])
+  const re = await agent.post(`/api/catalogue-builder/batches/${id}/remake`).send({ fill: { [h]: '22' } })
+  assert.equal(re.status, 200, JSON.stringify(re.body))
+  assert.ok(re.body.batch.rows.every((r) => r.extra[h] === '22'))
+  const files = await filesOf([re.body.batch])
+  const sheet = Object.entries(files[m1.id].parts).filter(([n]) => n.startsWith('xl/worksheets/')).map(([, x]) => x).join('')
+  assert.match(sheet, /<c r="G5"[^>]*>(<is><t>22<\/t><\/is>|<v>22<\/v>)/)
+  // Kept with the catalogue: the next Remake doesn't ask again.
+  assert.equal((await agent.post(`/api/catalogue-builder/batches/${id}/remake`)).status, 200)
 })

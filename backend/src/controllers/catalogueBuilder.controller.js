@@ -8,7 +8,7 @@ import { nextSequence } from '../models/Counter.js'
 import ApiError from '../utils/ApiError.js'
 import { fromMap, toMap } from '../utils/mapKeys.js'
 import JSZip from 'jszip'
-import { buildFile, checkRows, findDuplicates, listingsFor, skuKey } from '../services/catalogueBuilder.service.js'
+import { buildFile, checkRows, findDuplicates, isReturnDiscount, listingsFor, skuKey } from '../services/catalogueBuilder.service.js'
 import { hostImage } from '../services/imageHosting.service.js'
 import { loadBlockedWords, loadMeeshoWords } from './meeshoWords.controller.js'
 
@@ -163,12 +163,31 @@ export async function remakeBatch(req, res) {
   const b = await CatalogueBatch.findById(req.params.id)
   if (!b) throw ApiError.notFound('Catalogue not found.')
   const ctx = await loadContext({ templateId: b.template, accountId: b.account, categoryId: b.category }, { withFile: true })
-  const saved = b.rows.map((r) => ({ sku: r.sku, productName: r.productName, price: r.price, mrp: r.mrp, images: [...r.images], extra: fromMap(r.extra), group: r.group || '' }))
-  // A Meesho catalogue made before photo listings went to Flipkart only loses them here (and frees their SKUs on this account).
+  // body.fill: { [field]: value } for a field the template now asks for and the saved sarees don't have
+  // (e.g. Meesho's newer "Wrong/Defective Return Discount(₹)"): given to every saree that has it empty, and kept.
+  const fill = Object.fromEntries(Object.entries(req.body?.fill || {}).map(([k, v]) => [String(k), String(v ?? '').trim()]).filter(([, v]) => v))
+  const saved = b.rows.map((r) => {
+    const extra = fromMap(r.extra)
+    for (const [k, v] of Object.entries(fill)) if (!String(extra[k] ?? '').trim()) extra[k] = v
+    return { sku: r.sku, productName: r.productName, price: r.price, mrp: r.mrp, images: [...r.images], extra, group: r.group || '' }
+  })
   const rows = listingsFor(ctx.template.marketplace, saved, ctx.account)
+  // A Meesho catalogue holding photo listings (002, 003 … of a colour) keeps them only while photo listings are on
+  // for the account: never drop them without being asked.
+  if (rows.length < saved.length && !req.body?.dropPhotoListings) {
+    const n = saved.length - rows.length
+    return res.status(409).json({
+      error: { message: `Not remade: ${b.batchCode} has ${n} photo listing${n === 1 ? '' : 's'}, and Meesho gets them only when “Photo listings” is on for ${ctx.account.label}. Switch it on in Seller Accounts (edit the account), then press Remake again.`, code: 'PHOTO_LISTINGS' },
+      problems: [],
+      duplicates: [],
+    })
+  }
   const problems = checkRows(ctx.effective, ctx.sources, rows)
   if (problems.length) {
-    return res.status(409).json({ error: { message: `Not remade: ${problems[0].message}` }, problems, duplicates: [] })
+    // Fields every saree is missing that can be typed once for all of them (the Return Discount).
+    const ask = [...new Set(problems.filter((p) => p.source === 'row' && isReturnDiscount(p.field)).map((p) => p.field))]
+    const only = ask.length && problems.every((p) => ask.includes(p.field))
+    return res.status(409).json({ error: { message: `Not remade: ${problems[0].message}` }, problems, duplicates: [], ask: only ? ask : [] })
   }
   try {
     b.file = await buildFile(ctx.effective, ctx.source.file, ctx.sources, rows)
@@ -177,6 +196,10 @@ export async function remakeBatch(req, res) {
   }
   b.downloadName = marketplaceFileName(ctx.template.marketplace, ctx.source.fileName, null)
   const dropped = saved.filter((r) => !rows.includes(r)).map((r) => skuKey(r.sku))
+  if (Object.keys(fill).length) {
+    // Keep the typed values with the catalogue, so the next Remake doesn't ask again.
+    b.rows = b.rows.map((r, i) => ({ ...r.toObject(), extra: toMap(saved[i].extra) }))
+  }
   if (dropped.length) {
     b.rows = b.rows.filter((r) => !dropped.includes(r.skuKey))
     await AccountCatalogue.deleteMany({ account: b.account, source: 'app', catalogue: null, sellerSkuKey: { $in: dropped } })
