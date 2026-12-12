@@ -53,17 +53,24 @@ export async function create(req, res) {
   await assertSellerIdFree(data.marketplace, data.sellerId)
 
   // Next free number for this marketplace: Flipkart Account 1, 2, 3...
-  const last = await SellerAccount.findOne({ marketplace: data.marketplace }).sort({ accountNumber: -1 })
-  const accountNumber = (last?.accountNumber || 0) + 1
-
-  const account = await SellerAccount.create({
-    ...data,
-    accountNumber,
-    label: data.storeName,
-    connection: 'csv_only',
-    createdBy: req.user._id,
-  })
-  res.status(201).json({ account: account.toPublic() })
+  // Two accounts added at the same moment can both pick the same number; the unique index refuses the
+  // second one, so it picks again. Any other clash (such as the same seller ID) is reported as usual.
+  for (let attempt = 1; ; attempt++) {
+    const last = await SellerAccount.findOne({ marketplace: data.marketplace }).sort({ accountNumber: -1 })
+    const accountNumber = (last?.accountNumber || 0) + 1
+    try {
+      const account = await SellerAccount.create({
+        ...data,
+        accountNumber,
+        label: data.storeName,
+        connection: 'csv_only',
+        createdBy: req.user._id,
+      })
+      return res.status(201).json({ account: account.toPublic() })
+    } catch (err) {
+      if (err?.code !== 11000 || !err.keyPattern?.accountNumber || attempt >= 10) throw err
+    }
+  }
 }
 
 // PATCH /api/accounts/:id

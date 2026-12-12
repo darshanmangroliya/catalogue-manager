@@ -38,6 +38,15 @@ test('creates accounts with per-marketplace labels and unique IDs', async () => 
   assert.equal((await agent.get('/api/accounts?q=silk')).body.accounts.length, 1)
 })
 
+test('accounts added at the same moment each get their own number', async () => {
+  await mongoose.model('SellerAccount').init() // the unique index on the number must exist for this check
+  const add = (n) => agent.post('/api/accounts').send({ ...ms, sellerId: `MS-SUP-${n}`, storeName: `Store ${n}` })
+  const results = await Promise.all([1, 2, 3, 4, 5].map(add))
+  for (const r of results) assert.equal(r.status, 201, JSON.stringify(r.body))
+  const numbers = results.map((r) => r.body.account.accountNumber).sort((a, b) => a - b)
+  assert.deepEqual(numbers, [1, 2, 3, 4, 5])
+})
+
 test('rejects the same seller ID twice on one marketplace (any letter case)', async () => {
   await agent.post('/api/accounts').send(fk)
   const res = await agent.post('/api/accounts').send({ ...fk, sellerId: fk.sellerId.toLowerCase() })
