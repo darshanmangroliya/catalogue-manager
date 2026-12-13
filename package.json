@@ -21,6 +21,11 @@
     "clear:demo-data": "npm run clear:demo-data -w backend",
     "photos:move-to-cloud": "npm run photos:move-to-cloud -w backend"
   },
+  "config": {
+    "mongodbMemoryServer": {
+      "disablePostinstall": "1"
+    }
+  },
   "devDependencies": {
     "concurrently": "^10.1.0"
   },
