@@ -499,7 +499,7 @@ export default function NewCatalogue() {
           {activeAccounts.length ? (
             <div className="grid gap-3 md:grid-cols-2">
               {PLATFORMS.map((m) => (
-                <div key={m} className={`rounded-xl border p-3 ${m === 'Flipkart' ? 'border-blue-100 bg-blue-50/30' : 'border-fuchsia-100 bg-fuchsia-50/30'}`}>
+                <div key={m} className={`rounded-md border p-3 ${m === 'Flipkart' ? 'border-blue-100 bg-blue-50/30' : 'border-fuchsia-100 bg-fuchsia-50/30'}`}>
                   <p className="mb-2"><MarketplaceTag marketplace={m} /></p>
                   {accountsOf(m).length ? (
                     <div className="flex flex-wrap gap-2">
@@ -584,12 +584,12 @@ export default function NewCatalogue() {
         <h2 className="font-semibold text-slate-900">3. Sarees <span className="font-normal text-slate-500">({designs.length} design{designs.length === 1 ? '' : 's'}, {countSarees(designs)} saree{countSarees(designs) === 1 ? '' : 's'})</span></h2>
         <div className="flex items-center gap-3">
           {usedTemplates.length > 0 && <span className="text-xs text-slate-500">Up to {Math.min(...usedTemplates.map((t) => t.maxRows))} per file</span>}
-          <button className="inline-flex items-center gap-1.5 rounded-lg border-2 border-red-300 bg-red-50 px-3 py-1.5 text-sm font-semibold text-red-700 shadow-sm transition hover:border-red-500 hover:bg-red-100" onClick={() => setClearing(true)}><Eraser className="h-4 w-4" /> Clear form</button>
+          <button className="inline-flex items-center gap-1.5 rounded-lg border-2 border-red-300 bg-red-50 px-3 py-1.5 text-sm font-semibold text-red-700 transition hover:border-red-500 hover:bg-red-100" onClick={() => setClearing(true)}><Eraser className="h-4 w-4" /> Clear form</button>
         </div>
       </div>
 
       {result?.warnings?.length > 0 && (
-        <div className="mb-4 flex gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+        <div className="mb-4 flex gap-3 rounded-md border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
           <AlertTriangle className="h-5 w-5 shrink-0" />
           <div>
             <p className="font-semibold">{result.warnings.length} photo listing{result.warnings.length === 1 ? '' : 's'} may be refused as the same product</p>
@@ -603,7 +603,7 @@ export default function NewCatalogue() {
         </div>
       )}
       {blocked && (
-        <div className="mb-4 flex gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+        <div className="mb-4 flex gap-3 rounded-md border border-red-200 bg-red-50 p-4 text-sm text-red-800">
           <AlertTriangle className="h-5 w-5 shrink-0" />
           <div>
             <p className="font-semibold">Nothing was made for any account{both ? ', on Meesho or Flipkart' : ''}.</p>
@@ -639,7 +639,7 @@ export default function NewCatalogue() {
                 )}
               </div>
 
-              <p className="mb-2 text-xs font-medium tracking-wide text-slate-500 uppercase">{both ? 'Same for Meesho and Flipkart, and every colour' : 'Same for every colour'}</p>
+              <p className="mb-2 text-sm font-semibold text-slate-600">{both ? 'Same for Meesho and Flipkart, and every colour' : 'Same for every colour'}</p>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 {askName && <div className="sm:col-span-2 lg:col-span-4"><label className="label">Product name {hasF && hasM && <span className="font-normal text-slate-400">(Meesho uses it; Flipkart writes its own title)</span>}</label><input className="input" value={dz.productName} onChange={(e) => setDesign(d, { productName: e.target.value })} placeholder="e.g. Royal Peacock Motif & Floral Border Saree" />
                   {many && <p className="mt-1 text-xs text-slate-500">If it names colour 1's colour, each other colour gets its own colour name here too.</p>}</div>}
@@ -653,14 +653,14 @@ export default function NewCatalogue() {
               </div>
               {both && (
                 <div className="mt-4 grid gap-3 md:grid-cols-2">
-                  <div className="rounded-xl border border-fuchsia-100 bg-fuchsia-50/30 p-3">
+                  <div className="rounded-md border border-fuchsia-100 bg-fuchsia-50/30 p-3">
                     <p className="mb-2"><MarketplaceTag marketplace="Meesho" /></p>
                     <div className="grid grid-cols-2 gap-3">
                       <div><label className="label">Selling price (₹)</label><input className="input" inputMode="decimal" value={dz.price} onChange={(e) => setDesign(d, { price: e.target.value })} /></div>
                       <div><label className="label">MRP (₹)</label><input className="input" inputMode="decimal" value={dz.mrp} onChange={(e) => setDesign(d, { mrp: e.target.value })} /></div>
                     </div>
                   </div>
-                  <div className="rounded-xl border border-blue-100 bg-blue-50/30 p-3">
+                  <div className="rounded-md border border-blue-100 bg-blue-50/30 p-3">
                     <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                       <MarketplaceTag marketplace="Flipkart" />
                       <label className="inline-flex items-center gap-2 text-sm text-slate-600">
@@ -691,7 +691,7 @@ export default function NewCatalogue() {
               {PLATFORMS.some((m) => onlyDesignFields[m].length > 0) && (
                 <div className={`mt-4 grid gap-3 ${both ? 'lg:grid-cols-2' : ''}`}>
                   {PLATFORMS.filter((m) => onlyDesignFields[m].length > 0).map((m) => (
-                    <div key={m} className={`rounded-xl border p-3 ${m === 'Flipkart' ? 'border-blue-100' : 'border-fuchsia-100'}`}>
+                    <div key={m} className={`rounded-md border p-3 ${m === 'Flipkart' ? 'border-blue-100' : 'border-fuchsia-100'}`}>
                       {both && <p className="mb-2 flex items-center gap-2 text-sm font-semibold text-slate-700"><MarketplaceTag marketplace={m} /> only</p>}
                       <div className="grid gap-3 sm:grid-cols-2">
                         {onlyDesignFields[m].map((f) => (
@@ -708,14 +708,14 @@ export default function NewCatalogue() {
                 </ul>
               )}
 
-              <p className="mt-5 mb-2 text-xs font-medium tracking-wide text-slate-500 uppercase">
+              <p className="mt-5 mb-2 text-sm font-semibold text-slate-600">
                 {many ? 'Colours' : 'SKU, colour and photos'}
               </p>
               <div className="space-y-3">
                 {dz.colours.map((cz, c) => {
                   const issues = colourIssues(d, c)
                   return (
-                    <div key={cz.key} className={`rounded-xl border p-3 ${issues.length ? 'border-red-300 bg-red-50/40' : 'border-slate-200 bg-slate-50/60'}`}>
+                    <div key={cz.key} className={`rounded-md border p-3 ${issues.length ? 'border-red-300 bg-red-50/40' : 'border-slate-200 bg-slate-50/60'}`}>
                       <div className="flex items-start gap-3">
                         {many && <span className="mt-7 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-xs font-semibold text-indigo-700">{c + 1}</span>}
                         <div className="grid flex-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -805,7 +805,7 @@ export default function NewCatalogue() {
       <button className="btn-secondary mt-4" onClick={() => setDesigns((ds) => [...ds, blankDesign()])}><Plus className="h-4 w-4" /> Add another design</button>
 
       {ready && (gaps.defaults.length > 0 || gapGroups.length > 0) && (
-        <div className="mt-5 space-y-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+        <div className="mt-5 space-y-3 rounded-md border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
           {gaps.defaults.length > 0 && (
             <div>
               <p className="font-semibold">Check these match the {category.name} fabric</p>

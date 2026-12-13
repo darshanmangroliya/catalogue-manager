@@ -36,41 +36,43 @@ function Sidebar({ onNavigate }) {
   const { accounts } = useApp()
   const active = accounts.filter((a) => a.status === 'active').length
   return (
-    <div className="flex h-full flex-col bg-slate-900 text-slate-300">
-      <div className="flex items-center gap-2.5 px-5 py-5">
-        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-500 font-bold text-white">CM</div>
-        <div>
-          <p className="text-sm font-semibold text-white">Catalogue Manager</p>
-          <p className="text-xs text-slate-400">Flipkart · Meesho</p>
+    <div className="flex h-full bg-slate-900 text-slate-300">
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="px-6 pt-6 pb-5">
+          <p className="font-display text-[1.3rem] leading-none whitespace-nowrap text-zari-200">Catalogue Manager</p>
+          <p className="mt-1.5 text-[13px] text-slate-400">Sarees for Flipkart and Meesho</p>
+        </div>
+        <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-2" aria-label="Main">
+          {nav.map((group) => (
+            <div key={group.section}>
+              <p className="px-3 pb-1 text-[13px] text-slate-500">{group.section}</p>
+              {group.items.map(({ to, label, icon: Icon, end }) => (
+                <NavLink
+                  key={to}
+                  to={to}
+                  end={end}
+                  onClick={onNavigate}
+                  className={({ isActive }) =>
+                    `relative flex items-center gap-3 rounded-md px-3 py-[7px] text-[15px] transition-colors ${
+                      isActive
+                        ? 'bg-slate-800 font-semibold text-zari-200 before:absolute before:inset-y-1.5 before:left-0 before:w-[3px] before:rounded-full before:bg-zari-400'
+                        : 'text-slate-300 hover:bg-slate-800/60 hover:text-white'
+                    }`
+                  }
+                >
+                  <Icon className="h-4 w-4 shrink-0 opacity-80" />
+                  {label}
+                </NavLink>
+              ))}
+            </div>
+          ))}
+        </nav>
+        <div className="border-t border-slate-800 px-6 py-4 text-[13px]">
+          <p className="text-slate-200">{active} of {accounts.length} seller accounts active</p>
+          <p className="text-slate-500">Saved in your own database</p>
         </div>
       </div>
-      <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-2">
-        {nav.map((group) => (
-          <div key={group.section}>
-            <p className="px-3 pb-1.5 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">{group.section}</p>
-            {group.items.map(({ to, label, icon: Icon, end }) => (
-              <NavLink
-                key={to}
-                to={to}
-                end={end}
-                onClick={onNavigate}
-                className={({ isActive }) =>
-                  `flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition ${
-                    isActive ? 'bg-indigo-600 text-white' : 'hover:bg-slate-800 hover:text-white'
-                  }`
-                }
-              >
-                <Icon className="h-4.5 w-4.5" />
-                {label}
-              </NavLink>
-            ))}
-          </div>
-        ))}
-      </nav>
-      <div className="m-3 rounded-lg bg-slate-800 p-3 text-xs">
-        <p className="font-medium text-white">{active} of {accounts.length} accounts active</p>
-        <p className="mt-0.5 text-slate-400">Stored in your local database</p>
-      </div>
+      <div className="zari-band w-3.5 shrink-0" aria-hidden="true" />
     </div>
   )
 }
@@ -119,7 +121,7 @@ export default function AdminLayout() {
           >
             <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
-              className="input bg-slate-50 pl-9"
+              className="input border-slate-200 bg-slate-50 pl-9"
               placeholder="Search products by name or SKU…"
               value={q}
               onChange={(e) => setQ(e.target.value)}
@@ -135,8 +137,8 @@ export default function AdminLayout() {
                 {notifications.length > 0 && <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-red-500" />}
               </button>
               {menu === 'notif' && (
-                <div className="absolute right-0 mt-2 w-80 rounded-xl border border-slate-200 bg-white p-2 shadow-lg">
-                  <p className="px-2 py-1.5 text-xs font-semibold text-slate-500 uppercase">Notifications</p>
+                <div className="absolute right-0 mt-2 w-80 rounded-lg border border-slate-200 bg-white p-2 shadow-[0_8px_24px_-8px_rgb(38_25_44/0.25)]">
+                  <p className="px-2 py-1.5 text-sm font-semibold text-slate-700">Notifications</p>
                   {notifications.length === 0 && <p className="px-2 py-3 text-sm text-slate-500">No notifications yet.</p>}
                   {notifications.map((n) => (
                     <div key={n.text} className="flex gap-3 rounded-lg px-2 py-2 hover:bg-slate-50">
@@ -155,14 +157,14 @@ export default function AdminLayout() {
                 className="flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-slate-100"
                 onClick={() => setMenu(menu === 'user' ? null : 'user')}
               >
-                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-indigo-100 text-sm font-semibold text-indigo-700">
+                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-900 text-sm font-semibold text-zari-200">
                   {user?.name?.[0] || 'U'}
                 </div>
                 <span className="hidden text-sm font-medium text-slate-700 sm:block">{user?.name}</span>
                 <ChevronDown className="h-4 w-4 text-slate-400" />
               </button>
               {menu === 'user' && (
-                <div className="absolute right-0 mt-2 w-56 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg">
+                <div className="absolute right-0 mt-2 w-56 rounded-lg border border-slate-200 bg-white p-1.5 shadow-[0_8px_24px_-8px_rgb(38_25_44/0.25)]">
                   <p className="truncate px-3 py-2 text-xs text-slate-500">{user?.email}</p>
                   <button
                     className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-50"
@@ -187,7 +189,7 @@ export default function AdminLayout() {
             </div>
           </div>
         </header>
-        <main className="mx-auto max-w-7xl p-4 sm:p-6" onClick={() => menu && setMenu(null)}>
+        <main className="mx-auto max-w-7xl p-4 sm:p-8" onClick={() => menu && setMenu(null)}>
           <ErrorBoundary resetKey={pathname}>
             <Outlet />
           </ErrorBoundary>

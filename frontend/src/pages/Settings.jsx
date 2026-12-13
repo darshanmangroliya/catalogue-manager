@@ -176,7 +176,7 @@ export default function Settings() {
                   ['Flipkart', 'API access not verified yet', 'We will check whether Flipkart’s official seller API covers creating new listings, who can get access, and whether it is free, before Phase 5.', 'bg-blue-50 text-blue-700'],
                   ['Meesho', 'API access not verified yet', 'We will check whether Meesho offers an official supplier API for catalogue upload. If not, the Excel/CSV route stays the default.', 'bg-fuchsia-50 text-fuchsia-700'],
                 ].map(([m, status, desc, cls]) => (
-                  <div key={m} className="rounded-xl border border-slate-200 p-4">
+                  <div key={m} className="rounded-md border border-slate-200 p-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className={`rounded-md px-2 py-0.5 text-sm font-semibold ${cls}`}>{m}</span>
                       <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-800 ring-1 ring-amber-200">{status}</span>
