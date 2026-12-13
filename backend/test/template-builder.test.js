@@ -125,26 +125,25 @@ test('writes sarees into the template and keeps everything else', async () => {
   assert.match(await wb.zip.file('xl/workbook.xml').async('string'), /fullCalcOnLoad="1"/)
 })
 
-test("Meesho's newer template: the Wrong/Defective Return Discount is typed for every saree, never worked out", async () => {
+test("Meesho's newer template: the Wrong/Defective Return Discount is never asked for and left empty", async () => {
   const file = await meeshoTemplate({ returnDiscount: true })
   const t = await parseTemplate(file)
   const h = 'Wrong/Defective Return Discount(₹)'
   const g = col(t, h)
-  assert.equal(g.source, 'row') // typed per saree
+  assert.equal(g.source, 'row')
   assert.ok(g.formula)
   for (const [k, v] of Object.entries(meeshoOnceValues)) col(t, k).fixedValue = v
   const sources = { accountValues, categoryValues }
-  // Left empty: Save stops and says where to type it.
-  const empty = checkRows(t, sources, [{ ...saree(1), price: 625 }])
-  assert.ok(empty.some((p) => p.field === h && p.message.startsWith(`Type the ${h}`)), JSON.stringify(empty))
-  assert.ok(checkRows(t, sources, [saree(1, { [h]: '900' })]).some((p) => p.field === h && /not be more than the selling price/.test(p.message)))
-  assert.ok(!checkRows(t, sources, [{ ...saree(1, { [h]: '22' }), price: 625 }]).some((p) => p.field === h))
-  // Typed: the file carries exactly that number, not the template's formula.
-  const out = await buildFile(t, file, sources, [{ ...saree(1, { [h]: '22' }), price: 625 }, saree(2, { [h]: '28' })])
+  // Optional on Meesho: Save never stops for it, whatever is (or isn't) there.
+  assert.ok(!checkRows(t, sources, [{ ...saree(1), price: 625 }]).some((p) => p.field === h))
+  assert.ok(!checkRows(t, sources, [saree(1, { [h]: '900' })]).some((p) => p.field === h))
+  // The file has the cell empty: no value and no template formula (which Excel would work out as ₹28).
+  const out = await buildFile(t, file, sources, [{ ...saree(1, { [h]: '22' }), price: 625 }, { ...saree(2), price: 625 }])
   const { rows } = await readSheet(await openWorkbook(out), 'Sarees-Fill this')
-  assert.equal(rows.get(5).get('G').value, '22')
-  assert.equal(rows.get(5).get('G').formula, null)
-  assert.equal(rows.get(6).get('G').value, '28')
+  for (const r of [5, 6]) {
+    const cell = rows.get(r).get('G')
+    assert.ok(!cell || ((cell.value == null || cell.value === '') && !cell.formula), JSON.stringify(cell))
+  }
 })
 
 test('escapes special characters and refuses more rows than the template holds', async () => {

@@ -213,7 +213,8 @@ function cellXml(ref, value, styleAttr, formula) {
 
 /**
  * Writes values into a sheet of the workbook and returns the new file.
- * rows: Map(rowNumber -> Map(columnLetters -> value | { value, formula })), value is a string or number.
+ * rows: Map(rowNumber -> Map(columnLetters -> value | { value, formula } | { clear: true })), value is a string or number.
+ * { clear: true } empties the cell (keeping its style), e.g. to take out a formula the template carries.
  * Cells not mentioned stay exactly as they were.
  */
 export async function writeCells(buffer, sheetName, rows) {
@@ -232,6 +233,11 @@ export async function writeCells(buffer, sheetName, rows) {
       cells.set(col, { xml: c[0], style: /\bs="(\d+)"/.exec(c[1])?.[1] })
     }
     for (const [col, raw] of updates) {
+      if (raw?.clear) {
+        const style = cells.get(col)?.style
+        if (cells.has(col)) cells.set(col, { xml: `<c r="${col}${r}"${style ? ` s="${style}"` : ''}/>`, style })
+        continue
+      }
       const { value, formula } = raw !== null && typeof raw === 'object' ? raw : { value: raw, formula: null }
       if ((value === null || value === undefined || value === '') && formula == null) continue
       cells.set(col, { xml: cellXml(`${col}${r}`, value, cells.get(col)?.style, formula) })
