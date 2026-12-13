@@ -12,6 +12,7 @@ import { apiError } from '../api/client.js'
 import { builderApi, flipkartFeesApi, photoHostingApi, templatesApi } from '../api/templates.js'
 import { FeeSettingsModal, SettlementPanel } from '../components/FlipkartSettlement.jsx'
 import FlipkartListingCheck from '../components/FlipkartListingCheck.jsx'
+import MeeshoListingCheck from '../components/MeeshoListingCheck.jsx'
 import { normaliseFees } from '../utils/flipkartFees.js'
 import { sareeCategoriesApi } from '../api/sareeCategories.js'
 import { detailGaps } from '../utils/listingChecks.js'
@@ -681,6 +682,11 @@ export default function NewCatalogue() {
               {hasF && (
                 <SettlementPanel price={flipkartPrice(dz, both).price} fees={fees} onEditFees={() => setFeesOpen(true)}
                   onUsePrice={(p) => setDesign(d, both ? { fSame: false, fPrice: String(p), fMrp: dz.fMrp || dz.mrp } : { price: String(p) })} />
+              )}
+              {hasM && used.Meesho && (
+                <MeeshoListingCheck template={used.Meesho} category={category} design={dz} imageSlots={imageSlotsOf(used.Meesho)}
+                  onName={(name) => { setDesign(d, { productName: name }); toast(`Product name set for design ${d + 1}. Check every word is true for this saree.`) }}
+                  onFill={(values, fromButton) => { fillListing(d, values); if (fromButton) toast(`Filled ${Object.keys(values).join(', ')} for design ${d + 1}. Read it through and correct anything that isn't true for this saree.`) }} />
               )}
               {hasF && used.Flipkart && (
                 <FlipkartListingCheck template={used.Flipkart} category={category} design={dz} price={flipkartPrice(dz, both).price} mrp={flipkartPrice(dz, both).mrp}

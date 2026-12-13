@@ -512,6 +512,13 @@ Meesho and Flipkart use different field names and lists for the same saree (for 
 - *Search Keywords and Other Details per design.* These are usually saved once on the category. The listing check shows a box for each (one keyword or point per line); what you type there is used for that design instead of the category's value. Left empty, the category's value is used, as before.
 - *What it can't do.* It can't read competitor pages or real search volumes (Flipkart doesn't allow automatic reading), and ratings, reviews and sales don't exist yet for a new listing. Flipkart writes the title itself from your details, so filling every detail matters most.
 
+**Meesho listing check (from the Meesho saree growth playbook):** when a Meesho account is ticked, each design also gets a Meesho **Listing check** box (free, no AI).
+- *Product name formula:* Fabric + Work/Print + Style + Saree with Blouse type + Occasion. It flags a name that says another fabric than **Saree Fabric** (*Cotton Saree* for an art silk saree), a too-short or generic name (*saree*, *Best Seller*), a keyword wall, a name over 100 characters, a festival word to remove later, *combo* with Net Quantity *Single*, and a regional weave (Kanjivaram, Paithani, Patola …) on a non-silk saree without *-style*. **Suggested name** shows a name built from your details; **Use this name** puts it in the Product name box.
+- *True claims:* *pure silk* when the fabric isn't pure silk, and *handloom* when Loom Type is Powerloom (or empty).
+- *Description:* empty, short (under 200 characters), hashtags or keywords only, or missing the fabric, colour, blouse, length or care advice. **Fill empty details** writes one from your details, with an honest colour note.
+- *Details, photos, price, weight:* empty optional details (Blouse Color, Border Width, Loom Type, Pallu …), fewer than 4 photos, Meesho price not below MRP, and a net weight over 500 g (the next shipping slab).
+- *What it can't do:* photo quality and colour accuracy, returns, ratings, dispatch speed and competitors stay with you and the Supplier Panel.
+
 ### 7.4 After saving: Catalogues made here
 
 At the bottom of the page, each saved file is listed with its code (for example *NC-3001*), platform, account, category, number of sarees, SKUs and date.
