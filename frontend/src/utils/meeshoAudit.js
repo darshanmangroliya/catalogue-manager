@@ -19,6 +19,8 @@ const REGIONAL = /\b(kanjivaram|kanjeevaram|kanchipuram|paithani|patola|pochampa
 const FESTIVALS = /\b(diwali|navratri|karwa ?chauth|raksha ?bandhan|rakhi|holi|eid|durga puja|ganesh|onam|pongal|teej|haldi|christmas|new year)\b/i
 const GENERIC = /\b(best ?seller|top ?selling|trending|catalogue|catalog|new arrival|hot|viral)\b/i
 const COMBO = /\b(combo|pack of [2-9]|set of [2-9]|2 sarees|two sarees)\b/i
+// Brand words seen on Meesho QC reports that the app's word list can't safely swap in every sentence.
+const MEESHO_BRAND_WORDS = /\bcare\b/gi
 const SMALL = new Set(['saree', 'sarees', 'sari', 'with', 'and', 'for', 'the', 'a', 'of', 'in', 'wear', 'women', 'woman', '&', '|', '-'])
 
 /** Fabric words in a text, e.g. "Cotton Saree" → ['cotton']. */
@@ -43,7 +45,7 @@ const occasionLabel = (o) => {
   return /wear$/i.test(v) ? v : `${v} Wear`
 }
 
-/** A product name from the playbook formula, using only the saree's own details. '' if the fabric isn't known. */
+/** A product name from the playbook formula (with the colour in front), using only the saree's own details. '' if the fabric isn't known. */
 export function suggestName(get, maxLength = 0) {
   const d = detailsOf(get)
   const fabric = titleCase(d.fabric[0])
@@ -55,7 +57,8 @@ export function suggestName(get, maxLength = 0) {
   // Only a pure silk saree is the real regional weave; others are "-style".
   if (style && REGIONAL.test(style) && !/^silk$|pure/i.test(fabric)) style = `${style}-style`
   const blouse = blousePhrase(d.blouseType).replace(' attached to the saree', '')
-  const head = [fabric, titleCase(work), titleCase(style), 'Saree', blouse && `with ${titleCase(blouse)}`].filter(Boolean).join(' ').replace(/\s+/g, ' ')
+  // The colour goes first: buyers search by it, and each colour of a design then gets its own name.
+  const head = [titleCase(d.colour), fabric, titleCase(work), titleCase(style), 'Saree', blouse && `with ${titleCase(blouse)}`].filter(Boolean).join(' ').replace(/\s+/g, ' ')
   const occasions = [...new Set(d.occasion.map(occasionLabel))]
   for (let n = Math.min(occasions.length, 2); n >= 0; n--) {
     const name = n ? `${head} | ${occasions.slice(0, n).join(' & ')}` : head
@@ -112,6 +115,10 @@ export function auditMeesho({ template, category, design, imageSlots = 4 }) {
   const descCol = template.columns.find((c) => isDescriptionField(c.header) && !c.hidden)
   const desc = descCol ? get(descCol.header) : ''
   const text = `${name} ${desc}`
+  // Words Meesho's QC refuses as brands ("Care(Warning) detected in PRODUCT DESCRIPTION … INVALID").
+  const brandWords = [...new Set([...text.matchAll(MEESHO_BRAND_WORDS)].map((m) => m[0]))]
+  if (brandWords.length) add('Critical', `Meesho refuses “${brandWords.join('”, “')}” as a brand word in the name or description, and marks the row INVALID. Write “Cold water wash only” or “Dry clean only” without the word “care”.`)
+
   if (/\bpure silk\b/i.test(text) && !/^silk$|pure/i.test(fabric)) add('High', `“Pure silk” is written but Saree Fabric is ${d.fabric.join(', ') || 'not set'}. Write it only for pure silk.`)
   if (/\bhand ?loom\b/i.test(text)) {
     if (/power/i.test(d.loom)) add('Critical', '“Handloom” is written but Loom Type is Powerloom. Buyers complain and return it.')
@@ -120,9 +127,9 @@ export function auditMeesho({ template, category, design, imageSlots = 4 }) {
 
   // Description.
   if (descCol) {
-    if (!desc) add('High', 'Product Description is empty. Write fabric, saree and blouse length, blouse type, work, care and occasion, or press “Fill empty details”.')
+    if (!desc) add('High', 'Product Description is empty. Write fabric, saree and blouse length, blouse type, work, washing and occasion, or press “Fill empty details”.')
     else {
-      if (desc.length < 200) add('High', `Description is short (${desc.length} characters). Add fabric, saree and blouse length, blouse type, work, care and occasion.`)
+      if (desc.length < 200) add('High', `Description is short (${desc.length} characters). Add fabric, saree and blouse length, blouse type, work, washing and occasion.`)
       if (/#\w/.test(desc) || ((desc.match(/,/g) || []).length >= 6 && (desc.match(/[.!?](\s|$)/g) || []).length <= 1)) add('High', 'Description looks like keywords or hashtags. Write real information in sentences.')
       const missing = [
         ['the fabric', d.fabric[0] && !lower(desc).includes(lower(d.fabric[0]))],
@@ -131,7 +138,10 @@ export function auditMeesho({ template, category, design, imageSlots = 4 }) {
         ['the length', !/\d(\.\d+)?\s*(m\b|mtr|metre|meter)/i.test(desc)],
       ].filter(([, miss]) => miss).map(([w]) => w)
       if (missing.length) add('Medium', `Description doesn't say ${listText(missing)}. Missing details lead to returns.`)
-      if (!/wash|dry ?clean|care/i.test(desc)) add('Low', 'Description has no care advice (e.g. “dry clean” or “hand wash”).')
+      if (!/wash|dry ?clean/i.test(desc)) add('Low', 'Description has no washing advice (e.g. “dry clean only” or “hand wash”).')
+      // The blouse in the text must match the Blouse field (a shared description may have been written from Flipkart's).
+      if (/running/i.test(d.blouseType) && /unstitched|separate blouse/i.test(desc)) add('High', `Description says “${/unstitched|separate blouse/i.exec(desc)[0]}” but Blouse is ${d.blouseType}. Make them match: a blouse that differs from the listing is returned.`)
+      else if (/separate|unstitched/i.test(d.blouseType) && /running blouse/i.test(desc)) add('High', `Description says “running blouse” but Blouse is ${d.blouseType}. Make them match.`)
     }
   }
 

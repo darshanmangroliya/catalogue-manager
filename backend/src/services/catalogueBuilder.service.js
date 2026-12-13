@@ -79,7 +79,13 @@ export const DEFAULT_MEESHO_WORDS = [
   { word: 'chocolate brown', instead: 'dark brown' },
   { word: 'chocolate', instead: 'dark brown' },
   { word: 'honey', instead: 'golden' },
+  // "Care(Warning) detected in PRODUCT DESCRIPTION" (Luxaro, December 2026): "Care: cold water wash only".
+  { word: 'care', instead: 'washing' },
 ]
+
+// Words added to the defaults after sellers may have saved their own list: added to a saved list once (a seller who
+// then deletes one keeps it deleted).
+export const LATER_MEESHO_WORDS = ['care']
 
 // Words never allowed in a listing's name or description on either platform: copies and fakes (counterfeit and
 // trademark rules), and well-known saree brands and designers, which only their owners may use.
