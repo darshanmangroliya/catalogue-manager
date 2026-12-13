@@ -247,7 +247,9 @@ test('Meesho refuses "navy" (a brand name): its file gets "dark blue" instead, F
 
   // The list is in Settings: starts with the defaults, and can be changed.
   const { replaceWords } = await import('../src/services/catalogueBuilder.service.js')
-  assert.deepEqual((await agent.get('/api/settings/meesho-words')).body.words.map((w) => w.word), ['navy blue', 'navy', 'maroon', 'an', 'desi', 'real', 'chocolate brown', 'chocolate', 'honey'])
+  assert.deepEqual((await agent.get('/api/settings/meesho-words')).body.words.map((w) => w.word), ['navy blue', 'navy', 'maroon', 'an', 'desi', 'real', 'chocolate brown', 'chocolate', 'honey', 'care'])
+  // "Care(Warning) detected in PRODUCT DESCRIPTION" made every row INVALID.
+  assert.equal(replaceWords('Care: cold water wash only.', (await agent.get('/api/settings/meesho-words')).body.words), 'Washing: cold water wash only.')
   // As on Meesho's QC report: "maroon" and "an" also made the rows INVALID.
   const real = 'This maroon saree comes with an unstitched navy blue blouse piece. Banarasi weave.'
   assert.equal(replaceWords(real, (await agent.get('/api/settings/meesho-words')).body.words), 'This deep red saree comes with one unstitched dark blue blouse piece. Banarasi weave.')
@@ -256,6 +258,16 @@ test('Meesho refuses "navy" (a brand name): its file gets "dark blue" instead, F
   assert.equal(saved.status, 200, JSON.stringify(saved.body))
   assert.equal((await agent.put('/api/settings/meesho-words').send({ words: [{ word: '', instead: 'x' }] })).status, 400)
   assert.equal(replaceWords('Kolam design, kolamwork', saved.body.words), 'Rangoli design, kolamwork')
+})
+
+test('a word added to the defaults later ("care") joins a list saved before, once', async () => {
+  const { default: AppSetting } = await import('../src/models/AppSetting.js')
+  // A list saved by an older version of the app (no record of later words).
+  await AppSetting.create({ _id: 'meeshoWords', data: { words: [{ word: 'navy', instead: 'dark blue' }] } })
+  assert.deepEqual((await agent.get('/api/settings/meesho-words')).body.words.map((w) => w.word), ['navy', 'care'])
+  // Deleted by the seller afterwards: it stays deleted.
+  await agent.put('/api/settings/meesho-words').send({ words: [{ word: 'navy', instead: 'dark blue' }] })
+  assert.deepEqual((await agent.get('/api/settings/meesho-words')).body.words.map((w) => w.word), ['navy'])
 })
 
 test('copies and other brands\' names are refused on both platforms; the list is in Settings', async () => {

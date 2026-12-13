@@ -35,7 +35,7 @@ const messages = (a) => a.issues.map((i) => `${i.severity}: ${i.message}`).join(
 
 test('suggests a name from the playbook formula', () => {
   const get = valueReader({ template, category: category(), design: design(''), colour: { extra: { Color: 'Maroon' } }, platform: 'Meesho' })
-  assert.equal(suggestName(get), 'Art Silk Zari Woven Banarasi Saree with Running Blouse | Party Wear')
+  assert.equal(suggestName(get), 'Maroon Art Silk Zari Woven Banarasi Saree with Running Blouse | Party Wear')
   // A regional weave in art silk is "-style"; a short limit drops the occasion first.
   const kanji = valueReader({ template, category: category({ Type: 'Kanjivaram' }), design: design(''), colour: { extra: {} }, platform: 'Meesho' })
   assert.equal(suggestName(kanji, 70), 'Art Silk Zari Woven Kanjivaram-style Saree with Running Blouse')
@@ -75,8 +75,29 @@ test('Fill empty details writes a description with length, blouse and an honest 
 test('a listing that follows the playbook scores Good', () => {
   const fill = autoFillMeesho({ template, category: category(), design: design('') })
   const desc = `${fill['Product Description']} Dry clean only.`
-  const a = auditMeesho({ template, category: category(), design: design('Art Silk Zari Woven Banarasi Saree with Running Blouse | Party Wear', { 'Product Description': desc }) })
+  const a = auditMeesho({ template, category: category(), design: design('Maroon Art Silk Zari Woven Banarasi Saree with Running Blouse | Party Wear', { 'Product Description': desc }) })
   assert.deepEqual(a.issues, [])
   assert.equal(a.score, 100)
   assert.equal(a.grade, 'Good')
+})
+
+test('"Care" (refused by Meesho as a brand) is never written, and is flagged when typed', () => {
+  const careCategory = category({ 'Fabric Care': 'Cold Water Wash Only' })
+  const t = { ...template, columns: [...template.columns, { header: 'Fabric Care', source: 'category' }] }
+  const fill = autoFillMeesho({ template: t, category: careCategory, design: design('') })
+  assert.match(fill['Product Description'], /Cold water wash only\./)
+  assert.doesNotMatch(fill['Product Description'], /\bcare\b/i)
+  const a = auditMeesho({ template, category: category(), design: design('Maroon Art Silk Saree', { 'Product Description': 'Care: cold water wash only.' }) })
+  assert.match(messages(a), /Critical: Meesho refuses “Care” as a brand word/)
+})
+
+test('a description whose blouse differs from the Blouse field is flagged', () => {
+  const a = auditMeesho({ template, category: category(), design: design('Maroon Art Silk Saree', { 'Product Description': 'It comes with a 1 m art silk unstitched blouse piece.' }) })
+  assert.match(messages(a), /High: Description says “unstitched” but Blouse is Running Blouse/)
+})
+
+test('each colour gets its own name when the suggested name is used', async () => {
+  const { flattenDesigns } = await import('../src/utils/designs.js')
+  const d = { ...design('Maroon Art Silk Zari Woven Banarasi Saree with Running Blouse | Party Wear'), colours: [{ sku: 'A', images: [], extra: { Color: 'Maroon' } }, { sku: 'B', images: [], extra: { Color: 'Black' } }] }
+  assert.equal(flattenDesigns([d]).rows[1].productName, 'Black Art Silk Zari Woven Banarasi Saree with Running Blouse | Party Wear')
 })

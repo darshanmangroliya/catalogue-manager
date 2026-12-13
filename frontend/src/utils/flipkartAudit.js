@@ -14,6 +14,7 @@ const real = (v) => parts(v).filter((x) => !/^(none|na|n\/a|no|-|not applicable)
 // Meesho gives lengths as plain numbers ("5.5", "0.8"), Flipkart as "5.5m" or a number of metres.
 const metres = (v) => (/^\d+(\.\d+)?$/.test(str(v)) ? `${str(v)} m` : str(v))
 const lower = (v) => str(v).toLowerCase()
+const sentenceCase = (v) => lower(v).replace(/^./, (c) => c.toUpperCase())
 const uniq = (list) => [...new Map(list.filter(Boolean).map((x) => [x.toLowerCase(), x])).values()]
 const listText = (list) => (list.length <= 1 ? list.join('') : `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}`)
 
@@ -149,7 +150,8 @@ export function suggestOtherDetails(get) {
     points.push(!blousePhrase(d.blouseType) ? 'Comes without a blouse piece' : `${d.length ? `${d.length} saree with ` : 'Comes with '}${blouse}`)
   } else if (d.length) points.push(`Saree length ${d.length}`)
   if (d.occasion.length) points.push(`Ideal for ${listText(d.occasion.map((o) => o.toLowerCase()))}`)
-  if (d.care.length) points.push(`Care: ${d.care.join(', ')}`)
+  // No "Care:" label: Meesho refuses "Care" as a brand word, and the description is shared with Meesho.
+  if (d.care.length) points.push(sentenceCase(d.care.join(', ')))
   return points.length >= 3 ? points.slice(0, 5).join(SEP) : ''
 }
 
@@ -169,7 +171,7 @@ export function suggestDescription(get, { colourNote = false } = {}) {
     lines.push(`It comes with ${['a', d.blouseLength, d.blouseColour && d.blouseColour.toLowerCase(), d.blouseFabric[0] && d.blouseFabric[0].toLowerCase(), blousePhrase(d.blouseType)].filter(Boolean).join(' ')}${d.length ? `, and the saree is ${d.length} long` : ''}.`)
   } else if (d.length) lines.push(`The saree is ${d.length} long.`)
   if (d.occasion.length) lines.push(`A good choice for ${listText(d.occasion.map((o) => o.toLowerCase()))} occasions.`)
-  if (d.care.length) lines.push(`Care: ${d.care.join(', ').toLowerCase()}.`)
+  if (d.care.length) lines.push(`${sentenceCase(d.care.join(', '))}.`)
   // Meesho: an honest colour note prevents "colour is different" returns.
   if (colourNote && d.colour) lines.push(`Colour: ${d.colour.toLowerCase()}; it may look slightly different on some screens.`)
   lines.push('Pair it with matching jewellery for a complete traditional look.')
