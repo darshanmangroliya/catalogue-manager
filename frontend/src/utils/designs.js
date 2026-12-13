@@ -10,6 +10,9 @@ export const isColourField = (header) => /colou?r/i.test(String(header || ''))
 // The description: written once for the design, naming the first colour; each other colour gets its own names.
 export const isDescriptionField = (header) => /^(product )?description$/i.test(String(header || '').trim())
 
+// Flipkart's listing text typed per design (Search Keywords, Other Details, Key Features): written for colour 1 too.
+export const isListingTextField = (header) => /^(search keywords?|other details|key features?)$/i.test(String(header || '').trim())
+
 const firstPart = (v) => String(v || '').split('::')[0].trim()
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const sameCase = (found, to) => (found === found.toLowerCase() ? to.toLowerCase() : found === found.toUpperCase() && found !== found.toLowerCase() ? to.toUpperCase() : to)
@@ -120,7 +123,7 @@ export function flattenDesigns(designs) {
     d.colours.forEach((c, ci) => {
       const shared = pick(d.extra, (k) => !isColourField(k))
       // The description is written for colour 1; the others get their own colour names in it.
-      if (ci > 0) for (const k of Object.keys(shared)) if (isDescriptionField(k)) shared[k] = swapColourNames(shared[k], d.colours[0].extra, c.extra)
+      if (ci > 0) for (const k of Object.keys(shared)) if (isDescriptionField(k) || isListingTextField(k)) shared[k] = swapColourNames(shared[k], d.colours[0].extra, c.extra)
       rows.push({
         sku: c.sku,
         // The name is written for colour 1 too: the other colours get their own colour names in it.

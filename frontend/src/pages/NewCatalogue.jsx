@@ -11,6 +11,7 @@ import { useToast } from '../context/ToastContext.jsx'
 import { apiError } from '../api/client.js'
 import { builderApi, flipkartFeesApi, photoHostingApi, templatesApi } from '../api/templates.js'
 import { FeeSettingsModal, SettlementPanel } from '../components/FlipkartSettlement.jsx'
+import FlipkartListingCheck from '../components/FlipkartListingCheck.jsx'
 import { normaliseFees } from '../utils/flipkartFees.js'
 import { sareeCategoriesApi } from '../api/sareeCategories.js'
 import { detailGaps } from '../utils/listingChecks.js'
@@ -318,6 +319,16 @@ export default function NewCatalogue() {
   }, [gaps])
 
   const setDesigns = (fn) => { setDesignsState(fn); setResult(null) }
+  // Values from the Flipkart listing check. The description is typed once for both platforms, so it goes into each
+  // platform's description field.
+  const fillListing = (d, values) => setDesigns((ds) => ds.map((x, j) => {
+    if (j !== d) return x
+    let extra = { ...x.extra }
+    for (const [header, value] of Object.entries(values)) {
+      extra = isDescriptionField(header) && descriptionField ? setFieldValue(descriptionField, extra, value) : { ...extra, [header]: value }
+    }
+    return { ...x, extra }
+  }))
   const setDesign = (d, patch) => setDesigns((ds) => ds.map((x, j) => (j === d ? { ...x, ...patch } : x)))
   const setColour = (d, c, patch) => setDesigns((ds) => ds.map((x, j) => (j === d ? { ...x, colours: x.colours.map((y, k) => (k === c ? { ...y, ...patch } : y)) } : x)))
   const removeColour = (d, c) => setDesigns((ds) => ds.map((x, j) => (j === d ? { ...x, colours: x.colours.filter((_, k) => k !== c) } : x)))
@@ -670,6 +681,10 @@ export default function NewCatalogue() {
               {hasF && (
                 <SettlementPanel price={flipkartPrice(dz, both).price} fees={fees} onEditFees={() => setFeesOpen(true)}
                   onUsePrice={(p) => setDesign(d, both ? { fSame: false, fPrice: String(p), fMrp: dz.fMrp || dz.mrp } : { price: String(p) })} />
+              )}
+              {hasF && used.Flipkart && (
+                <FlipkartListingCheck template={used.Flipkart} category={category} design={dz} price={flipkartPrice(dz, both).price} mrp={flipkartPrice(dz, both).mrp}
+                  imageSlots={imageSlotsOf(used.Flipkart)} onFill={(values, fromButton) => { fillListing(d, values); if (fromButton) toast(`Filled ${Object.keys(values).join(', ')} for design ${d + 1}. Read it through and correct anything that isn't true for this saree.`) }} />
               )}
               {PLATFORMS.some((m) => onlyDesignFields[m].length > 0) && (
                 <div className={`mt-4 grid gap-3 ${both ? 'lg:grid-cols-2' : ''}`}>

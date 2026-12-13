@@ -18,6 +18,10 @@ export const HIDDEN_DEFAULTS = { 'included components': 'Saree with Blouse Piece
 export const DESCRIPTION_HEADERS = ['product description', 'description']
 export const isDescriptionHeader = (header) => DESCRIPTION_HEADERS.includes(String(header || '').trim().toLowerCase())
 
+// Flipkart's listing text (Search Keywords, Other Details, Key Features). Usually saved on the category, but the
+// New Catalogue listing check can write them for each design; a value sent with the saree wins over the saved one.
+export const isListingTextHeader = (header) => /^(search keywords?|other details|key features?)$/i.test(String(header || '').trim())
+
 export const SOURCES = ['row', 'fixed', 'account', 'category', 'formula', 'system']
 
 // The per-saree fields the New Catalogue screen always asks for.

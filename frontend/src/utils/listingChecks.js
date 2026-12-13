@@ -1,4 +1,4 @@
-import { isColourField, isDescriptionField } from './designs.js'
+import { isColourField, isDescriptionField, isListingTextField } from './designs.js'
 
 const filled = (v) => String(v ?? '').trim() !== ''
 
@@ -18,6 +18,8 @@ export function detailGaps({ template, category, accounts = [], designs = [] }) 
       defaults.push({ field: c.header, value: c.defaultValue })
     }
     if (!c.recommended) continue
+    // Search Keywords / Other Details written for every design (Flipkart listing check) don't need a saved value.
+    if (isListingTextField(c.header) && designs.length && designs.every((d) => filled(d.extra?.[c.header]))) continue
     if (c.source === 'category') {
       if (category && !filled(categoryValues[c.header])) recommended.push({ field: c.header, where: 'category' })
     } else if (c.source === 'fixed') {

@@ -3,7 +3,7 @@ import CatalogueBatch from '../models/CatalogueBatch.js'
 import Product from '../models/Product.js'
 import SellerAccount from '../models/SellerAccount.js'
 import { writeCells } from './xlsx.service.js'
-import { emptyValueFor, isDescriptionHeader, isFabricField, isRequired } from './templateImport.service.js'
+import { emptyValueFor, isDescriptionHeader, isFabricField, isListingTextHeader, isRequired } from './templateImport.service.js'
 import { fingerprintsFor, lookalikePhoto, samePhoto } from './photoMatch.service.js'
 
 // Builds the upload-ready file for a "New Catalogue": the platform template, filled with
@@ -38,6 +38,8 @@ export function valuesFor(template, { accountValues = {}, categoryValues = {}, m
         break
       default: v = '' // formula / system columns are left to the template
     }
+    // Search Keywords / Other Details written for this saree on New Catalogue win over the category's saved value.
+    if (['category', 'fixed'].includes(c.source) && isListingTextHeader(c.header) && str(row.extra?.[c.header])) v = row.extra[c.header]
     // Meesho refuses some brand-like words in the name and description: its file gets the listed word instead.
     if (template.marketplace === 'Meesho' && c.source === 'row' && (c.rowField === 'productName' || isDescriptionHeader(c.header))) v = replaceWords(v, meeshoWords)
     // Colours of one design: Flipkart shows them as one product with colour choices when they share a Group ID.

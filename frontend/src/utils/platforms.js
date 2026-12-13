@@ -6,7 +6,7 @@
 // Description", Flipkart "Description"): it is typed once and kept under both names.
 // When a shared dropdown value is not in one platform's list, that platform gets its own value, kept as
 // "@Flipkart/Color" (for example), and used only while the shared value isn't allowed there.
-import { flattenDesigns, isColourField, isDescriptionField } from './designs.js'
+import { flattenDesigns, isColourField, isDescriptionField, isListingTextField } from './designs.js'
 
 export const PLATFORMS = ['Meesho', 'Flipkart']
 
@@ -89,7 +89,9 @@ export const platformsNeedingOwn = (field, extra) => field.links.filter((l) => !
  */
 export function platformRows(designs, platform, template, { separatePrice = false } = {}) {
   const { rows, place } = flattenDesigns(designs)
-  const columns = template.columns.filter((c) => c.source === 'row' && !c.rowField)
+  // Search Keywords and Other Details saved on the category (or the template) can be written per design by the
+  // Flipkart listing check; a value typed for the design is sent and wins over the saved one.
+  const columns = template.columns.filter((c) => (c.source === 'row' && !c.rowField) || (isListingTextField(c.header) && !c.hidden && ['category', 'fixed'].includes(c.source)))
   const slots = imageSlotsOf(template)
   return rows.map((r, i) => {
     const d = designs[place[i].d]
@@ -98,6 +100,8 @@ export function platformRows(designs, platform, template, { separatePrice = fals
       let v = r.extra[c.header]
       const own = r.extra[overrideKey(platform, c.header)]
       if (str(own) && !allowedValue(c, v)) v = own
+      // Typed one per line: empty lines are dropped.
+      if (isListingTextField(c.header) && v !== undefined) v = String(v).split(SEP).map((x) => x.trim()).filter(Boolean).join(SEP)
       if (v !== undefined) extra[c.header] = v
     }
     const ownPrice = platform === 'Flipkart' && separatePrice && d.fSame === false
