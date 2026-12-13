@@ -29,6 +29,9 @@ export function allowedValue(column, value) {
 
 export const overrideKey = (platform, header) => `@${platform}/${header}`
 
+// Meesho's "Wrong/Defective Return Discount(₹)": optional on Meesho, so the form doesn't ask for it and the file leaves it empty.
+export const isReturnDiscount = (header) => /^wrong\/defective return discount/i.test(String(header || '').trim())
+
 const fieldKey = (c) => (isDescriptionField(c.header) ? 'description' : c.header.toLowerCase())
 
 /**
@@ -41,6 +44,7 @@ export function formFields(templates) {
   const byKey = new Map()
   for (const platform of PLATFORMS) {
     for (const c of typedColumns(templates[platform])) {
+      if (isReturnDiscount(c.header)) continue
       const key = fieldKey(c)
       if (!byKey.has(key)) byKey.set(key, { key, links: [] })
       byKey.get(key).links.push({ platform, column: c })

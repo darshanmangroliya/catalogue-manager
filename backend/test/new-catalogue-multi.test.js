@@ -401,7 +401,7 @@ test('a Flipkart template file already used blocks the next catalogue for that a
   assert.match(wrong.body.error.message, /not a Meesho one/)
 })
 
-test('Remake with Meesho\'s newer template asks once for the Return Discount and keeps it', async () => {
+test('Remake with Meesho\'s newer template leaves the Return Discount empty without asking', async () => {
   const { m1, mt, cat } = await setup()
   const made = await agent.post('/api/catalogue-builder/generate-multi').send({ categoryId: cat.id, groups: [{ templateId: mt.id, accountIds: [m1.id], rows: meeshoRows() }] })
   assert.equal(made.status, 201, JSON.stringify(made.body))
@@ -409,18 +409,12 @@ test('Remake with Meesho\'s newer template asks once for the Return Discount and
   // Meesho's new file (Return Discount instead of Returns Price) replaces the template; settings are kept.
   const up = await agent.post('/api/templates?marketplace=Meesho').attach('file', await meeshoTemplate({ returnDiscount: true }), 'Sarees-10003-MeeshoTemplate.xlsx')
   assert.equal(up.status, 200, JSON.stringify(up.body))
-  const h = 'Wrong/Defective Return Discount(₹)'
-  const asked = await agent.post(`/api/catalogue-builder/batches/${id}/remake`)
-  assert.equal(asked.status, 409)
-  assert.deepEqual(asked.body.ask, [h])
-  const re = await agent.post(`/api/catalogue-builder/batches/${id}/remake`).send({ fill: { [h]: '22' } })
+  const re = await agent.post(`/api/catalogue-builder/batches/${id}/remake`)
   assert.equal(re.status, 200, JSON.stringify(re.body))
-  assert.ok(re.body.batch.rows.every((r) => r.extra[h] === '22'))
   const files = await filesOf([re.body.batch])
   const sheet = Object.entries(files[m1.id].parts).filter(([n]) => n.startsWith('xl/worksheets/')).map(([, x]) => x).join('')
-  assert.match(sheet, /<c r="G5"[^>]*>(<is><t>22<\/t><\/is>|<v>22<\/v>)/)
-  // Kept with the catalogue: the next Remake doesn't ask again.
-  assert.equal((await agent.post(`/api/catalogue-builder/batches/${id}/remake`)).status, 200)
+  // The cell stays (for its style) but holds nothing: no value, no formula.
+  assert.doesNotMatch(sheet, /<c r="G5"[^>]*[^/]>/)
 })
 
 test('sarees already live can be marked: Remake leaves them out and their SKUs stay taken on the account', async () => {
