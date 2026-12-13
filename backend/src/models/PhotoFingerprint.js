@@ -11,6 +11,9 @@ const photoFingerprintSchema = new mongoose.Schema(
     // Average colour of each square of a 4 × 4 grid (48 bytes as 96 hex chars), so a different colour of the
     // same design, shot in the same pose, is not mistaken for the same photo.
     colour: { type: String, required: true, match: /^[0-9a-f]{96}$/ },
+    // The photo's pixels sorted by lightness, red−green and yellow−blue (3 × 31 points, 186 hex chars). This is
+    // what tells two dark colours (navy and black) apart. Missing on fingerprints saved before it existed.
+    tones: { type: String, default: '', match: /^([0-9a-f]{186})?$/ },
   },
   { timestamps: true },
 )

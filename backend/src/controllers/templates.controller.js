@@ -50,6 +50,9 @@ export async function upload(req, res) {
     if (err.code === 'NOT_XLSX' || err.code === 'BAD_TEMPLATE') throw ApiError.badRequest(err.message)
     throw err
   }
+  // From New Catalogue's "Fresh template" box for one platform: refuse the other platform's file before anything changes.
+  const want = req.query.marketplace
+  if (want && parsed.marketplace !== want) throw ApiError.badRequest(`This is a ${parsed.marketplace} template, not a ${want} one. Download the template from the ${want} panel.`)
   // Uploading a newer copy of the same template replaces the file but keeps your settings for its columns.
   const existing = await PlatformTemplate.findOne({ marketplace: parsed.marketplace, name: parsed.name })
   if (existing) {
