@@ -453,3 +453,56 @@ test('sarees already live can be marked: Remake leaves them out and their SKUs s
   assert.equal((await agent.delete(`/api/catalogue-builder/batches/${id}`)).status, 200)
   assert.deepEqual((await AccountCatalogue.find({ account: m1.id, sellerSkuKey: /^KOLAM/ })).map((x) => x.sellerSkuKey), ['KOLAM - BLUE 002'])
 })
+
+test('a photo listing whose main photo only looks close to another is a warning: leave it out or save anyway', async () => {
+  const { f1, ft, cat } = await setup()
+  const PhotoFingerprint = (await import('../src/models/PhotoFingerprint.js')).default
+  const url = (n) => `https://res.cloudinary.com/demo/image/upload/catalogue-manager/mustard-${n}.jpg`
+  const flat = { colour: '80'.repeat(48), tones: '80'.repeat(93) }
+  await PhotoFingerprint.insertMany([
+    { url: url('front'), phash: '0000000000000000', ...flat },
+    { url: url('pallu'), phash: 'ffffffff00000000', ...flat }, // a different view: 32 of 64 bits apart
+    { url: url('front2'), phash: 'ffff000000000000', ...flat }, // a near shot of the front: 16 bits apart
+  ])
+  const base = flipkartRows()[0]
+  const sku = (n) => `DOT SQUARE - BLUE 00${n}`
+  const rows = [['front', 'pallu', 'front2'], ['pallu', 'front', 'front2'], ['front2', 'front', 'pallu']].map((o, i) => ({
+    ...base, sku: sku(i + 1), images: o.map(url), extra: { ...base.extra, Color: 'Blue' }, group: 'DOT SQUARE', where: `design 1, colour ${i + 1}`,
+  }))
+  const body = { categoryId: cat.id, groups: [{ templateId: ft.id, accountIds: [f1.id], rows }] }
+  const warned = await agent.post('/api/catalogue-builder/generate-multi').send(body)
+  assert.equal(warned.status, 409, JSON.stringify(warned.body))
+  assert.equal(warned.body.error.code, 'LOOKALIKE', JSON.stringify(warned.body))
+  assert.deepEqual(warned.body.warnings.map((w) => [w.row, w.sku, w.like]), [[2, sku(3), sku(1)]])
+  assert.match(warned.body.warnings[0].message, /Flipkart may refuse it as the same product, which fails its whole colour group/)
+
+  const made = await agent.post('/api/catalogue-builder/generate-multi').send({ ...body, acceptWarnings: true })
+  assert.equal(made.status, 201, JSON.stringify(made.body))
+  const id = made.body.batches[0].id
+
+  // Remake warns too; "leave it out" takes that saree out of the catalogue and frees its SKU.
+  const fresh = await agent.put(`/api/templates/${ft.id}/accounts/${f1.id}/file`).attach('file', await flipkartTemplate(), 'C_sari_aaaa1111_1312-1148FK_REQ9.xls')
+  assert.equal(fresh.status, 200)
+  const again = await agent.post(`/api/catalogue-builder/batches/${id}/remake`)
+  assert.equal(again.status, 409)
+  assert.equal(again.body.error.code, 'LOOKALIKE')
+  const left = await agent.post(`/api/catalogue-builder/batches/${id}/remake`).send({ leaveOut: [sku(3)] })
+  assert.equal(left.status, 200, JSON.stringify(left.body))
+  assert.deepEqual(left.body.batch.rows.map((r) => r.sku), [sku(1), sku(2)])
+  const AccountCatalogue = (await import('../src/models/AccountCatalogue.js')).default
+  assert.equal(await AccountCatalogue.countDocuments({ account: f1.id, sellerSkuKey: sku(3) }), 0)
+})
+
+test('a saree can be left out of a catalogue without remaking; its SKU is freed', async () => {
+  const { f1, ft, cat } = await setup()
+  const made = await agent.post('/api/catalogue-builder/generate-multi').send({ categoryId: cat.id, groups: [{ templateId: ft.id, accountIds: [f1.id], rows: flipkartRows() }] })
+  assert.equal(made.status, 201, JSON.stringify(made.body))
+  const id = made.body.batches[0].id
+  assert.equal((await agent.post(`/api/catalogue-builder/batches/${id}/leave-out`).send({ skus: [] })).status, 400)
+  assert.equal((await agent.post(`/api/catalogue-builder/batches/${id}/leave-out`).send({ skus: SKUS })).status, 400) // nothing would be left
+  const left = await agent.post(`/api/catalogue-builder/batches/${id}/leave-out`).send({ skus: [SKUS[1]] })
+  assert.equal(left.status, 200, JSON.stringify(left.body))
+  assert.deepEqual(left.body.batch.rows.map((r) => r.sku), [SKUS[0]])
+  const AccountCatalogue = (await import('../src/models/AccountCatalogue.js')).default
+  assert.equal(await AccountCatalogue.countDocuments({ account: f1.id, sellerSkuKey: SKUS[1] }), 0)
+})

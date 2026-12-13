@@ -4,7 +4,7 @@ import Product from '../models/Product.js'
 import SellerAccount from '../models/SellerAccount.js'
 import { writeCells } from './xlsx.service.js'
 import { emptyValueFor, isDescriptionHeader, isFabricField, isRequired } from './templateImport.service.js'
-import { fingerprintsFor, samePhoto } from './photoMatch.service.js'
+import { fingerprintsFor, lookalikePhoto, samePhoto } from './photoMatch.service.js'
 
 // Builds the upload-ready file for a "New Catalogue": the platform template, filled with
 //   fixed values (same on every listing) < seller account details < saree category details < what was typed per saree.
@@ -476,4 +476,44 @@ export async function buildFile(template, fileBuffer, sources, rows) {
     cells.set(r, rowCells)
   })
   return writeCells(fileBuffer, template.sheetName, cells)
+}
+
+/**
+ * Photo listings that a marketplace may refuse as "the same product as one of yours" (Flipkart: "matches an
+ * existing product of yours … Listing duplicate products is not permitted"), which on Flipkart fails its whole
+ * colour group. A saree's main photo is compared with the main photos of the other listings of the same colour:
+ * earlier rows of this list, and listings made before on the same accounts and platform. Exactly the same
+ * picture is already a duplicate (blocked); this finds photos that only LOOK close (a near shot of the same view).
+ * Rows: { sku, images, extra, group, where }. Returns warnings: [{ row, sku, message, like }].
+ */
+export async function findLookalikes(rows, { marketplace, accountIds = [], exceptBatchId, also = [] } = {}) {
+  const mains = rows.map((r) => str(r.images?.[0]))
+  if (!mains.some(Boolean)) return []
+  const colours = rows.map(sareeColour)
+  const older = []
+  if (accountIds.length) {
+    const batches = await CatalogueBatch.find({ account: { $in: accountIds }, marketplace, ...(exceptBatchId ? { _id: { $ne: exceptBatchId } } : {}) }).select('account rows.sku rows.skuKey rows.images rows.extra').lean()
+    const labels = new Map((await SellerAccount.find({ _id: { $in: accountIds } }).select('label').lean()).map((a) => [String(a._id), a.label]))
+    for (const b of batches) for (const old of b.rows) {
+      const url = str(old.images?.[0])
+      if (url) older.push({ url, sku: old.sku, skuKey: old.skuKey, colour: sareeColour(old), label: labels.get(String(b.account)) || '' })
+    }
+  }
+  // e.g. on Remake: this catalogue's sarees already live (left out of the new file) still count.
+  for (const r of also) if (str(r.images?.[0])) older.push({ url: str(r.images[0]), sku: r.sku, skuKey: skuKey(r.sku), colour: sareeColour(r), label: r.label || '' })
+  const prints = await fingerprintsFor([...mains, ...older.map((o) => o.url)])
+  const close = (a, b, ca, cb) => a !== b && !otherColour(ca, cb) && Boolean(ca || cb) && !samePhoto(prints.get(a), prints.get(b)) && lookalikePhoto(prints.get(a), prints.get(b))
+  const warnings = []
+  const keys = rows.map((r) => skuKey(r.sku))
+  mains.forEach((u, i) => {
+    if (!u) return
+    const j = mains.findIndex((v, k) => k < i && v && keys[k] !== keys[i] && close(v, u, colours[k], colours[i]))
+    if (j >= 0) {
+      warnings.push({ row: i, sku: rows[i].sku, like: rows[j].sku, message: `${rows[i].sku}: its main photo looks very close to the main photo of ${rows[j].sku}. ${marketplace} may refuse it as the same product${marketplace === 'Flipkart' ? ', which fails its whole colour group' : ''}. Leave it out, or put a clearly different photo first.` })
+      return
+    }
+    const old = older.find((o) => o.skuKey !== keys[i] && close(o.url, u, o.colour, colours[i]))
+    if (old) warnings.push({ row: i, sku: rows[i].sku, like: old.sku, message: `${rows[i].sku}: its main photo looks very close to the main photo of ${old.sku}${old.label ? `, already made for ${old.label}` : ''}. ${marketplace} may refuse it as the same product${marketplace === 'Flipkart' ? ', which fails its whole colour group' : ''}. Leave it out, or put a clearly different photo first.` })
+  })
+  return warnings
 }

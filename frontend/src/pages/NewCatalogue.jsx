@@ -321,6 +321,14 @@ export default function NewCatalogue() {
   const setDesign = (d, patch) => setDesigns((ds) => ds.map((x, j) => (j === d ? { ...x, ...patch } : x)))
   const setColour = (d, c, patch) => setDesigns((ds) => ds.map((x, j) => (j === d ? { ...x, colours: x.colours.map((y, k) => (k === c ? { ...y, ...patch } : y)) } : x)))
   const removeColour = (d, c) => setDesigns((ds) => ds.map((x, j) => (j === d ? { ...x, colours: x.colours.filter((_, k) => k !== c) } : x)))
+  // Photo listings a marketplace may refuse as the same product: take them all out of the form at once
+  // (a design left with no colour goes too), then Save again.
+  const leaveOutWarned = () => {
+    const out = new Set((result?.warnings || []).map((w) => place[w.row]).filter(Boolean).map((p) => `${p.d}:${p.c}`))
+    setDesigns((ds) => ds.map((x, d) => ({ ...x, colours: x.colours.filter((_, c) => !out.has(`${d}:${c}`)) })).filter((x) => x.colours.length))
+    setResult(null)
+    toast(`Left out ${out.size} listing${out.size === 1 ? '' : 's'}. Press Save again.`)
+  }
 
   const fileInputs = useRef({})
   // Photos land on the colour with this key, even if rows above it are removed while uploading.
@@ -366,7 +374,7 @@ export default function NewCatalogue() {
   const designIssues = (d) => [...new Map(allIssues.filter((x) => !x.colour && x.at.d === d).map((x) => [x.message, x])).values()]
 
   const ready = platforms.length > 0 && missingTemplate.length === 0 && category
-  const save = async () => {
+  const save = async ({ acceptWarnings = false } = {}) => {
     if (!ready) return toast('Choose at least one seller account and the saree category first.', 'error')
     setSaving(true)
     setResult(null)
@@ -379,6 +387,7 @@ export default function NewCatalogue() {
           accountIds: chosenBy[m].map((a) => a.id),
           rows: platformRows(designs, m, used[m], { separatePrice: both }),
         })),
+        ...(acceptWarnings ? { acceptWarnings: true } : {}),
       })
       toast(`${made.length} file${made.length === 1 ? '' : 's'} ready: ${made.map((b) => `${b.account.label} (${b.rows.length})`).join(', ')}. Downloading…`, 'success', 'All clear')
       download(made.length === 1 ? builderApi.batchFileUrl(made[0].id) : builderApi.zipUrl(made.map((b) => b.id)))
@@ -389,7 +398,7 @@ export default function NewCatalogue() {
     } catch (err) {
       const data = err.response?.data
       if (err.response?.status === 409 && (data?.duplicates || data?.problems)) {
-        setResult({ problems: data.problems || [], duplicates: data.duplicates || [], accountProblems: data.accountProblems || [] })
+        setResult({ problems: data.problems || [], duplicates: data.duplicates || [], accountProblems: data.accountProblems || [], warnings: data.warnings || [] })
         toast(data.error.message, 'error', 'Nothing was made')
       } else {
         const { message, fields } = apiError(err)
@@ -408,17 +417,22 @@ export default function NewCatalogue() {
   const [remaking, setRemaking] = useState(null)
   // A field the template now asks for that the saved sarees don't have (Meesho's Return Discount): typed once here.
   const [remakeAsk, setRemakeAsk] = useState(null) // { id, fields, values }
-  const remakeBatch = async (b, fill) => {
+  // Photo listings the marketplace may refuse as the same product: leave them out, or remake anyway.
+  const [remakeWarn, setRemakeWarn] = useState(null) // { id, warnings, body }
+  const remakeBatch = async (b, body = {}) => {
     setRemaking(b.id)
     try {
-      const nb = await builderApi.remakeBatch(b.id, fill ? { fill } : {})
+      const nb = await builderApi.remakeBatch(b.id, body)
       setRemakeAsk(null)
+      setRemakeWarn(null)
       toast(`${nb.batchCode} remade for ${nb.account.label}${nb.downloadName ? ` as ${nb.downloadName}` : ''}. Downloading…`, 'success')
       download(builderApi.batchFileUrl(nb.id))
       loadBatches()
     } catch (err) {
-      const ask = err.response?.data?.ask
+      const data = err.response?.data
+      const ask = data?.ask
       if (ask?.length) setRemakeAsk({ id: b.id, fields: ask, values: Object.fromEntries(ask.map((f) => [f, ''])) })
+      else if (data?.error?.code === 'LOOKALIKE') { setRemakeAsk(null); setRemakeWarn({ id: b.id, warnings: data.warnings || [], body }) }
       else toast(apiError(err).message, 'error', 'Not remade')
     } finally {
       setRemaking(null)
@@ -439,6 +453,19 @@ export default function NewCatalogue() {
     }
   }
 
+  // A saree the platform refused for good (e.g. Flipkart: "matches an existing product of yours"): out of the
+  // catalogue, so the next Remake doesn't send it again and fail its colour group.
+  const leaveOutTicked = async (b) => {
+    try {
+      const nb = await builderApi.leaveOut(b.id, [...liveEdit.skus])
+      setLiveEdit(null)
+      toast(`${b.rows.length - nb.rows.length} saree${b.rows.length - nb.rows.length === 1 ? '' : 's'} taken out of ${nb.batchCode}. Its SKU is free on ${nb.account.label}.`)
+      loadBatches()
+    } catch (err) {
+      toast(apiError(err).message, 'error', 'Not changed')
+    }
+  }
+
   const removeBatch = async () => {
     try {
       await builderApi.removeBatch(removing.id)
@@ -452,6 +479,7 @@ export default function NewCatalogue() {
   }
 
   const blocked = result && (result.duplicates.length > 0 || result.problems.length > 0 || result.accountProblems?.length > 0)
+  const onlyWarnings = result && !blocked && result.warnings?.length > 0
 
   return (
     <div className="pb-24">
@@ -552,6 +580,20 @@ export default function NewCatalogue() {
         </div>
       </div>
 
+      {result?.warnings?.length > 0 && (
+        <div className="mb-4 flex gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+          <AlertTriangle className="h-5 w-5 shrink-0" />
+          <div>
+            <p className="font-semibold">{result.warnings.length} photo listing{result.warnings.length === 1 ? '' : 's'} may be refused as the same product</p>
+            <p className="mb-1">Their main photo looks very close to another listing of the same colour. Flipkart refuses such a listing as a duplicate, and then fails its whole colour group.</p>
+            <ul className="mb-2 list-disc pl-5">{result.warnings.map((w) => <li key={w.row}>{both && w.marketplace ? `${w.marketplace}: ` : ''}{w.message}</li>)}</ul>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className="btn-primary px-3 py-1.5" onClick={leaveOutWarned}>Leave {result.warnings.length === 1 ? 'it' : 'them'} out</button>
+              {onlyWarnings && <button type="button" className="btn-secondary px-3 py-1.5" disabled={saving} onClick={() => save({ acceptWarnings: true })}>Save anyway</button>}
+            </div>
+          </div>
+        </div>
+      )}
       {blocked && (
         <div className="mb-4 flex gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
           <AlertTriangle className="h-5 w-5 shrink-0" />
@@ -779,7 +821,7 @@ export default function NewCatalogue() {
           <p className="text-sm text-slate-500">
             {ready ? <>Save checks every SKU and photo against <b>all your accounts</b> and each other. If all is clear, you get one file per account: {platforms.map((m) => `${chosenBy[m].length} ${m}`).join(' and ')}{chosen.length > 1 ? ' (in one zip)' : ''}.</> : 'Tick at least one seller account and choose the category above.'}
           </p>
-          <button className="btn-primary" onClick={save} disabled={saving || !ready}>
+          <button className="btn-primary" onClick={() => save()} disabled={saving || !ready}>
             {saving ? <Spinner className="h-4 w-4 text-white" /> : <CheckCircle2 className="h-4 w-4" />} {saving ? 'Checking…' : 'Save & download'}
           </button>
         </div>
@@ -813,7 +855,7 @@ export default function NewCatalogue() {
                   )}
                   {liveEdit?.id === b.id && (
                     <div className="mt-2 rounded-lg bg-emerald-50 p-2 text-xs text-slate-700">
-                      <p className="mb-1.5 font-medium">Tick the sarees already live on {b.account.label} (they passed QC). Remake leaves them out, so they aren't uploaded twice.</p>
+                      <p className="mb-1.5 font-medium">Tick sarees, then: <b>Save as live</b> for those already live on {b.account.label} (they passed QC; Remake leaves them out), or <b>Leave ticked out</b> for one the platform refused for good (it leaves this catalogue).</p>
                       <div className="grid gap-1 sm:grid-cols-2 lg:grid-cols-3">
                         {b.rows.map((r) => (
                           <label key={r.sku} className="flex cursor-pointer items-center gap-2">
@@ -823,8 +865,12 @@ export default function NewCatalogue() {
                           </label>
                         ))}
                       </div>
-                      <div className="mt-2 flex gap-2">
-                        <button type="button" className="btn-primary px-3 py-1.5" onClick={() => saveLive(b)}>Save</button>
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        <button type="button" className="btn-primary px-3 py-1.5" onClick={() => saveLive(b)}>Save as live</button>
+                        <button type="button" className="btn-secondary px-3 py-1.5 text-red-700" disabled={!liveEdit.skus.size || liveEdit.skus.size === b.rows.length} onClick={() => leaveOutTicked(b)}
+                          title="For a saree the platform refused (e.g. Flipkart: matches an existing product of yours). It is taken out of this catalogue and its SKU is freed.">
+                          Leave ticked out of this catalogue
+                        </button>
                         <button type="button" className="btn-ghost px-2 py-1.5" onClick={() => setLiveEdit(null)}>Cancel</button>
                       </div>
                     </div>
@@ -832,9 +878,24 @@ export default function NewCatalogue() {
                   {b.downloadName && b.downloadName !== b.fileName && (
                     <p className="truncate text-xs text-slate-500">Downloads as <span className="font-medium">{b.downloadName}</span>. Upload it to Flipkart under this exact name.</p>
                   )}
+                  {remakeWarn?.id === b.id && (
+                    <div className="mt-2 rounded-lg bg-amber-50 p-2 text-xs text-amber-900">
+                      <p className="font-medium">Not remade yet: {remakeWarn.warnings.length} photo listing{remakeWarn.warnings.length === 1 ? '' : 's'} may be refused as the same product{b.marketplace === 'Flipkart' ? ' (and fail the whole colour group)' : ''}.</p>
+                      <ul className="my-1 list-disc pl-5">{remakeWarn.warnings.map((w) => <li key={w.sku}>{w.message}</li>)}</ul>
+                      <div className="flex flex-wrap gap-2">
+                        <button type="button" className="btn-primary px-3 py-1.5" disabled={remaking !== null}
+                          onClick={() => remakeBatch(b, { ...remakeWarn.body, leaveOut: remakeWarn.warnings.map((w) => w.sku) })}>
+                          Leave out {remakeWarn.warnings.map((w) => w.sku).join(', ')} and remake
+                        </button>
+                        <button type="button" className="btn-secondary px-3 py-1.5" disabled={remaking !== null} onClick={() => remakeBatch(b, { ...remakeWarn.body, acceptWarnings: true })}>Remake anyway</button>
+                        <button type="button" className="btn-ghost px-2 py-1.5" onClick={() => setRemakeWarn(null)}>Cancel</button>
+                      </div>
+                      <p className="mt-1 text-amber-800">Leaving out removes {remakeWarn.warnings.length === 1 ? 'that saree' : 'those sarees'} from this catalogue and frees {remakeWarn.warnings.length === 1 ? 'its SKU' : 'their SKUs'} on {b.account.label}.</p>
+                    </div>
+                  )}
                   {remakeAsk?.id === b.id && (
                     <form className="mt-2 flex flex-wrap items-end gap-2 rounded-lg bg-amber-50 p-2 text-xs text-amber-900"
-                      onSubmit={(e) => { e.preventDefault(); remakeBatch(b, remakeAsk.values) }}>
+                      onSubmit={(e) => { e.preventDefault(); remakeBatch(b, { fill: remakeAsk.values }) }}>
                       <p className="w-full">The new {b.marketplace} template asks for this, and these sarees don't have it yet. Type it once for all {b.rows.length}:</p>
                       {remakeAsk.fields.map((f) => (
                         <label key={f} className="flex flex-col gap-1">

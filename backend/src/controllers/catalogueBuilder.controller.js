@@ -8,7 +8,7 @@ import { nextSequence } from '../models/Counter.js'
 import ApiError from '../utils/ApiError.js'
 import { fromMap, toMap } from '../utils/mapKeys.js'
 import JSZip from 'jszip'
-import { buildFile, checkRows, findDuplicates, isReturnDiscount, listingsFor, skuKey } from '../services/catalogueBuilder.service.js'
+import { buildFile, checkRows, findDuplicates, findLookalikes, isReturnDiscount, listingsFor, skuKey } from '../services/catalogueBuilder.service.js'
 import { hostImage } from '../services/imageHosting.service.js'
 import { loadBlockedWords, loadMeeshoWords } from './meeshoWords.controller.js'
 
@@ -157,6 +157,30 @@ export async function removeBatch(req, res) {
   res.json({ ok: true })
 }
 
+// Takes sarees out of a catalogue for good and frees their SKUs on its account (so they can be listed later).
+async function takeOut(b, keys) {
+  const keep = b.rows.filter((r) => !keys.has(r.skuKey))
+  if (!keep.length) throw ApiError.badRequest('That would leave nothing in this catalogue. Delete it instead.')
+  const gone = b.rows.filter((r) => keys.has(r.skuKey)).map((r) => r.skuKey)
+  b.rows = keep
+  b.liveSkus = (b.liveSkus || []).filter((k) => !keys.has(k))
+  await AccountCatalogue.deleteMany({ account: b.account._id || b.account, source: 'app', catalogue: null, sellerSkuKey: { $in: gone } })
+  await b.save()
+}
+
+// POST /api/catalogue-builder/batches/:id/leave-out  { skus: [sku] }  — e.g. a photo listing Flipkart refused as
+// the same product: out of this catalogue (and the next Remake), its SKU freed on the account.
+export async function leaveOutRows(req, res) {
+  const b = await CatalogueBatch.findById(req.params.id).populate('account', 'label storeName').populate('category', 'name').populate('template', 'name fileName')
+  if (!b) throw ApiError.notFound('Catalogue not found.')
+  const keys = new Set((req.body?.skus || []).map((s) => skuKey(String(s))))
+  const unknown = [...keys].filter((k) => !b.rows.some((r) => r.skuKey === k))
+  if (!keys.size) throw ApiError.badRequest('Tick at least one saree.')
+  if (unknown.length) throw ApiError.badRequest(`${unknown.join(', ')} ${unknown.length === 1 ? 'is' : 'are'} not in ${b.batchCode}.`)
+  await takeOut(b, keys)
+  res.json({ batch: serializeBatch(b) })
+}
+
 // POST /api/catalogue-builder/batches/:id/live  { skus: [sku] }  — which of this catalogue's sarees are already live
 // on its account (e.g. 5 of a file passed QC). Remake leaves them out, and the account keeps them as uploaded, so
 // the same SKU can't be listed there again. The list replaces the previous one (untick to undo).
@@ -186,11 +210,18 @@ export async function remakeBatch(req, res) {
   // body.fill: { [field]: value } for a field the template now asks for and the saved sarees don't have
   // (e.g. Meesho's newer "Wrong/Defective Return Discount(₹)"): given to every saree that has it empty, and kept.
   const fill = Object.fromEntries(Object.entries(req.body?.fill || {}).map(([k, v]) => [String(k), String(v ?? '').trim()]).filter(([, v]) => v))
-  const saved = b.rows.map((r) => {
+  let saved = b.rows.map((r) => {
     const extra = fromMap(r.extra)
     for (const [k, v] of Object.entries(fill)) if (!String(extra[k] ?? '').trim()) extra[k] = v
     return { sku: r.sku, productName: r.productName, price: r.price, mrp: r.mrp, images: [...r.images], extra, group: r.group || '' }
   })
+  // body.leaveOut: SKUs to take out of this catalogue for good (e.g. a photo listing the marketplace would refuse
+  // as the same product): removed from it, and their SKUs freed on the account.
+  const leaveOut = new Set((req.body?.leaveOut || []).map((s) => skuKey(String(s))))
+  if (leaveOut.size) {
+    await takeOut(b, leaveOut)
+    saved = saved.filter((r) => !leaveOut.has(skuKey(r.sku)))
+  }
   // Sarees already live on the account (marked "Live") stay out of the new file.
   const live = new Set(b.liveSkus || [])
   const pending = saved.filter((r) => !live.has(skuKey(r.sku)))
@@ -212,6 +243,15 @@ export async function remakeBatch(req, res) {
     const ask = [...new Set(problems.filter((p) => p.source === 'row' && isReturnDiscount(p.field)).map((p) => p.field))]
     const only = ask.length && problems.every((p) => ask.includes(p.field))
     return res.status(409).json({ error: { message: `Not remade: ${problems[0].message}` }, problems, duplicates: [], ask: only ? ask : [] })
+  }
+  const warnings = await findLookalikes(rows, { marketplace: ctx.template.marketplace, accountIds: [ctx.account._id], exceptBatchId: b._id, also: saved.filter((r) => live.has(skuKey(r.sku))) })
+  if (warnings.length && !req.body?.acceptWarnings) {
+    return res.status(409).json({
+      error: { message: `${warnings.length} photo listing${warnings.length === 1 ? '' : 's'} may be refused as the same product. Leave ${warnings.length === 1 ? 'it' : 'them'} out, or remake anyway.`, code: 'LOOKALIKE' },
+      problems: [],
+      duplicates: [],
+      warnings,
+    })
   }
   try {
     b.file = await buildFile(ctx.effective, ctx.source.file, ctx.sources, rows)
@@ -363,7 +403,25 @@ async function runChecksMulti(body) {
   })
   duplicates.sort((a, b) => a.row - b.row)
   const accountProblems = await templateFileProblems(groups.flatMap((g) => g.contexts))
-  return { groups, problems, duplicates, accountProblems, ok: problems.length === 0 && duplicates.length === 0 && accountProblems.length === 0 }
+  // Photo listings whose main photo only looks close to another's: a marketplace may still call them the same
+  // product. A warning: Save goes ahead once the seller says so (acceptWarnings).
+  const warnings = []
+  for (const [i, g] of groups.entries()) {
+    const accountIds = g.contexts.map((c) => c.account._id)
+    // Each account gets the listings its file holds (Meesho: photo listings only where switched on).
+    const rowsOf = new Map()
+    for (const c of g.contexts) {
+      const kept = listingsFor(markets[i], g.body.rows, c.account)
+      for (const r of kept) rowsOf.set(r, true)
+    }
+    const listed = g.body.rows.map((r) => (rowsOf.has(r) ? r : { ...r, images: [] }))
+    for (const w of await findLookalikes(listed, { marketplace: markets[i], accountIds })) {
+      if (!warnings.some((x) => x.row === w.row)) warnings.push({ ...w, marketplace: markets[i] })
+    }
+  }
+  warnings.sort((a, b) => a.row - b.row)
+  const warned = warnings.length > 0 && !body.acceptWarnings
+  return { groups, problems, duplicates, accountProblems, warnings, ok: problems.length === 0 && duplicates.length === 0 && accountProblems.length === 0 && !warned }
 }
 
 // Flipkart takes each downloaded template file only once ("Feed is already present in our system"): an account
@@ -387,19 +445,26 @@ async function templateFileProblems(contexts) {
 
 // POST /api/catalogue-builder/check-multi
 export async function checkMulti(req, res) {
-  const { problems, duplicates, accountProblems, ok } = await runChecksMulti(req.body)
-  res.json({ ok, problems, duplicates, accountProblems })
+  const { problems, duplicates, accountProblems, warnings, ok } = await runChecksMulti(req.body)
+  res.json({ ok, problems, duplicates, accountProblems, warnings })
 }
 
 // POST /api/catalogue-builder/generate-multi
 export async function generateMulti(req, res) {
-  const { groups, problems, duplicates, accountProblems, ok } = await runChecksMulti(req.body)
+  const { groups, problems, duplicates, accountProblems, warnings, ok } = await runChecksMulti(req.body)
   if (!ok) {
+    const onlyWarnings = !problems.length && !duplicates.length && !accountProblems.length
     return res.status(409).json({
-      error: { message: duplicates.length ? 'Some SKUs or photos already exist. Nothing was made for any account; fix them and save again.' : accountProblems.length && !problems.length ? accountProblems[0].message : 'Some details are missing or not allowed. Nothing was made.' },
+      error: {
+        message: onlyWarnings
+          ? `${warnings.length} photo listing${warnings.length === 1 ? '' : 's'} may be refused as the same product. Leave ${warnings.length === 1 ? 'it' : 'them'} out, or save anyway.`
+          : duplicates.length ? 'Some SKUs or photos already exist. Nothing was made for any account; fix them and save again.' : accountProblems.length && !problems.length ? accountProblems[0].message : 'Some details are missing or not allowed. Nothing was made.',
+        code: onlyWarnings ? 'LOOKALIKE' : undefined,
+      },
       problems,
       duplicates,
       accountProblems,
+      warnings,
     })
   }
   // Every file of every platform first; only then save any of them.

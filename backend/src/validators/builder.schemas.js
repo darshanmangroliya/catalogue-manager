@@ -75,6 +75,8 @@ export const builderMultiSchema = z
       )
       .min(1, 'Choose at least one seller account')
       .max(2, 'Choose at most one Meesho and one Flipkart template'),
+    // Save even though some photo listings' main photos look close to others (warnings).
+    acceptWarnings: z.boolean().optional(),
   })
   .refine((b) => new Set(b.groups.map((g) => g.templateId)).size === b.groups.length, { message: 'Choose one template per platform', path: ['groups'] })
   .refine((b) => b.groups.every((g) => g.rows.length === b.groups[0].rows.length), { message: 'Every platform needs the same sarees', path: ['groups'] })

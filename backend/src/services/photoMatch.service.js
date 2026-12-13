@@ -146,6 +146,18 @@ export function samePhoto(a, b) {
   return colourDistance(a.colour, b.colour) <= COLOUR_LIMIT
 }
 
+// "Looks close": not the same picture, but a near shot of the same saree (same view, a little moved or posed
+// differently). Marketplaces (Flipkart's "matches an existing product of yours") may call two listings whose main
+// photos look this close the same product, so it is a warning, never a block.
+export const LOOKALIKE_PHASH_LIMIT = 20
+export const LOOKALIKE_TONES_LIMIT = 1.6
+export function lookalikePhoto(a, b) {
+  if (!a || !b) return false
+  if (hammingDistance(a.phash, b.phash) > LOOKALIKE_PHASH_LIMIT) return false
+  if (a.tones && b.tones) return tonesDistance(a.tones, b.tones) <= LOOKALIKE_TONES_LIMIT
+  return colourDistance(a.colour, b.colour) <= COLOUR_LIMIT * 1.5
+}
+
 /** Saves the fingerprint of a photo the app just uploaded, so it never has to be downloaded again. */
 export async function rememberPhoto(url, buffer) {
   const fp = await fingerprintOf(buffer)
