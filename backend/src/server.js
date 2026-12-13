@@ -27,9 +27,17 @@ async function main() {
   await PlatformTemplate.applyFabricDefaults()
 
   const app = createApp()
-  const server = app.listen(env.PORT, () => {
-    const where = process.env.RENDER_EXTERNAL_URL || `http://localhost:${env.PORT}`
-    console.log(`API running at ${where}/api (${env.NODE_ENV})`)
+  // `npm start` on your PC passes --port 3006, so the whole app opens where `npm run dev` shows it.
+  // Render (and `npm run dev`) don't pass it and use PORT (Render sets its own).
+  const port = portArg(process.argv) || env.PORT
+  const server = app.listen(port, () => {
+    const where = process.env.RENDER_EXTERNAL_URL || `http://localhost:${port}`
+    console.log(portArg(process.argv) ? `Catalogue Manager is running: open ${where}` : `API running at ${where}/api (${env.NODE_ENV})`)
+  })
+  server.on('error', (err) => {
+    if (err.code === 'EADDRINUSE') console.error(`Port ${port} is already in use. Is the app (or npm run dev) already running in another window? Close it with Ctrl+C and try again.`)
+    else console.error(err)
+    process.exit(1)
   })
 
   const shutdown = async () => {
@@ -42,3 +50,11 @@ async function main() {
 }
 
 main()
+
+// "--port 3006" (or "--port=3006") on the command line, as a number; null if not given.
+function portArg(argv) {
+  const i = argv.findIndex((a) => a === '--port' || a.startsWith('--port='))
+  if (i < 0) return null
+  const n = Number(argv[i].includes('=') ? argv[i].split('=')[1] : argv[i + 1])
+  return Number.isInteger(n) && n > 0 ? n : null
+}

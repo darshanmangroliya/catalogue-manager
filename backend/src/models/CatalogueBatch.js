@@ -26,7 +26,9 @@ const catalogueBatchSchema = new mongoose.Schema(
     template: { type: mongoose.Schema.Types.ObjectId, ref: 'PlatformTemplate', required: true },
     rows: { type: [rowSchema], default: [] },
     fileName: { type: String, required: true },
-    downloadName: { type: String, default: null }, // the name the marketplace needs (Flipkart: its template's name)
+    downloadName: { type: String, default: null },
+    // SKUs (in capitals) of this catalogue already live on the account: Remake leaves them out of the file.
+    liveSkus: { type: [String], default: [] }, // the name the marketplace needs (Flipkart: its template's name)
     file: { type: Buffer, required: true, select: false },
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   },

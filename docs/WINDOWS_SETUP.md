@@ -84,7 +84,7 @@ They are saved as drafts. Delete them later on the Catalogues page (tick them, t
 Product photos are saved in `backend\uploads\` (resized and compressed, usually 100–400 KB each). Back up this folder together with your database. You can change the folder with `UPLOADS_DIR` in `backend\.env`, or with `npm run setup:shared` (for example to a Google Drive folder shared with another computer).
 
 ### Everyday use on one port
-`npm start` builds the website and serves everything from http://localhost:4000. Use this if you don't need live code reloading.
+`npm start` builds the website and serves everything from http://localhost:3006 (the same address as `npm run dev`; stop one before starting the other). Use this if you don't need live code reloading.
 
 ## 5. Forgot your password?
 

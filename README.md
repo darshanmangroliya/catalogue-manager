@@ -46,8 +46,8 @@ The browser opens at http://localhost:3006. The first time, create your owner ac
 | `npm run setup:shared` | Chooses the database (local or free MongoDB Atlas) and the photos folder, to share data between PCs |
 | `npm run db:copy-to-atlas` | Copies your existing local data into Atlas (one time, asks first, never deletes) |
 | `npm run photos:move-to-cloud` | Copies photos from the older Create Catalogue form to Cloudinary, so the online copy can show them (never deletes) |
-| `npm start` | Builds the website and serves everything from http://localhost:4000 |
-| `npm test` | Runs the backend tests against a temporary database (the first run downloads a ~100 MB MongoDB test binary, so give it a few minutes) |
+| `npm start` | Builds the website and serves everything from http://localhost:3006 |
+| `npm test` | Runs the backend tests against a temporary database (the first run downloads a MongoDB test program of several hundred MB, so give it a while) |
 | `npm run reset-password` | Sets a new password if you forget it |
 | `npm run seed:demo-accounts` | Adds the six sample seller accounts (optional) |
 | `npm run clear:demo-data` | Deletes only the sample accounts and sarees added by the seed commands (asks first) |
