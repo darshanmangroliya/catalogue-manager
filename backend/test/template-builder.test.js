@@ -69,6 +69,17 @@ test('works out the template formulas', () => {
   assert.equal(evaluateFormula('IF(F7>28,F7-28,"")', new Map([['F', 20]])), '')
   assert.equal(evaluateFormula('IF(M7="India","Not Required","")', v), 'Not Required')
   assert.equal(evaluateFormula('SUM(A1:A3)', v), undefined)
+  // Meesho's newer template: "Wrong/Defective Return Discount" = 30% of the Meesho price, at most ₹28.
+  const discount = 'IF(INT(MIN(F7*30/100,28))=0,"",INT(MIN(F7*30/100,28)))'
+  assert.equal(evaluateFormula(discount, new Map([['F', 625]])), 28)
+  assert.equal(evaluateFormula(`=${discount}`, new Map([['F', 625]])), 28)
+  assert.equal(evaluateFormula(discount, new Map([['F', 50]])), 15)
+  assert.equal(evaluateFormula(discount, new Map([['F', 3]])), '')
+  assert.equal(evaluateFormula(discount, new Map()), '')
+  assert.equal(evaluateFormula('ROUND(F7*1.05,0)', v), 849)
+  assert.equal(evaluateFormula('IF(M7<>"India",1,2)', v), 2)
+  assert.equal(evaluateFormula('F7+M7', v), undefined) // text can't be added
+  assert.equal(evaluateFormula('FOO(F7)', v), undefined)
 })
 
 test('writes sarees into the template and keeps everything else', async () => {
@@ -112,6 +123,28 @@ test('writes sarees into the template and keeps everything else', async () => {
   const xml = await wb.zip.file('xl/worksheets/sheet1.xml').async('string')
   assert.match(xml, /<dataValidation type="list" sqref="Y5:Y12">/)
   assert.match(await wb.zip.file('xl/workbook.xml').async('string'), /fullCalcOnLoad="1"/)
+})
+
+test("Meesho's newer template: the Wrong/Defective Return Discount is typed for every saree, never worked out", async () => {
+  const file = await meeshoTemplate({ returnDiscount: true })
+  const t = await parseTemplate(file)
+  const h = 'Wrong/Defective Return Discount(₹)'
+  const g = col(t, h)
+  assert.equal(g.source, 'row') // typed per saree
+  assert.ok(g.formula)
+  for (const [k, v] of Object.entries(meeshoOnceValues)) col(t, k).fixedValue = v
+  const sources = { accountValues, categoryValues }
+  // Left empty: Save stops and says where to type it.
+  const empty = checkRows(t, sources, [{ ...saree(1), price: 625 }])
+  assert.ok(empty.some((p) => p.field === h && p.message.startsWith(`Type the ${h}`)), JSON.stringify(empty))
+  assert.ok(checkRows(t, sources, [saree(1, { [h]: '900' })]).some((p) => p.field === h && /not be more than the selling price/.test(p.message)))
+  assert.ok(!checkRows(t, sources, [{ ...saree(1, { [h]: '22' }), price: 625 }]).some((p) => p.field === h))
+  // Typed: the file carries exactly that number, not the template's formula.
+  const out = await buildFile(t, file, sources, [{ ...saree(1, { [h]: '22' }), price: 625 }, saree(2, { [h]: '28' })])
+  const { rows } = await readSheet(await openWorkbook(out), 'Sarees-Fill this')
+  assert.equal(rows.get(5).get('G').value, '22')
+  assert.equal(rows.get(5).get('G').formula, null)
+  assert.equal(rows.get(6).get('G').value, '28')
 })
 
 test('escapes special characters and refuses more rows than the template holds', async () => {

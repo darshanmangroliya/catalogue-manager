@@ -17,6 +17,9 @@ const sellerAccountSchema = new mongoose.Schema(
     status: { type: String, enum: ACCOUNT_STATUSES, default: 'active', index: true },
     connection: { type: String, enum: CONNECTION_STATES, default: 'csv_only' },
     notes: { type: String, trim: true, maxlength: 1000, default: '' },
+    // Meesho only: New Catalogue puts the photo listings ("Make photo listings": 002, 003 … with another photo
+    // first) in this account's file too. Off by default: Meesho may treat them as duplicates of the first listing.
+    meeshoPhotoListings: { type: Boolean, default: false },
     // Details this account always puts in its listings (brand, manufacturer/packer address, ...),
     // keyed by the template column header they fill.
     listingDefaults: { type: Map, of: String, default: {} },
@@ -75,6 +78,7 @@ sellerAccountSchema.methods.toPublic = function toPublic() {
     status: this.status,
     connection: this.connection,
     notes: this.notes,
+    meeshoPhotoListings: Boolean(this.meeshoPhotoListings),
     listingDefaults: fromMap(this.listingDefaults),
     lastSync: this.lastSync,
     lastCheckedAt: this.lastCheckedAt,

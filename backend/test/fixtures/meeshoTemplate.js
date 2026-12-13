@@ -3,7 +3,7 @@ import JSZip from 'jszip'
 // A small stand-in for Meesho's "Sarees" bulk-upload template, with the same layout:
 // a "Sarees-Fill this" sheet (row 2 compulsory/optional, row 3 descriptions, data from row 5, formula columns)
 // and a "Validation Sheet" (field names in row 1, dropdown values from row 3).
-const FIELDS = [
+const FIELDS_V1 = [
   // [col, name, status, options, formula]
   ['B', 'ERROR STATUS', 'Do not fill these 2 columns. To be filled by Meesho only.'],
   ['C', 'ERROR MESSAGE', 'Do not fill these 2 columns. To be filled by Meesho only.'],
@@ -41,7 +41,11 @@ const row = (r, cells) => `<row r="${r}">${cells.join('')}</row>`
 const sheet = (rows, extra = '') =>
   `<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><dimension ref="A1:AU${rows.length ? 12 : 1}"/><sheetData>${rows.join('')}</sheetData>${extra}</worksheet>`
 
-export async function meeshoTemplate() {
+// returnDiscount: Meesho's newer file, where the returns price column became a discount.
+export async function meeshoTemplate({ returnDiscount = false } = {}) {
+  const FIELDS = returnDiscount
+    ? FIELDS_V1.map((f) => (f[0] === 'G' ? ['G', 'Wrong/Defective Return Discount(₹)', 'Optional Field', [], 'IF(INT(MIN(F5*30/100,28))=0,"",INT(MIN(F5*30/100,28)))'] : f))
+    : FIELDS_V1
   const fill = [
     row(1, [strCell('A1', 'Sarees Template (Women Fashion/Ethnic Wear/Sarees)')]),
     row(2, [strCell('A2', 'Field Names'), ...FIELDS.map(([c, , s]) => strCell(`${c}2`, s))]),

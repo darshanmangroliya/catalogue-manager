@@ -39,6 +39,7 @@ const base = {
   pickupPincode: optionalText(6, PINCODE, 'Pincode must be 6 digits'),
   notes: z.string().trim().max(1000, 'Notes are too long (max 1000 characters)').optional(),
   status: z.enum(ACCOUNT_STATUSES).optional(),
+  meeshoPhotoListings: z.boolean().optional(),
 }
 
 export const createAccountSchema = z.object({
@@ -57,6 +58,7 @@ export const updateAccountSchema = z
     pickupPincode: base.pickupPincode,
     notes: base.notes,
     status: base.status,
+    meeshoPhotoListings: base.meeshoPhotoListings,
   })
   .strict()
 
