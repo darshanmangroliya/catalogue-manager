@@ -21,7 +21,7 @@ export default function ListingCheckBox({ marketplace, audit, fill, onFill, scor
   const counts = ['Critical', 'High', 'Medium', 'Low'].map((s) => [s, audit.issues.filter((i) => i.severity === s).length]).filter(([, n]) => n)
   const tone = marketplace === 'Flipkart' ? 'border-blue-100 bg-blue-50/30' : 'border-fuchsia-100 bg-fuchsia-50/30'
   return (
-    <div className={`mt-4 rounded-xl border p-3 ${tone}`}>
+    <div className={`mt-4 rounded-md border p-3 ${tone}`}>
       <div className="flex flex-wrap items-center gap-2">
         <MarketplaceTag marketplace={marketplace} />
         <span className="text-sm font-semibold text-slate-700">Listing check</span>

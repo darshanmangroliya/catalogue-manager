@@ -49,13 +49,13 @@ export default function Dashboard() {
   const filtersOn = Object.values(f).some(Boolean)
 
   const stats = data && [
-    { label: 'Total Products', value: data.products, icon: Package, tone: 'indigo', to: '/products' },
-    { label: 'Total Catalogues', value: data.counts.All ?? 0, icon: Layers, tone: 'sky', to: '/products', hint: `${data.counts.Ready ?? 0} ready · ${data.counts.Draft ?? 0} drafts` },
-    { label: 'Seller Accounts', value: accounts.length, icon: Store, tone: 'violet', to: '/accounts', hint: `${accounts.filter((a) => a.status === 'active').length} active` },
-    { label: 'Live Listings', value: count('Uploaded'), icon: CheckCircle2, tone: 'green', to: '/listings', hint: 'Uploaded or imported' },
-    { label: 'Failed / Rejected', value: count('Failed', 'Rejected'), icon: XCircle, tone: 'red', to: '/listings' },
-    { label: 'Pending', value: count('Pending', 'Processing'), icon: Clock, tone: 'yellow', to: '/listings', hint: 'Waiting for the marketplace' },
-    { label: 'Marked Duplicate', value: count('Duplicate'), icon: Copy, tone: 'amber', to: '/duplicates', hint: 'Run a check to see per account' },
+    { label: 'Products', value: data.products, icon: Package, tone: 'indigo', to: '/products' },
+    { label: 'Catalogues', value: data.counts.All ?? 0, icon: Layers, tone: 'plum', to: '/products', hint: `${data.counts.Ready ?? 0} ready · ${data.counts.Draft ?? 0} drafts` },
+    { label: 'Seller accounts', value: accounts.length, icon: Store, tone: 'plum', to: '/accounts', hint: `${accounts.filter((a) => a.status === 'active').length} active` },
+    { label: 'Live listings', value: count('Uploaded'), icon: CheckCircle2, tone: 'green', to: '/listings', hint: 'Uploaded or imported' },
+    { label: 'Failed or rejected', value: count('Failed', 'Rejected'), icon: XCircle, tone: 'red', to: '/listings' },
+    { label: 'Pending', value: count('Pending', 'Processing'), icon: Clock, tone: 'amber', to: '/listings', hint: 'Waiting for the marketplace' },
+    { label: 'Marked duplicate', value: count('Duplicate'), icon: Copy, tone: 'amber', to: '/duplicates', hint: 'Run a check to see per account' },
   ]
 
   const perAccount = accounts

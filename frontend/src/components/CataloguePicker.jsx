@@ -24,7 +24,7 @@ export default function CataloguePicker({ value, onChange, isMulti = false, plac
       menuPortalTarget={typeof document !== 'undefined' ? document.body : null}
       menuPosition="fixed"
       styles={{
-        control: (base, s) => ({ ...base, minHeight: 38, borderRadius: 8, fontSize: 14, borderColor: s.isFocused ? '#6366f1' : '#cbd5e1', boxShadow: s.isFocused ? '0 0 0 2px #e0e7ff' : 'none' }),
+        control: (base, s) => ({ ...base, minHeight: 38, borderRadius: 6, fontSize: 14, borderColor: s.isFocused ? '#1d8077' : '#cbc1cf', boxShadow: s.isFocused ? '0 0 0 2px #d3ebe7' : 'none' }),
         menuPortal: (base) => ({ ...base, zIndex: 80 }),
         menu: (base) => ({ ...base, fontSize: 14 }),
         indicatorSeparator: () => ({ display: 'none' }),
