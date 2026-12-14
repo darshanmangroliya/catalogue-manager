@@ -74,7 +74,7 @@ The same seller ID can't be added twice on one marketplace (case-insensitive che
 - Algorithm: AES-256-GCM with a random 12-byte IV per save. GCM also detects tampering.
 - Key: `CREDENTIALS_KEY` in `backend/.env` (32 random bytes, created by `npm run setup`). It is never stored in the database.
 - The API accepts credentials (`PUT /api/accounts/:id/credentials`) but never sends them back. Later phases decrypt them on the server only when an official integration actually needs them.
-- Credentials are optional. Uploads use the marketplaces' Excel/CSV templates unless official API access is confirmed.
+- Credentials are optional. Uploads use the marketplaces' Excel templates: checked in December 2026, Flipkart's Seller API only changes existing listings (every create call needs an existing Flipkart product ID, with no photos or attributes) and Meesho has no seller API.
 
 ## Products, catalogues and images (Phase 3)
 
@@ -148,6 +148,14 @@ A listing that is **Uploaded, Pending, Processing or Duplicate**, or has a listi
 
 The check is read-only. It never creates listings or uploads anything.
 
+## Upload tracking (Phase 5)
+
+Neither marketplace lets an app create new listings, so the seller uploads each file on the seller panel and the app tracks it. Each `cataloguebatches` record (one file for one account) gains `uploadedAt`, `requestId` (the reference: Flipkart's FK_REQ… code from the template's file name, filled in by the screen), `lastDownloadedAt` and `events` (made, downloaded, uploaded, not-uploaded, remade, live, left-out; the latest 50).
+
+The upload status is never stored, it is worked out from the record, so it can't disagree with it: every saree live (`liveSkus`) → **Live**; some → **Partly live**; `uploadedAt` set → **Waiting for QC**; otherwise **Not uploaded**.
+
+The account's listing records follow: marking a file uploaded moves its not-live sarees from Pending to **Processing** (with `lastUploadedAt`); marking sarees live sets them to Uploaded; unticking puts them back to Processing (or Pending if the file isn't uploaded); undo and Remake put Processing back to Pending, because a remade file is a new file. A download is recorded once per file per 10 minutes. Files made before this have no events; their "made" event is their creation time.
+
 ## API reference
 
 All responses are JSON. Errors are always `{ "error": { "message": "...", "fields": { "fieldName": "..." } } }`.
@@ -185,6 +193,9 @@ All responses are JSON. Errors are always `{ "error": { "message": "...", "field
 | PUT | `/api/catalogues/:id/images/order` | ✓ | `{ imageIds }`, first = main image |
 | DELETE | `/api/catalogues/:id/images/:imageId` | ✓ | Delete one image and its files |
 | GET | `/api/uploads/...` | ✓ | Image files |
+| GET | `/api/catalogue-builder/uploads?account=&marketplace=&status=&q=&page=&limit=` | ✓ | Upload History: files made on New Catalogue with `uploadStatus`, count per status, `sareesWaiting` and the 10 latest events |
+| POST | `/api/catalogue-builder/batches/:id/uploaded` | ✓ | `{ requestId? }`: you uploaded the file on the seller panel. Its sarees go from Pending to Processing |
+| POST | `/api/catalogue-builder/batches/:id/not-uploaded` | ✓ | Undo: back to Not uploaded, Processing to Pending |
 | POST | `/api/duplicates/check` | ✓ | `{ catalogueIds, accountIds }`, optional header `Idempotency-Key` → saved run with a result per catalogue × account |
 | GET | `/api/duplicates/checks/:id` | ✓ | A saved run (kept 30 days) |
 | GET | `/api/listings?account=&catalogue=&q=&linked=yes\|no&source=&status=&page=&limit=` | ✓ | Existing listings |

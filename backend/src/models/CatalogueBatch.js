@@ -17,6 +17,32 @@ const rowSchema = new mongoose.Schema(
   { _id: false },
 )
 
+export const BATCH_EVENTS = ['made', 'downloaded', 'uploaded', 'not-uploaded', 'remade', 'live', 'left-out']
+// What happened to the file, newest last (kept to the latest 50).
+const eventSchema = new mongoose.Schema(
+  {
+    at: { type: Date, default: Date.now },
+    type: { type: String, enum: BATCH_EVENTS, required: true },
+    text: { type: String, default: '' },
+  },
+  { _id: false },
+)
+
+// Upload status, worked out from the record (so it can never disagree with it):
+// every saree live → Live; some → Partly live; uploaded on the panel → Waiting for QC; otherwise Not uploaded.
+export const UPLOAD_STATUSES = ['Not uploaded', 'Waiting for QC', 'Partly live', 'Live']
+export function uploadStatusOf(b) {
+  const live = (b.liveSkus || []).length
+  if (b.rows?.length && live >= b.rows.length) return 'Live'
+  if (live > 0) return 'Partly live'
+  if (b.uploadedAt) return 'Waiting for QC'
+  return 'Not uploaded'
+}
+
+export function addEvent(b, type, text = '') {
+  b.events = [...(b.events || []), { at: new Date(), type, text }].slice(-50)
+}
+
 const catalogueBatchSchema = new mongoose.Schema(
   {
     batchCode: { type: String, required: true, immutable: true }, // NC-3001
@@ -30,6 +56,12 @@ const catalogueBatchSchema = new mongoose.Schema(
     // SKUs (in capitals) of this catalogue already live on the account: Remake leaves them out of the file.
     liveSkus: { type: [String], default: [] }, // the name the marketplace needs (Flipkart: its template's name)
     file: { type: Buffer, required: true, select: false },
+    // Phase 5: upload tracking. Neither marketplace lets an app upload new listings, so you upload the file on the
+    // seller panel and tell the app; it records when, the panel's request ID (Flipkart: FK_REQ…) and what happened.
+    uploadedAt: { type: Date, default: null },
+    requestId: { type: String, trim: true, maxlength: 100, default: null },
+    lastDownloadedAt: { type: Date, default: null },
+    events: { type: [eventSchema], default: [] },
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   },
   { timestamps: true },
@@ -40,5 +72,6 @@ catalogueBatchSchema.index({ 'rows.skuKey': 1 })
 catalogueBatchSchema.index({ 'rows.images': 1 })
 catalogueBatchSchema.index({ category: 1 })
 catalogueBatchSchema.index({ createdAt: -1 })
+catalogueBatchSchema.index({ account: 1, createdAt: -1 })
 
 export default mongoose.model('CatalogueBatch', catalogueBatchSchema)

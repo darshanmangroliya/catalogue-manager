@@ -1,5 +1,5 @@
 import AccountCatalogue from '../models/AccountCatalogue.js'
-import CatalogueBatch from '../models/CatalogueBatch.js'
+import CatalogueBatch, { UPLOAD_STATUSES, addEvent, uploadStatusOf } from '../models/CatalogueBatch.js'
 import PlatformTemplate from '../models/PlatformTemplate.js'
 import AccountTemplateFile from '../models/AccountTemplateFile.js'
 import SareeCategory from '../models/SareeCategory.js'
@@ -76,6 +76,14 @@ export function marketplaceFileName(marketplace, templateFileName, fallback) {
 const downloadName = (b, template) => b.downloadName || marketplaceFileName(b.marketplace, template?.fileName, b.fileName)
 
 
+// Catalogues made before upload tracking have no events: their "made" event is their creation time.
+function eventsOf(b) {
+  const events = (b.events || []).map((e) => ({ at: e.at, type: e.type, text: e.text || '' }))
+  if (!events.some((e) => e.type === 'made')) events.unshift({ at: b.createdAt, type: 'made', text: `${b.rows.length} saree${b.rows.length === 1 ? '' : 's'}` })
+  return events
+}
+const sareeCount = (n) => `${n} saree${n === 1 ? '' : 's'}`
+
 function serializeBatch(b, { account, category, template } = {}) {
   const acc = account || b.account
   const cat = category || b.category
@@ -91,6 +99,11 @@ function serializeBatch(b, { account, category, template } = {}) {
     downloadName: downloadName(b, tpl?.fileName ? tpl : null),
     rows: b.rows.map((r) => ({ sku: r.sku, productName: r.productName, price: r.price, mrp: r.mrp, images: r.images, extra: fromMap(r.extra), group: r.group || '', live: (b.liveSkus || []).includes(r.skuKey) })),
     createdAt: b.createdAt,
+    uploadStatus: uploadStatusOf(b),
+    uploadedAt: b.uploadedAt || null,
+    requestId: b.requestId || null,
+    lastDownloadedAt: b.lastDownloadedAt || null,
+    events: eventsOf(b),
   }
 }
 
@@ -124,6 +137,7 @@ export async function generate(req, res) {
     downloadName: marketplaceFileName(template.marketplace, source.fileName, null),
     file,
     createdBy: req.user._id,
+    events: [{ type: 'made', text: sareeCount(req.body.rows.length) }],
   })
   // Record each saree as a listing of the account, so future duplicate checks see it.
   await AccountCatalogue.insertMany(
@@ -139,10 +153,21 @@ export async function listBatches(_req, res) {
   res.json({ batches: batches.map((b) => serializeBatch(b)) })
 }
 
+// Records a download (one "downloaded" event per file per 10 minutes, so repeated clicks don't fill the history).
+async function noteDownload(ids) {
+  const now = new Date()
+  await CatalogueBatch.updateMany({ _id: { $in: ids } }, { $set: { lastDownloadedAt: now } })
+  await CatalogueBatch.updateMany(
+    { _id: { $in: ids }, events: { $not: { $elemMatch: { type: 'downloaded', at: { $gt: new Date(now - 10 * 60 * 1000) } } } } },
+    { $push: { events: { $each: [{ at: now, type: 'downloaded', text: '' }], $slice: -50 } } },
+  )
+}
+
 // GET /api/catalogue-builder/batches/:id/file
 export async function downloadBatch(req, res) {
   const b = await CatalogueBatch.findById(req.params.id).select('+file').populate('template', 'fileName')
   if (!b) throw ApiError.notFound('Catalogue not found.')
+  await noteDownload([b._id])
   res.attachment(downloadName(b, b.template)).type(XLSX).send(b.file)
 }
 
@@ -164,6 +189,7 @@ async function takeOut(b, keys) {
   const gone = b.rows.filter((r) => keys.has(r.skuKey)).map((r) => r.skuKey)
   b.rows = keep
   b.liveSkus = (b.liveSkus || []).filter((k) => !keys.has(k))
+  addEvent(b, 'left-out', gone.join(', '))
   await AccountCatalogue.deleteMany({ account: b.account._id || b.account, source: 'app', catalogue: null, sellerSkuKey: { $in: gone } })
   await b.save()
 }
@@ -191,11 +217,16 @@ export async function markLive(req, res) {
   const keys = b.rows.map((r) => r.skuKey)
   const unknown = [...want].filter((k) => !keys.includes(k))
   if (unknown.length) throw ApiError.badRequest(`${unknown.join(', ')} ${unknown.length === 1 ? 'is' : 'are'} not in ${b.batchCode}.`)
+  const before = new Set(b.liveSkus || [])
   b.liveSkus = keys.filter((k) => want.has(k))
+  const added = b.liveSkus.filter((k) => !before.has(k)).length
+  const removed = [...before].filter((k) => !want.has(k)).length
+  if (added || removed) addEvent(b, 'live', `${b.liveSkus.length} of ${b.rows.length} live${removed ? ` (${removed} unticked)` : ''}`)
   await b.save()
   const accountId = b.account._id || b.account
   await AccountCatalogue.updateMany({ account: accountId, source: 'app', sellerSkuKey: { $in: b.liveSkus } }, { $set: { status: 'Uploaded' } })
-  await AccountCatalogue.updateMany({ account: accountId, source: 'app', sellerSkuKey: { $in: keys.filter((k) => !want.has(k)) }, status: 'Uploaded' }, { $set: { status: 'Pending' } })
+  // Unticked: back to waiting for QC if the file was uploaded, otherwise to not uploaded yet.
+  await AccountCatalogue.updateMany({ account: accountId, source: 'app', sellerSkuKey: { $in: keys.filter((k) => !want.has(k)) }, status: 'Uploaded' }, { $set: { status: b.uploadedAt ? 'Processing' : 'Pending' } })
   res.json({ batch: serializeBatch(b) })
 }
 
@@ -268,7 +299,13 @@ export async function remakeBatch(req, res) {
     b.rows = b.rows.filter((r) => !dropped.includes(r.skuKey))
     await AccountCatalogue.deleteMany({ account: b.account, source: 'app', catalogue: null, sellerSkuKey: { $in: dropped } })
   }
+  // A remade file is a new file: it hasn't been uploaded yet.
+  const wasUploaded = Boolean(b.uploadedAt)
+  b.uploadedAt = null
+  b.requestId = null
+  addEvent(b, 'remade', `${sareeCount(rows.length)} in the new file${wasUploaded ? '; mark it uploaded again once you upload it' : ''}`)
   await b.save()
+  await AccountCatalogue.updateMany({ account: b.account, source: 'app', sellerSkuKey: { $in: rows.map((r) => skuKey(r.sku)) }, status: 'Processing' }, { $set: { status: 'Pending' } })
   res.json({ batch: serializeBatch(b, { account: ctx.account, category: ctx.category, template: ctx.template }) })
 }
 
@@ -362,6 +399,7 @@ async function saveBatches(body, built, user) {
       downloadName: marketplaceFileName(template.marketplace, source.fileName, null),
       file,
       createdBy: user._id,
+      events: [{ type: 'made', text: sareeCount(rows.length) }],
     })
     await AccountCatalogue.insertMany(
       rows.map((r) => ({ account: account._id, marketplace: account.marketplace, sellerSku: r.sku, sellerSkuKey: skuKey(r.sku), title: r.productName || null, status: 'Pending', source: 'app' })),
@@ -489,6 +527,82 @@ export async function downloadZip(req, res) {
     if (name !== b.fileName) zip.file(`${safeName(`${b.batchCode} ${b.account?.label || ''}`)}/${name}`, b.file)
     else zip.file(b.fileName, b.file)
   }
+  await noteDownload(batches.map((b) => b._id))
   const name = batches.length === 1 ? batches[0].fileName.replace(/\.xlsx$/, '.zip') : `${batches.map((b) => b.batchCode).join('_')}.zip`
   res.attachment(name).type('application/zip').send(await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' }))
+}
+
+// ---- Upload tracking (Phase 5) ----------------------------------------------------------------------
+// Neither Flipkart nor Meesho lets an app upload new listings (Flipkart's Seller API only changes listings that
+// already exist; Meesho has no seller API). So you upload each file on the seller panel yourself, and these
+// routes record it. The sarees of an uploaded file wait for QC (listing status Processing) until you mark them live.
+
+const populateBatch = (q) => q.populate('account', 'label storeName').populate('category', 'name').populate('template', 'name fileName')
+
+// POST /api/catalogue-builder/batches/:id/uploaded  { requestId? }  — "I uploaded this file on the seller panel".
+// Pressing it again only updates the request ID.
+export async function markUploaded(req, res) {
+  const b = await populateBatch(CatalogueBatch.findById(req.params.id))
+  if (!b) throw ApiError.notFound('Catalogue not found.')
+  const requestId = String(req.body?.requestId ?? '').trim().slice(0, 100) || null
+  const first = !b.uploadedAt
+  if (first) b.uploadedAt = new Date()
+  if (first || requestId !== (b.requestId || null)) addEvent(b, 'uploaded', requestId ? `Request ID ${requestId}` : '')
+  b.requestId = requestId
+  await b.save()
+  const live = new Set(b.liveSkus || [])
+  await AccountCatalogue.updateMany(
+    { account: b.account._id, source: 'app', sellerSkuKey: { $in: b.rows.map((r) => r.skuKey).filter((k) => !live.has(k)) }, status: 'Pending' },
+    { $set: { status: 'Processing', lastUploadedAt: b.uploadedAt } },
+  )
+  res.json({ batch: serializeBatch(b) })
+}
+
+// POST /api/catalogue-builder/batches/:id/not-uploaded  — undo: the file wasn't uploaded after all.
+export async function markNotUploaded(req, res) {
+  const b = await populateBatch(CatalogueBatch.findById(req.params.id))
+  if (!b) throw ApiError.notFound('Catalogue not found.')
+  if (b.uploadedAt) {
+    b.uploadedAt = null
+    b.requestId = null
+    addEvent(b, 'not-uploaded')
+    await b.save()
+    await AccountCatalogue.updateMany(
+      { account: b.account._id, source: 'app', sellerSkuKey: { $in: b.rows.map((r) => r.skuKey) }, status: 'Processing' },
+      { $set: { status: 'Pending', lastUploadedAt: null } },
+    )
+  }
+  res.json({ batch: serializeBatch(b) })
+}
+
+// GET /api/catalogue-builder/uploads?account=&marketplace=&status=&q=&page=&limit=
+// Upload History: every file made on New Catalogue with its upload status, the count per status (for the
+// account / marketplace chosen) and the latest activity across them (for the Dashboard).
+export async function uploads(req, res) {
+  const { account, marketplace, status, q } = req.query
+  const filter = {}
+  if (account && /^[0-9a-f]{24}$/i.test(account)) filter.account = account
+  if (marketplace === 'Flipkart' || marketplace === 'Meesho') filter.marketplace = marketplace
+  const all = await populateBatch(CatalogueBatch.find(filter).sort({ createdAt: -1 }).limit(1000))
+  const counts = Object.fromEntries(UPLOAD_STATUSES.map((s) => [s, 0]))
+  for (const b of all) counts[uploadStatusOf(b)] += 1
+  const needle = String(q || '').trim().toUpperCase()
+  const matching = all.filter((b) =>
+    (!UPLOAD_STATUSES.includes(status) || uploadStatusOf(b) === status) &&
+    (!needle || b.batchCode.toUpperCase().includes(needle) || (b.requestId || '').toUpperCase().includes(needle) || b.rows.some((r) => r.skuKey.includes(needle))))
+  const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 25, 1), 100)
+  const page = Math.max(Number.parseInt(req.query.page, 10) || 1, 1)
+  const activity = all
+    .flatMap((b) => eventsOf(b).map((e) => ({ ...e, batchId: String(b._id), batchCode: b.batchCode, marketplace: b.marketplace, account: b.account?.label || '' })))
+    .sort((x, y) => new Date(y.at) - new Date(x.at))
+    .slice(0, 10)
+  res.json({
+    batches: matching.slice((page - 1) * limit, page * limit).map((b) => serializeBatch(b)),
+    total: matching.length,
+    page,
+    limit,
+    counts,
+    sareesWaiting: all.filter((b) => b.uploadedAt).reduce((n, b) => n + b.rows.length - (b.liveSkus || []).length, 0),
+    activity,
+  })
 }

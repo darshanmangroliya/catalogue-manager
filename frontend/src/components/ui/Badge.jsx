@@ -8,6 +8,11 @@ const tones = {
   Uploaded: 'bg-green-50 text-green-700 ring-green-200',
   Failed: 'bg-red-50 text-red-700 ring-red-200',
   Rejected: 'bg-rose-50 text-rose-700 ring-rose-200',
+  // upload history (files made on New Catalogue)
+  'Not uploaded': 'bg-slate-100 text-slate-700 ring-slate-200',
+  'Waiting for QC': 'bg-yellow-50 text-yellow-800 ring-yellow-200',
+  'Partly live': 'bg-sky-50 text-sky-700 ring-sky-200',
+  Live: 'bg-green-50 text-green-700 ring-green-200',
   // duplicate check
   'Already Exists': 'bg-red-50 text-red-700 ring-red-200',
   'New Catalogue': 'bg-green-50 text-green-700 ring-green-200',

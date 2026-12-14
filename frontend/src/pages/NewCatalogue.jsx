@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { AlertTriangle, Check, ChevronLeft, RefreshCw, CheckCircle2, Copy, Download, Eraser, ImagePlus, Link2, Palette, Plus, Trash2, X } from 'lucide-react'
+import { AlertTriangle, Check, ChevronLeft, RefreshCw, CheckCircle2, Copy, Download, Eraser, ImagePlus, Link2, Palette, Plus, Trash2, UploadCloud, X } from 'lucide-react'
 import PageHeader from '../components/ui/PageHeader.jsx'
 import ConfirmDialog from '../components/ui/ConfirmDialog.jsx'
 import Spinner from '../components/ui/Spinner.jsx'
 import FieldInput from '../components/FieldInput.jsx'
 import MarketplaceTag from '../components/ui/MarketplaceTag.jsx'
+import Badge from '../components/ui/Badge.jsx'
+import { MarkUploadedModal } from '../components/upload/UploadDialogs.jsx'
 import { useApp } from '../context/AppContext.jsx'
 import { useToast } from '../context/ToastContext.jsx'
 import { apiError } from '../api/client.js'
@@ -449,6 +451,7 @@ export default function NewCatalogue() {
 
   // Sarees of a catalogue already live on its account: ticked here, Remake leaves them out of the file.
   const [liveEdit, setLiveEdit] = useState(null) // { id, skus: Set }
+  const [uploadingBatch, setUploadingBatch] = useState(null)
   const saveLive = async (b) => {
     try {
       const nb = await builderApi.markLive(b.id, [...liveEdit.skus])
@@ -860,12 +863,15 @@ export default function NewCatalogue() {
 
       {batches.length > 0 && (
         <div className="mt-10">
-          <h2 className="mb-3 font-semibold text-slate-900">Catalogues made here</h2>
+          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="font-semibold text-slate-900">Catalogues made here</h2>
+            <Link to="/history" className="text-sm text-indigo-600 hover:underline">Track uploads on Upload History</Link>
+          </div>
           <div className="card divide-y divide-slate-100">
             {batches.map((b) => (
               <div key={b.id} className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center">
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium text-slate-800">{b.batchCode} · <MarketplaceTag marketplace={b.marketplace} short /> {b.account.label} · {b.category.name}</p>
+                  <p className="text-sm font-medium text-slate-800">{b.batchCode} · <MarketplaceTag marketplace={b.marketplace} short /> {b.account.label} · {b.category.name} {b.uploadStatus && <Badge status={b.uploadStatus} className="ml-1" />}</p>
                   <p className="truncate text-xs text-slate-500">{b.rows.length} saree{b.rows.length === 1 ? '' : 's'}: {b.rows.map((r) => r.sku).join(', ')} · {new Date(b.createdAt).toLocaleString()}</p>
                   {b.rows.some((r) => r.live) && (
                     <p className="truncate text-xs text-emerald-700">Live already ({b.rows.filter((r) => r.live).length}): {b.rows.filter((r) => r.live).map((r) => r.sku).join(', ')}. Remake leaves these out.</p>
@@ -928,6 +934,11 @@ export default function NewCatalogue() {
                 </div>
                 <div className="flex gap-2">
                   <a className="btn-secondary px-2.5" href={builderApi.batchFileUrl(b.id)}><Download className="h-4 w-4" /> File</a>
+                  {b.uploadStatus === 'Not uploaded' && (
+                    <button className="btn-secondary px-2.5" onClick={() => setUploadingBatch(b)} title="Upload this file on the seller panel, then record it here">
+                      <UploadCloud className="h-4 w-4" /> Upload
+                    </button>
+                  )}
                   <button className="btn-secondary px-2.5" onClick={() => remakeBatch(b)} disabled={remaking !== null}
                     title="Makes this file again from its saved sarees, with the account's current template (e.g. after Flipkart says “Feed is already present” and you upload a new template)">
                     {remaking === b.id ? <Spinner className="h-4 w-4" /> : <RefreshCw className="h-4 w-4" />} Remake
@@ -950,6 +961,8 @@ export default function NewCatalogue() {
 
       <ConfirmDialog open={Boolean(removing)} onClose={() => setRemoving(null)} onConfirm={removeBatch} danger title="Delete this catalogue?" confirmLabel="Delete"
         message={`Only do this if ${removing?.batchCode} was NOT uploaded (for example the marketplace rejected the file). Its SKUs become free to use again.`} />
+
+      <MarkUploadedModal batch={uploadingBatch} onClose={() => setUploadingBatch(null)} onSaved={(nb) => setBatches((bs) => bs.map((x) => (x.id === nb.id ? nb : x)))} />
 
       <FeeSettingsModal open={feesOpen} fees={fees} onClose={() => setFeesOpen(false)} onSave={saveFees} />
     </div>
