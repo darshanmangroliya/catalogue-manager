@@ -11,17 +11,20 @@ import { productsApi } from '../api/products.js'
 import { cataloguesApi } from '../api/catalogues.js'
 import { listingsApi } from '../api/listings.js'
 import { apiError } from '../api/client.js'
+import { builderApi } from '../api/templates.js'
+import { EVENT_LABELS } from './UploadHistory.jsx'
 
 const emptyFilters = { marketplace: '', account: '' }
 
 // Real numbers from your database. Listing counts include listings you imported or added on the
-// Existing Listings page; upload activity starts with Phase 5.
+// Existing Listings page; upload activity comes from the files made on New Catalogue (Upload History).
 export default function Dashboard() {
   const { accounts } = useApp()
   const navigate = useNavigate()
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
   const [f, setF] = useState(emptyFilters)
+  const [uploads, setUploads] = useState(null)
 
   useEffect(() => {
     let live = true
@@ -30,6 +33,11 @@ export default function Dashboard() {
       .catch((err) => live && setError(apiError(err).message))
     return () => { live = false }
   }, [])
+  useEffect(() => {
+    let live = true
+    builderApi.uploads({ limit: 1, account: f.account, marketplace: f.account ? '' : f.marketplace }).then((u) => live && setUploads(u)).catch(() => {})
+    return () => { live = false }
+  }, [f])
 
   const inFilter = (accountId) => {
     if (f.account) return accountId === f.account
@@ -103,10 +111,35 @@ export default function Dashboard() {
 
       <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-3">
         <div className="card overflow-hidden xl:col-span-2">
-          <div className="border-b border-slate-200 px-4 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 py-3">
             <h2 className="font-semibold text-slate-900">Recent upload activity</h2>
+            <Link to="/history" className="text-sm text-indigo-600 hover:underline">Upload History</Link>
           </div>
-          <EmptyState icon={HistoryIcon} title="No uploads yet" message="Uploads are built in Phase 5. Your recent uploads and their results will show here." />
+          {uploads && (
+            <div className="grid grid-cols-2 gap-px border-b border-slate-200 bg-slate-200 sm:grid-cols-4">
+              {['Not uploaded', 'Waiting for QC', 'Partly live', 'Live'].map((s) => (
+                <Link key={s} to="/history" className="bg-white px-4 py-3 hover:bg-slate-50">
+                  <p className="text-xl font-semibold text-slate-900 tabular-nums">{uploads.counts[s] ?? 0}</p>
+                  <p className="text-xs text-slate-500">{s === 'Not uploaded' ? 'Files not uploaded' : s === 'Waiting for QC' ? 'Files waiting for QC' : `Files ${s.toLowerCase()}`}</p>
+                </Link>
+              ))}
+            </div>
+          )}
+          {!uploads || uploads.activity.length === 0 ? (
+            <EmptyState icon={HistoryIcon} title="No uploads yet" message="Files you make on New Catalogue, and their uploads and QC results, show here." />
+          ) : (
+            <ul className="divide-y divide-slate-100">
+              {uploads.activity.map((e, i) => (
+                <li key={`${e.batchId}-${e.at}-${i}`} className="flex items-center gap-3 px-4 py-2.5 text-sm">
+                  <MarketplaceTag marketplace={e.marketplace} short />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-slate-800"><span className="font-medium">{e.batchCode}</span> · {e.account} · {EVENT_LABELS[e.type] || e.type}{e.text ? `: ${e.text}` : ''}</p>
+                  </div>
+                  <span className="shrink-0 text-xs text-slate-400">{new Date(e.at).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
 
         <div className="space-y-6">

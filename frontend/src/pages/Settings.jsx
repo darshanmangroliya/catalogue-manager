@@ -170,11 +170,11 @@ export default function Settings() {
           {tab === 'integrations' && (
             <>
               <h2 className="font-semibold text-slate-900">Marketplace integrations</h2>
-              <p className="mt-1 text-sm text-slate-500">The app will only connect through official, permitted channels. Until an official API is confirmed for your accounts, uploads use Excel/CSV files that you upload yourself.</p>
+              <p className="mt-1 text-sm text-slate-500">The app will only connect through official, permitted channels. Neither marketplace lets an app create new listings, so you upload the Excel files yourself and track them on Upload History.</p>
               <div className="mt-4 space-y-3">
                 {[
-                  ['Flipkart', 'API access not verified yet', 'We will check whether Flipkart’s official seller API covers creating new listings, who can get access, and whether it is free, before Phase 5.', 'bg-blue-50 text-blue-700'],
-                  ['Meesho', 'API access not verified yet', 'We will check whether Meesho offers an official supplier API for catalogue upload. If not, the Excel/CSV route stays the default.', 'bg-fuchsia-50 text-fuchsia-700'],
+                  ['Flipkart', 'Checked: can’t create listings', 'Flipkart’s free Seller API only works on listings that already exist (price, stock, on/off). Every new saree still goes through the Excel template upload in Seller Hub.', 'bg-blue-50 text-blue-700'],
+                  ['Meesho', 'Checked: no seller API', 'Meesho offers no API to ordinary suppliers. Catalogues are uploaded as the Excel template in the Supplier Panel.', 'bg-fuchsia-50 text-fuchsia-700'],
                 ].map(([m, status, desc, cls]) => (
                   <div key={m} className="rounded-md border border-slate-200 p-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">

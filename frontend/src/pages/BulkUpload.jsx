@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { Check, ChevronRight, ChevronLeft, FileSpreadsheet, PlugZap, Lock, Construction } from 'lucide-react'
+import { Check, ChevronRight, ChevronLeft, FileSpreadsheet, PlugZap, UploadCloud, Construction } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import { useToast } from '../context/ToastContext.jsx'
 import PageHeader from '../components/ui/PageHeader.jsx'
@@ -206,22 +206,22 @@ export default function BulkUpload() {
             <div className="card flex items-start gap-3 border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
               <Construction className="mt-0.5 h-5 w-5 shrink-0" />
               <div>
-                <p className="font-medium">Uploading comes in Phase 5</p>
-                <p>The duplicate check above is real, and it runs again right before every upload. Creating the marketplace files and tracking uploads is the next phase, so nothing is uploaded or marked as uploaded yet.</p>
+                <p className="font-medium">Files are made on New Catalogue and tracked on Upload History</p>
+                <p>Flipkart and Meesho don't let apps upload new listings, so every saree goes out as the marketplace's own Excel file, which you upload on the seller panel. Make the files on <Link className="underline" to="/new-catalogue">New Catalogue</Link> (it runs this duplicate check too), then mark each one uploaded and live on <Link className="underline" to="/history">Upload History</Link>.</p>
               </div>
             </div>
             <div className="card flex w-full items-start gap-4 p-5 opacity-70">
               <FileSpreadsheet className="h-6 w-6 text-green-600" />
               <div>
-                <p className="font-semibold text-slate-900">Excel / CSV export <span className="ml-1 rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-600">Phase 5</span></p>
-                <p className="text-sm text-slate-500">One file per account. You upload it in the seller panel, then confirm here with the listing ID.</p>
+                <p className="font-semibold text-slate-900">Excel file per account <span className="ml-1 rounded bg-green-50 px-1.5 py-0.5 text-xs text-green-700">On New Catalogue</span></p>
+                <p className="text-sm text-slate-500">One file per account. You upload it on the seller panel, then mark it uploaded on Upload History.</p>
               </div>
             </div>
             <div className="card flex w-full items-start gap-4 p-5 opacity-60">
               <PlugZap className="h-6 w-6 text-slate-400" />
               <div>
-                <p className="font-semibold text-slate-900">Marketplace API <span className="ml-1 rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-600">Not available</span></p>
-                <p className="text-sm text-slate-500">Only if an official Flipkart or Meesho API is confirmed for your accounts.</p>
+                <p className="font-semibold text-slate-900">Marketplace API <span className="ml-1 rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-600">Not offered</span></p>
+                <p className="text-sm text-slate-500">Flipkart's Seller API only changes listings that already exist; Meesho has no seller API. Neither can create new sarees.</p>
               </div>
             </div>
           </div>
@@ -234,9 +234,9 @@ export default function BulkUpload() {
                 <li key={label} className="flex justify-between"><span>{label}</span><span>{rs.length}</span></li>
               ))}
             </ul>
-            <button className="btn-primary mt-4 w-full" disabled>
-              <Lock className="h-4 w-4" /> Upload (Phase 5)
-            </button>
+            <Link to="/new-catalogue" className="btn-primary mt-4 w-full">
+              <UploadCloud className="h-4 w-4" /> Make the files on New Catalogue
+            </Link>
           </div>
         </div>
       )}

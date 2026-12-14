@@ -39,6 +39,10 @@ export const builderApi = {
   markLive: (id, skus) => api.post(`/catalogue-builder/batches/${id}/live`, { skus }).then((r) => r.data.batch),
   removeBatch: (id) => api.delete(`/catalogue-builder/batches/${id}`).then((r) => r.data),
   batchFileUrl: (id) => `/api/catalogue-builder/batches/${id}/file`,
+  // Upload History (Phase 5): you upload each file on the seller panel, then record it here.
+  uploads: (params = {}) => api.get('/catalogue-builder/uploads', { params }).then((r) => r.data),
+  markUploaded: (id, requestId) => api.post(`/catalogue-builder/batches/${id}/uploaded`, { requestId }).then((r) => r.data.batch),
+  markNotUploaded: (id) => api.post(`/catalogue-builder/batches/${id}/not-uploaded`).then((r) => r.data.batch),
 }
 
 export const photoHostingApi = {
