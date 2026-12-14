@@ -31,11 +31,12 @@ function Choice({ active, onClick, children, disabled }) {
   )
 }
 
-// One step of the page. The steps are a real sequence, so each has its number; a step that is done shows a tick
-// instead of its number.
-function Step({ n, done, title, hint, action, children }) {
+// One step of the page. The steps are a real sequence, so each has its number; a gold thread (the zari) runs from
+// one marker to the next, and a step that is done shows a tick instead of its number.
+function Step({ n, done, title, hint, action, last, children }) {
   return (
     <li className="relative grid grid-cols-[2.25rem_minmax(0,1fr)] gap-x-4 pb-10 sm:gap-x-5">
+      {!last && <span aria-hidden="true" className="zari-thread absolute top-10 bottom-1 left-[1.0625rem] hidden w-0.5 sm:block" />}
       <span className={`relative z-[1] flex h-9 w-9 items-center justify-center rounded-full border-2 font-display text-lg leading-none transition-colors ${done ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-zari-400 bg-white text-slate-800'}`}>
         {done ? <Check className="h-4.5 w-4.5" strokeWidth={3} aria-label={`Step ${n} done`} /> : n}
       </span>
@@ -46,7 +47,7 @@ function Step({ n, done, title, hint, action, children }) {
         </div>
         {action}
       </div>
-      {/* On a phone the step's content takes the full width under its marker; on wider screens it sits beside it. */}
+      {/* On a phone the step's content takes the full width under its marker; on wider screens it sits beside the thread. */}
       <div className="col-span-2 min-w-0 space-y-4 sm:col-span-1 sm:col-start-2">{children}</div>
     </li>
   )
@@ -625,7 +626,7 @@ export default function NewCatalogue() {
           </p>
         )}
         </Step>
-        <Step n={3} title="Sarees"
+        <Step n={3} last title="Sarees"
           hint={<>{designs.length} design{designs.length === 1 ? '' : 's'}, {countSarees(designs)} saree{countSarees(designs) === 1 ? '' : 's'}{usedTemplates.length > 0 && <>. Up to {Math.min(...usedTemplates.map((t) => t.maxRows))} per file</>}.</>}
           action={<button className="inline-flex items-center gap-1.5 rounded-md border border-red-300 bg-white px-3 py-1.5 text-sm font-semibold text-red-700 transition-colors hover:border-red-500 hover:bg-red-50" onClick={() => setClearing(true)}><Eraser className="h-4 w-4" /> Clear form</button>}>
 
