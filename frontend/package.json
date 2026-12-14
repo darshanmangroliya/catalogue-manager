@@ -12,7 +12,6 @@
   },
   "dependencies": {
     "@fontsource/mukta": "^5.3.1",
-    "@fontsource/rozha-one": "^5.3.1",
     "axios": "^1.22.0",
     "lucide-react": "^1.88.0",
     "react": "^19.3.1",
