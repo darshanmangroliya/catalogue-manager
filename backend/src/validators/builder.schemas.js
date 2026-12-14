@@ -122,3 +122,7 @@ export const meeshoWordsSchema = z.object({
 export const blockedWordsSchema = z.object({
   words: z.array(z.string().trim().min(1, 'Enter the word').max(60, 'Keep it under 60 characters')).max(500, 'At most 500 words'),
 })
+
+// Fixing one saree of a made file after QC refused it (the SKU itself can't change: it names the listing).
+export const fixRowSchema = builderRowSchema.pick({ sku: true, productName: true, price: true, mrp: true, images: true, extra: true })
+  .refine((r) => r.price <= r.mrp, { message: 'The selling price must not be more than the MRP', path: ['price'] })

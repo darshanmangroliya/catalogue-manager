@@ -117,10 +117,10 @@ export default function Dashboard() {
           </div>
           {uploads && (
             <div className="grid grid-cols-2 gap-px border-b border-slate-200 bg-slate-200 sm:grid-cols-4">
-              {['Not uploaded', 'Waiting for QC', 'Partly live', 'Live'].map((s) => (
+              {['Not uploaded', 'Waiting for QC', 'Needs fixing', 'Live'].map((s) => (
                 <Link key={s} to="/history" className="bg-white px-4 py-3 hover:bg-slate-50">
                   <p className="text-xl font-semibold text-slate-900 tabular-nums">{uploads.counts[s] ?? 0}</p>
-                  <p className="text-xs text-slate-500">{s === 'Not uploaded' ? 'Files not uploaded' : s === 'Waiting for QC' ? 'Files waiting for QC' : `Files ${s.toLowerCase()}`}</p>
+                  <p className="text-xs text-slate-500">{s === 'Not uploaded' ? 'Files not uploaded' : s === 'Waiting for QC' ? 'Files waiting for QC' : s === 'Needs fixing' ? 'Files with refused sarees' : 'Files fully live'}</p>
                 </Link>
               ))}
             </div>

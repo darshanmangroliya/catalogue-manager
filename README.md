@@ -17,7 +17,7 @@ To put the app online for free (Render + Atlas + Cloudinary), see **[docs/FREE_H
 | 2 | Project architecture: React frontend, Express backend, local MongoDB, login, seller accounts | Done, in [`frontend/`](frontend) and [`backend/`](backend) |
 | 3 | Products and catalogues (drafts, duplicate, delete, search, filters, bulk actions, CSV bulk create), images with Sharp | Done |
 | 4 | Account-wise duplicate detection, existing-listing import per account, manual verification, upload prevention | Done |
-| 5 | Uploads: Upload History tracks every file made (uploaded, waiting for QC, live). Neither marketplace lets an app create listings, so you upload the file on the seller panel. Next: read the QC result file and retry failed sarees | In progress |
+| 5 | Uploads: Upload History tracks every file made (uploaded, waiting for QC, needs fixing, live), reads the marketplace's QC result file and retries refused sarees in a new file. Neither marketplace lets an app create listings, so you upload the file on the seller panel | Done |
 | 6–7 | Dashboard, testing | Not started |
 
 ## Run the app on Windows

@@ -43,6 +43,14 @@ export const builderApi = {
   uploads: (params = {}) => api.get('/catalogue-builder/uploads', { params }).then((r) => r.data),
   markUploaded: (id, requestId) => api.post(`/catalogue-builder/batches/${id}/uploaded`, { requestId }).then((r) => r.data.batch),
   markNotUploaded: (id) => api.post(`/catalogue-builder/batches/${id}/not-uploaded`).then((r) => r.data.batch),
+  // The QC result file from the seller panel: dryRun shows what it found, without it the result is saved.
+  qcResult: (id, file, dryRun) => {
+    const fd = new FormData()
+    fd.append('file', file)
+    return api.post(`/catalogue-builder/batches/${id}/qc-result${dryRun ? '?dryRun=true' : ''}`, fd, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 120000 }).then((r) => r.data)
+  },
+  fixRow: (id, row) => api.patch(`/catalogue-builder/batches/${id}/rows`, row).then((r) => r.data.batch),
+  retry: (id, body = {}) => api.post(`/catalogue-builder/batches/${id}/retry`, body, { timeout: 120000 }).then((r) => r.data),
 }
 
 export const photoHostingApi = {

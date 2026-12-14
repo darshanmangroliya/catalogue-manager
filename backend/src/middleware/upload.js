@@ -77,3 +77,17 @@ export const uploadListingsCsv = wrap(listingsCsvUpload.single('file'), {
   LIMIT_FILE_SIZE: 'The CSV file is larger than 10 MB. Split it into smaller files.',
   LIMIT_FILE_COUNT: 'Choose one CSV file.',
 })
+
+// The QC result file a seller panel gives back (the template with the marketplace's result columns filled in).
+const resultUpload = multer({
+  storage: memory,
+  limits: { fileSize: 25 * 1024 * 1024, files: 1, fields: 10 },
+  fileFilter: (_req, file, cb) => {
+    if (/\.xlsx?$/i.test(file.originalname)) return cb(null, true)
+    cb(ApiError.badRequest('Choose the Excel (.xlsx or .xls) result file you downloaded from the seller panel.'))
+  },
+})
+export const uploadResultFile = wrap(resultUpload.single('file'), {
+  LIMIT_FILE_SIZE: 'The result file is larger than 25 MB.',
+  LIMIT_FILE_COUNT: 'Choose one result file.',
+})

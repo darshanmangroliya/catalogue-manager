@@ -152,9 +152,11 @@ The check is read-only. It never creates listings or uploads anything.
 
 Neither marketplace lets an app create new listings, so the seller uploads each file on the seller panel and the app tracks it. Each `cataloguebatches` record (one file for one account) gains `uploadedAt`, `requestId` (the reference: Flipkart's FK_REQ… code from the template's file name, filled in by the screen), `lastDownloadedAt` and `events` (made, downloaded, uploaded, not-uploaded, remade, live, left-out; the latest 50).
 
-The upload status is never stored, it is worked out from the record, so it can't disagree with it: every saree live (`liveSkus`) → **Live**; some → **Partly live**; `uploadedAt` set → **Waiting for QC**; otherwise **Not uploaded**.
+The upload status is never stored, it is worked out from the record, so it can't disagree with it: every saree live (`liveSkus`) → **Live**; any refused at QC (`rejected: [{ skuKey, reason, at }]`) → **Needs fixing**; some live → **Partly live**; `uploadedAt` set → **Waiting for QC**; otherwise **Not uploaded**.
 
-The account's listing records follow: marking a file uploaded moves its not-live sarees from Pending to **Processing** (with `lastUploadedAt`); marking sarees live sets them to Uploaded; unticking puts them back to Processing (or Pending if the file isn't uploaded); undo and Remake put Processing back to Pending, because a remade file is a new file. A download is recorded once per file per 10 minutes. Files made before this have no events; their "made" event is their creation time.
+The account's listing records follow: marking a file uploaded moves its not-live sarees from Pending to **Processing** (with `lastUploadedAt`); marking sarees live sets them to Uploaded; unticking puts them back to Processing (or Pending if the file isn't uploaded); undo and Remake put Processing back to Pending, because a remade file is a new file. A download is recorded once per file per 10 minutes.
+
+**QC result files** (`services/qcResult.service.js`): the marketplace returns the template with its own columns filled in. The header row is found in the first 10 rows of any visible sheet by a SKU column (`Seller SKU ID`, `SKU ID`, `Product ID / Style ID`…) plus a result column, matching each header cell's first line (Meesho puts the name and a description in one cell). Flipkart: `Catalog QC Status`, `QC Failed Reason (if any)`, `Product Data Status`, `Disapproval Reason (if any)`, `Flipkart Serial Number`; Meesho: `ERROR STATUS`, `ERROR MESSAGE`. Old `.xls` files are converted first. Values are classified loosely (fail / reject / disapprov / error, or any reason → refused; pass / approv / success / live / no error → live; otherwise no result). **Retry** moves the refused sarees into a new `cataloguebatches` record (same account, category and template, built with the current template), so the old file's upload and QC record stays true for the rest; their listing records go back to Pending. Files made before this have no events; their "made" event is their creation time.
 
 ## API reference
 
@@ -196,6 +198,9 @@ All responses are JSON. Errors are always `{ "error": { "message": "...", "field
 | GET | `/api/catalogue-builder/uploads?account=&marketplace=&status=&q=&page=&limit=` | ✓ | Upload History: files made on New Catalogue with `uploadStatus`, count per status, `sareesWaiting` and the 10 latest events |
 | POST | `/api/catalogue-builder/batches/:id/uploaded` | ✓ | `{ requestId? }`: you uploaded the file on the seller panel. Its sarees go from Pending to Processing |
 | POST | `/api/catalogue-builder/batches/:id/not-uploaded` | ✓ | Undo: back to Not uploaded, Processing to Pending |
+| POST | `/api/catalogue-builder/batches/:id/qc-result?dryRun=true` | ✓ | multipart `file`: the seller panel's QC result file. Preview, or save: live → Uploaded (+ FSN), refused → Rejected with reason |
+| PATCH | `/api/catalogue-builder/batches/:id/rows` | ✓ | `{ sku, productName, price, mrp, images, extra }`: fix one saree (not live; SKU fixed; main photo not another saree's) |
+| POST | `/api/catalogue-builder/batches/:id/retry` | ✓ | `{ acceptWarnings?, fill? }`: refused sarees into a new file (or the same file made again when all were refused) |
 | POST | `/api/duplicates/check` | ✓ | `{ catalogueIds, accountIds }`, optional header `Idempotency-Key` → saved run with a result per catalogue × account |
 | GET | `/api/duplicates/checks/:id` | ✓ | A saved run (kept 30 days) |
 | GET | `/api/listings?account=&catalogue=&q=&linked=yes\|no&source=&status=&page=&limit=` | ✓ | Existing listings |

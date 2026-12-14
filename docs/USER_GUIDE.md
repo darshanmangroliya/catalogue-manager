@@ -17,7 +17,7 @@ Catalogue Manager lets one saree seller prepare upload-ready catalogue files for
 
 ### What the app does today, in one paragraph
 
-You upload each marketplace's own bulk-listing Excel template once, fill in the details that never change (per platform, per seller account and per saree category), and import the listings that already exist in each account. Then, on **New Catalogue**, you type only what changes per saree (SKU, colours, photos, prices, name and description). **Save & download** checks every SKU and main photo against all your accounts, and if everything is clear it gives you the filled template file for each chosen account. You upload that file yourself in the Meesho Supplier Panel or Flipkart Seller Hub (neither marketplace lets an app create new listings), then mark it uploaded and live on **Upload History**. Reading the marketplace's QC result file and retrying failed sarees are **Planned** (Phase 5).
+You upload each marketplace's own bulk-listing Excel template once, fill in the details that never change (per platform, per seller account and per saree category), and import the listings that already exist in each account. Then, on **New Catalogue**, you type only what changes per saree (SKU, colours, photos, prices, name and description). **Save & download** checks every SKU and main photo against all your accounts, and if everything is clear it gives you the filled template file for each chosen account. You upload that file yourself in the Meesho Supplier Panel or Flipkart Seller Hub (neither marketplace lets an app create new listings), then mark it uploaded and live on **Upload History**. Upload History also reads the QC result file the panel gives back, marks each saree live or refused with the reason, and **Retry** makes a new file with only the fixed refused sarees.
 
 ### Your four accounts
 
@@ -126,7 +126,7 @@ Every card is clickable and opens the page in the last column.
 | Marketplace-wise listing counts | Use the marketplace filter; there is no separate card. |
 | Active, paused, blocked, inactive listings | **Planned.** Imports store all of these as Uploaded (live), because each one still blocks a duplicate. |
 | Products not yet listed | On Products, filter **Not live anywhere**. No Dashboard card yet. |
-| Pending, successful and failed uploads | In **Recent upload activity**: files not uploaded, waiting for QC, partly live and live. Rejected sarees come with the QC result file (**Planned**). |
+| Pending, successful and failed uploads | In **Recent upload activity**: files not uploaded, waiting for QC, partly live and live. *Needs fixing* counts files with sarees refused at QC. |
 | Recent upload activities | In **Recent upload activity**. |
 
 ## 3. First-time setup
@@ -632,7 +632,7 @@ Automatic retry of failed rows only is **Planned** (Phase 5).
 
 ## 9. Upload History
 
-**Status: Partly available (Phase 5).** Sidebar: **Marketplaces → Upload History**.
+**Status: Available (Phase 5).** Sidebar: **Marketplaces → Upload History**.
 
 **Why you still press Upload on the seller panel.** Flipkart's free Seller API only works on listings that already exist (price, stock, on/off): it can't create a new saree, send photos or saree details. Meesho has no API for ordinary sellers. So the app can't upload a new catalogue for you. It makes the file, and this page tracks it from there.
 
@@ -644,6 +644,7 @@ Every file made on New Catalogue, one per seller account, newest first. Four box
 | --- | --- |
 | **Not uploaded** | Made, not on the seller panel yet. |
 | **Waiting for QC** | You marked it uploaded; the marketplace hasn't finished QC. Its sarees show as *Processing* on Existing Listings. |
+| **Needs fixing** | The QC result file says some sarees were refused. Fix them and press **Retry**. |
 | **Partly live** | Some of its sarees passed QC and you ticked them live. |
 | **Live** | Every saree in it is live. |
 
@@ -664,10 +665,32 @@ The same **Upload** button is on New Catalogue, next to each file under *Catalog
 
 **Remake.** A remade file is a new file, so it goes back to *Not uploaded*: upload it and mark it again.
 
-### Still planned
+### Read the QC result file, step by step
 
-- Reading the marketplace's QC result file (Flipkart's *Catalog QC Status* and *QC Failed Reason* columns, Meesho's *ERROR STATUS* and *ERROR MESSAGE*) to mark each saree live or rejected with the reason, and **Retry** with only the failed sarees. This is the next Phase 5 step.
-- Bulk Upload's older catalogues aren't tracked here; make files on New Catalogue.
+Both marketplaces give back your own file with their result columns filled in: Flipkart's status report has **Catalog QC Status**, **QC Failed Reason**, **Product Data Status** and **Disapproval Reason** (and the **Flipkart Serial Number**, the FSN, once the product exists); Meesho's error file has **ERROR STATUS** and **ERROR MESSAGE**. The app finds these columns by name, so a newer template still reads.
+
+1. On the seller panel, open the upload and download its result file.
+2. On Upload History, press **QC result** on the file's row (on a file not marked uploaded yet: click the row, then **I have its QC result**).
+3. Choose the result file. The app shows what it found: **Live**, **Refused** (with the reason), **No result yet**, and SKUs not in the file. Nothing is saved yet.
+4. Press **Save the result**. Live sarees are ticked live (with the FSN kept on Existing Listings for Flipkart); refused ones show in red with the reason, and the file shows **Needs fixing**. A file with a result counts as uploaded.
+
+Rows are read loosely, because the words differ between files: *failed*, *rejected*, *disapproved*, *error* or any reason means refused; *passed*, *approved*, *success*, *live* or *no error* means live; anything else (empty, *in progress*) is left as it was. Sarees already live stay live. A result file of the other marketplace, or one without any SKU of this file, is refused with a message.
+
+### Fix and retry refused sarees
+
+1. Click the row. Next to each refused saree, read the reason and press **Fix**.
+2. Change what QC refused: the product name (Meesho), prices, photo links (one per line, the first is the main photo) or the other per-saree details. The SKU stays. A main photo that is already another saree's main photo is refused. Details that are the same for every saree (brand, fabric, HSN…) are changed on Platform Templates and Saree Categories.
+3. Press **Retry**. The refused sarees move into a **new file** (a new NC- code, *Not uploaded*), made with the account's current template. The old file keeps the rest and its record. If every saree of the file was refused, the same file is simply made again.
+4. Upload the new file and mark it uploaded, as above.
+
+If Retry says a photo listing may be refused as the same product again, change its main photo with **Fix**, or press **Make it anyway**. If the template now asks for a new field (such as Meesho's Return Discount), type it once for all the sarees.
+
+If the seller panel refuses the retry file because the SKU already exists there, fix that saree on the panel itself instead.
+
+### Not tracked here
+
+- Bulk Upload's older catalogues; make files on New Catalogue.
+- Changes to listings that are already live (price, stock): do these on the seller panel.
 
 ## 10. Complete workflows and practical examples
 
@@ -880,8 +903,7 @@ The guide documents the app as built. This list names every place where the app 
 | Existing Listings | Category, listing date and marketplace-specific columns; separate paused, blocked and inactive statuses; marketplace-wide view; status filter; import history; linking to Products; creating a product from a listing |
 | Duplicate detection | Possible Duplicate (similar image) with manual confirmation; Manual Review result; Data Not Available result (D2) |
 | New Catalogue | Saved drafts on the server; separate Validated and Ready for Upload states |
-| Bulk Upload | Upload step, per-product results table, API upload (only if an official API is confirmed), importing the marketplace's QC result file, retry failed only |
-| Upload History | Reading the QC result file, rejected sarees with reasons, Retry failed only (Phase 5) |
+| Bulk Upload | Upload step for the older catalogues (New Catalogue files are uploaded and tracked on Upload History) |
 | Settings | Image processing, notifications, backup and restore |
 | In review | PR 21 Flipkart bank settlement; PR 23 fabric details and recommended fields |
 

@@ -2,13 +2,13 @@ import { Router } from 'express'
 import mongoose from 'mongoose'
 import validate from '../middleware/validate.js'
 import { requireAuth } from '../middleware/auth.js'
-import { uploadImages } from '../middleware/upload.js'
+import { uploadImages, uploadResultFile } from '../middleware/upload.js'
 import ApiError from '../utils/ApiError.js'
 import * as builder from '../controllers/catalogueBuilder.controller.js'
 import * as photoHosting from '../controllers/photoHosting.controller.js'
 import * as flipkartFees from '../controllers/flipkartFees.controller.js'
 import * as meeshoWords from '../controllers/meeshoWords.controller.js'
-import { builderSchema, builderAllSchema, builderMultiSchema, cloudinarySchema, flipkartFeesSchema, meeshoWordsSchema, blockedWordsSchema } from '../validators/builder.schemas.js'
+import { builderSchema, builderAllSchema, builderMultiSchema, cloudinarySchema, flipkartFeesSchema, meeshoWordsSchema, blockedWordsSchema, fixRowSchema } from '../validators/builder.schemas.js'
 
 export const builderRouter = Router()
 builderRouter.use(requireAuth)
@@ -30,6 +30,9 @@ builderRouter.post('/batches/:id/leave-out', builder.leaveOutRows)
 builderRouter.post('/batches/:id/uploaded', builder.markUploaded)
 builderRouter.post('/batches/:id/not-uploaded', builder.markNotUploaded)
 builderRouter.get('/uploads', builder.uploads)
+builderRouter.post('/batches/:id/qc-result', uploadResultFile, builder.importQcResult)
+builderRouter.patch('/batches/:id/rows', validate({ body: fixRowSchema }), builder.fixRow)
+builderRouter.post('/batches/:id/retry', builder.retryRejected)
 
 export const settingsRouter = Router()
 settingsRouter.use(requireAuth)
