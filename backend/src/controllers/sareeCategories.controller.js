@@ -43,9 +43,10 @@ async function assertNameFree(name, exceptId) {
 }
 
 // How many sarees use a category: older products, plus sarees in catalogues made with the new creator.
+// Products made from New Catalogue sarees are left out of the first count: their catalogue rows are counted.
 async function usageFor(id) {
   const [products, batches] = await Promise.all([
-    Product.countDocuments({ sareeCategory: id }),
+    Product.countDocuments({ sareeCategory: id, origin: { $ne: 'newCatalogue' } }),
     CatalogueBatch.aggregate([{ $match: { category: id } }, { $project: { n: { $size: '$rows' } } }, { $group: { _id: null, n: { $sum: '$n' } } }]),
   ])
   return products + (batches[0]?.n || 0)
@@ -56,7 +57,7 @@ export async function list(req, res) {
   await seedStarterCategories(req.user._id)
   const cats = await SareeCategory.find().collation({ locale: 'en', strength: 2 }).sort({ name: 1 })
   const counts = await Product.aggregate([
-    { $match: { sareeCategory: { $in: cats.map((c) => c._id) } } },
+    { $match: { sareeCategory: { $in: cats.map((c) => c._id) }, origin: { $ne: 'newCatalogue' } } },
     { $group: { _id: '$sareeCategory', n: { $sum: 1 } } },
   ])
   const batchCounts = await CatalogueBatch.aggregate([

@@ -1,10 +1,10 @@
 # Catalogue Manager: User Guide and UI/UX Guidelines
 
-As of 11 December 2026 (main branch). Shared copy: the Claude Doc "Catalogue Manager: User Guide and UI/UX Guidelines".
+As of 14 December 2026 (main branch). Shared copy: the Claude Doc "Catalogue Manager: User Guide and UI/UX Guidelines".
 
 ## About this guide
 
-Catalogue Manager lets one saree seller prepare upload-ready catalogue files for four marketplace accounts (two Meesho, two Flipkart) and stops the same saree from being listed twice. This guide describes the app as it is built on the main branch on 11 December 2026. Anything not built yet is marked **Planned**, so the guide and the screens always agree.
+Catalogue Manager lets one saree seller prepare upload-ready catalogue files for four marketplace accounts (two Meesho, two Flipkart) and stops the same saree from being listed twice. This guide describes the app as it is built on the main branch on 14 December 2026. Anything not built yet is marked **Planned**, so the guide and the screens always agree.
 
 ### Feature status
 
@@ -17,7 +17,7 @@ Catalogue Manager lets one saree seller prepare upload-ready catalogue files for
 
 ### What the app does today, in one paragraph
 
-You upload each marketplace's own bulk-listing Excel template once, fill in the details that never change (per platform, per seller account and per saree category), and import the listings that already exist in each account. Then, on **New Catalogue**, you type only what changes per saree (SKU, colours, photos, prices, name and description). **Save & download** checks every SKU and main photo against all your accounts, and if everything is clear it gives you the filled template file for each chosen account. You upload that file yourself in the Meesho Supplier Panel or Flipkart Seller Hub (neither marketplace lets an app create new listings), then mark it uploaded and live on **Upload History**. Upload History also reads the QC result file the panel gives back, marks each saree live or refused with the reason, and **Retry** makes a new file with only the fixed refused sarees.
+You upload each marketplace's own bulk-listing Excel template once, fill in the details that never change (per platform, per seller account and per saree category), and import the listings that already exist in each account. Then, on **New Catalogue**, you type only what changes per saree (SKU, colours, photos, prices, name and description). **Save & download** checks every SKU against the accounts you ticked and every main photo against all your accounts, adds each saree to **Products**, and if everything is clear it gives you the filled template file for each chosen account. You upload that file yourself in the Meesho Supplier Panel or Flipkart Seller Hub (neither marketplace lets an app create new listings), then mark it uploaded and live on **Upload History**. Upload History also reads the QC result file the panel gives back, marks each saree live or refused with the reason, and **Retry** makes a new file with only the fixed refused sarees. A single refused saree can also be **released** from its file on its own.
 
 ### Your four accounts
 
@@ -225,7 +225,7 @@ Where a value comes from, in the order the file is built (later wins): global de
 
 ## 4. Products
 
-**Status: Partly available.** The Products page is a read-and-manage list of central product records. Adding a product on this page, product cost, procurement type and supplier details are **Planned**.
+**Status: Partly available.** The Products page is a read-and-manage list of central product records. Every saree you save on New Catalogue is added here automatically. Adding a product by hand on this page, product cost, procurement type and supplier details are **Planned**.
 
 Sidebar: **Catalogue → Products**. The search box at the top of every page also opens Products with your search.
 
@@ -236,7 +236,12 @@ Sidebar: **Catalogue → Products**. The search box at the top of every page als
 
 ### Where products come from today
 
-Product records on this page were made by the older single-saree catalogue form, which was removed on 10 December 2026. Sarees made on **New Catalogue** are recorded as catalogues (shown under *Catalogues made here* on that page) and as Pending listings of each account, but they do not create a Product record yet. So for new work, treat New Catalogue and Existing Listings as your working records. Linking New Catalogue sarees to Product records is **Planned**.
+- **New Catalogue (Available).** Every saree you save on New Catalogue becomes a Product, so you never type it twice. The Product takes the saree's SKU, name (the SKU when no name was typed, as on Flipkart), colour, selling price, MRP, main photo and saree category. Its listing in each account you saved it to is linked to it, so the eye icon shows where it is.
+- **One Product per SKU.** Saving the same SKU again, for another account or for the other platform, links to the Product that exists; it never makes a second one. A Product made on the older form, or one with the same SKU, is linked and keeps its own details.
+- **Older catalogues.** Sarees saved on New Catalogue before this was built get their Products the next time the app starts.
+- **The older single-saree form** (removed on 10 December 2026) made the other Product records on this page.
+
+Releasing a saree from a catalogue (chapter 9) keeps its Product, so you can fix it and save it again without typing it.
 
 ### What the list shows
 
@@ -245,7 +250,7 @@ Product records on this page were made by the older single-saree catalogue form,
 | Product | Photo, name, internal Product code and SKU. |
 | Fabric / Colour | From the product record. |
 | Price | Selling price, MRP and discount. |
-| Catalogue | Status (Draft or Ready), catalogue code and photo count. |
+| Catalogue | Status (Draft or Ready), catalogue code and photo count for older products; *From New Catalogue* for sarees saved there. |
 | Live in accounts | A small tag for each account where it is live. *Not live yet* when none. |
 | Created | Date the record was made. |
 
@@ -372,7 +377,7 @@ A marketplace-wide view, status filters and import history are **Planned**.
 | On demand for catalogues from the older form | Yes, press **Check now** | Duplicate Check |
 | Before uploading selected catalogues | Yes, step 4 of the wizard | Bulk Upload |
 | After importing existing listings | Indirectly: the next check uses the new data. The import itself links matching SKUs and confirms earlier uploads. | Existing Listings |
-| When adding a product with an existing SKU | **Planned** (no Add Product yet) | Products |
+| When adding a product by hand with an existing SKU | **Planned** (no Add Product yet). A saree saved on New Catalogue with a SKU that already has a Product is linked to it. | Products |
 
 ### 6.2 The two rules
 
@@ -390,28 +395,28 @@ A marketplace-wide view, status filters and import history are **Planned**.
 
 ### 6.3 Which accounts are compared
 
-The two places use different scopes. Know which one you are in.
+Both places now check SKUs **account by account**. A listing in Meesho 1 never stops the same saree going to Meesho 2.
 
-**New Catalogue (strict, all accounts).** Every SKU and main photo is checked against all four accounts, not only the ones you ticked:
+**New Catalogue (SKU: ticked accounts; main photo: all accounts).** When you press Save:
 
-- any imported or hand-added listing in any account, on either platform;
-- any catalogue made earlier on New Catalogue for the same platform;
-- product records from the older form.
+- each SKU is checked only against the accounts you ticked: their imported or hand-added listings and the catalogues made for them on New Catalogue;
+- each main photo is checked against **all four accounts**. A main photo already used by **another SKU** blocks wherever it is. The same saree (same SKU) may reuse its own photos in an account it is not listed in yet;
+- a saree you made on New Catalogue for Meesho may be made again for Flipkart (or the other way round) with the **same SKU and the same photos**. That is how one saree goes to both platforms under one SKU.
 
-One exception: a saree you made on New Catalogue for Meesho may be made again for Flipkart (or the other way round) with the **same SKU and the same photos**. That is how one saree goes to both platforms under one SKU.
+A Product with the same SKU never blocks: it is the same saree, and the new listings are linked to it (chapter 4).
 
-**Duplicate Check and Bulk Upload (account by account).** Each catalogue is checked against each chosen account on its own: that account's listings and the catalogues listed there. A listing in Meesho 1 never affects Meesho 2. This is the account-wise check from the specification.
+**Duplicate Check and Bulk Upload (account by account).** Each catalogue is checked against each chosen account on its own: that account's listings and the catalogues listed there. This is the account-wise check from the specification.
 
 Example with SR2001, already live in Meesho 1 and TRENDSPHERE2 (imported):
 
-| Account | Duplicate Check page | New Catalogue Save |
+| Account | Duplicate Check page | New Catalogue Save (that account ticked) |
 | --- | --- | --- |
 | Meesho 1 | Blocked: already exists | Blocked |
-| Meesho 2 | New: allowed | Blocked, because the SKU is in Meesho 1 |
-| Luxaro | New: allowed | Blocked, because the SKU is in TRENDSPHERE2 |
+| Meesho 2 | New: allowed | Allowed, with the same SKU and photos |
+| Luxaro | New: allowed | Allowed, with the same SKU and photos |
 | TRENDSPHERE2 | Blocked: already exists | Blocked |
 
-The New Catalogue behaviour is stricter than the specification asks. It is listed in the gap list (chapter 13) as a decision for you.
+Tick Meesho 1 together with Meesho 2, and the whole Save is blocked, because SR2001 is already in Meesho 1. Tick only the accounts where the saree is new.
 
 ### 6.4 Run a check on the Duplicate Check page
 
@@ -431,7 +436,7 @@ This page only lists catalogues from the older form. For sarees typed on New Cat
 | --- | --- | --- |
 | Exact Duplicate | **Blocked** (Duplicate Check) or a red **⛔** line under the saree (New Catalogue) naming the SKU or photo and the account | Do not list it again in that account. If it is a different saree, give it a new SKU or put another photo first. |
 | No Duplicate Found | **New** (Duplicate Check) or the file downloads (New Catalogue) | Continue. |
-| Existing Listing Data Not Available | Amber note: *Nothing recorded for this account yet* with **Import its CSV** | Import that account's listings, then check again. Do not upload before that. |
+| Existing Listing Data Not Available | Amber **No listings imported yet** with an **Import** button, and an amber banner instead of the green *No duplicates found* | Press **Import**, import that account's listings, then check again. Do not upload before that. |
 | Possible Duplicate | Not shown | **Planned** |
 | Manual Review Required | Not shown | **Planned** |
 
@@ -440,7 +445,7 @@ This page only lists catalogues from the older form. For sarees typed on New Cat
 - A clash never deletes or changes anything. It only stops the file or the upload.
 - An existing listing is never overwritten; the app only reads your listing records.
 - Image matching only catches the same picture, so it is never a guess about a similar saree.
-- When an account has no listings recorded, the app warns you. Today the pair can still be marked *New* on the Duplicate Check page, so always read the amber note. Refusing to call it safe is in the gap list.
+- When an account has no listings imported, the app never calls a saree *New* there: it shows **No listings imported yet** with an **Import** button. The upload is not blocked, so import first; the check can only see what you imported. Seller Accounts shows the same words and button for that account.
 
 ## 7. New Catalogue (create catalogues)
 
@@ -487,7 +492,7 @@ Your typing is kept in this browser while you work, so a page refresh does not l
 | Selling price above MRP | *Selling price must not be more than MRP.* |
 | Returns price above selling price (Meesho) | *Wrong/Defective Returns Price must not be more than the selling price.* |
 | Flipkart Express with an SLA that is not 1 or 2 hours | *With Express, Procurement SLA is in hours: use 1 or 2 (hours).* |
-| SKU used twice in the batch, or already used (chapter 6) | *SKU SR2001 is used twice in this catalogue.* |
+| SKU used twice in the batch, or already in a ticked account (chapter 6) | *SKU SR2001 is used twice in this catalogue.* / *SKU SR2001 already exists in Meesho 1.* |
 | Main photo already used (chapter 6) | *The main (first) photo of SKU … is the same as the main photo of SKU … in Luxaro. Put a different photo first.* |
 
 One problem anywhere stops the whole batch for every account, on both platforms. This keeps the accounts in step.
@@ -574,7 +579,7 @@ Sidebar: **Marketplaces → Bulk Upload**. A progress bar shows five steps.
 | Check in the specification | Today |
 | --- | --- |
 | Missing SKU | Available (New Catalogue: required field) |
-| Duplicate SKU | Available (in the batch and against all accounts) |
+| Duplicate SKU | Available (in the batch and against the ticked accounts) |
 | Missing product images | Available when the template marks the image column required |
 | Invalid image format | Partly: uploads accept JPEG, PNG and WEBP only; pasted links must be https |
 | Missing mandatory attributes | Available, with where to fill each one |
@@ -617,19 +622,15 @@ The app fills the marketplace's own template: it keeps the original file, writes
 | --- | --- | --- |
 | Generate the file | The app | Available |
 | Submit it to the marketplace | You, in the seller panel | Manual. Direct API upload is **Planned** only if an official API is confirmed for your accounts. |
-| Confirm the result | You, by re-importing the account's listings | Available: Pending records become live. Importing the marketplace's QC result file is **Planned**. |
+| Confirm the result | You, by reading the QC result file on Upload History, or re-importing the account's listings | Available |
 
 ### 8.6 Partial uploads
 
 When the marketplace accepts some sarees and rejects others:
 
-1. Re-import that account on Existing Listings. Accepted sarees become live.
-2. Read the marketplace's error for each rejected saree in the seller panel.
-3. Correct the rejected sarees in the seller panel itself (edit the rejected listing, or upload a copy of the downloaded file that keeps only the failed rows, corrected).
-4. Do **not** delete the catalogue under *Catalogues made here* when part of it went live: deleting frees every SKU in it, including the live ones.
-5. Do not make the failed sarees again on New Catalogue with the same SKU: the first catalogue still holds those SKUs, so Save will report them as duplicates.
-
-Automatic retry of failed rows only is **Planned** (Phase 5).
+1. On **Upload History**, read the panel's QC result file for that file (chapter 9). Accepted sarees become live; each refused saree shows *Refused* with the reason.
+2. For each refused saree, either press **Fix** and then **Retry** (a new file with only the refused sarees), or press **Release** to take that one saree out of the file on its own (its SKU is freed on that account and it stays in Products).
+3. The live sarees are never touched by Fix, Retry or Release. Deleting a catalogue under *Catalogues made here* also keeps the SKUs that are live recorded on the account.
 
 ## 9. Upload History
 
@@ -688,6 +689,17 @@ If Retry says a photo listing may be refused as the same product again, change i
 
 If the seller panel refuses the retry file because the SKU already exists there, fix that saree on the panel itself instead.
 
+### Release one refused saree
+
+Use this when one saree failed and you want to take it out of the file on its own, for example to fix it later or list it elsewhere, without redoing the rest.
+
+1. Click the row and find the refused saree (it shows *Refused* and the reason).
+2. Press **Release** next to **Fix**, then **Release** again to confirm.
+3. The saree leaves this file. The other sarees, and the ones already live, stay exactly as they are. Its SKU is freed on that account, and its Product stays on the Products page.
+4. Later, save it again on New Catalogue for that account; the SKU check now allows it.
+
+A live saree cannot be released: it is on the marketplace. The last saree of a file cannot be released either; delete the catalogue on New Catalogue instead. The release shows as *Saree released* in the file's history.
+
 ### Not tracked here
 
 - Bulk Upload's older catalogues; make files on New Catalogue.
@@ -699,21 +711,22 @@ If the seller panel refuses the retry file because the SKU already exists there,
 
 Blue Printed Saree, SKU SR2001, cost ₹500, purchased stock. It is already live in Meesho 1 and TRENDSPHERE2. The goal is to add it to Meesho 2 and Luxaro.
 
-| Account | Listing exists? | Wanted action | What the app does today |
+| Account | Listing exists? | Wanted action | What the app does |
 | --- | --- | --- | --- |
-| Meesho 1 | Yes | Skip | Blocks SR2001 (correct) |
-| Meesho 2 | No | Prepare catalogue | Blocks SR2001, because it is in Meesho 1 |
-| Luxaro | No | Prepare catalogue | Blocks SR2001, because it is in TRENDSPHERE2 |
-| TRENDSPHERE2 | Yes | Skip | Blocks SR2001 (correct) |
+| Meesho 1 | Yes | Skip | Blocks SR2001 when Meesho 1 is ticked (correct) |
+| Meesho 2 | No | Prepare catalogue | Allows SR2001 with the same photos |
+| Luxaro | No | Prepare catalogue | Allows SR2001 with the same photos |
+| TRENDSPHERE2 | Yes | Skip | Blocks SR2001 when TRENDSPHERE2 is ticked (correct) |
 
-Cost and procurement type cannot be recorded yet (**Planned**). Step by step today:
+Cost and procurement type cannot be recorded yet (**Planned**). Step by step:
 
 1. **Existing Listings**: import all four accounts, so SR2001 shows in Meesho 1 and TRENDSPHERE2.
 2. **Duplicate Check** (only if SR2001 is a catalogue from the older form): check it against all four accounts. It shows Blocked in Meesho 1 and TRENDSPHERE2, New in Meesho 2 and Luxaro. This is the account-wise answer.
-3. **New Catalogue → Meesho → Meesho 2 → category**. Because New Catalogue checks all accounts, SR2001 is refused. Workaround until the gap is decided: give the new listings one new SKU, for example **SR2001-B**, and keep the same photos.
-4. Type the design (name, ₹ prices, description) and the colour (SKU SR2001-B, colours, photos). Press **Save & download** and upload the file in Meesho 2.
-5. **New Catalogue → Flipkart → Luxaro → same category**. Type SR2001-B again with the same photos; the app allows the same SKU and photos across platforms. Save and upload in Luxaro under the exact file name shown.
-6. After both marketplaces accept, re-import Meesho 2 and Luxaro on Existing Listings. SR2001-B shows as live in both.
+3. **New Catalogue**: tick **Meesho 2** and **Luxaro** only (not Meesho 1 or TRENDSPHERE2), then pick the category.
+4. Type the design (name, ₹ prices, description) and the colour (SKU **SR2001**, colours, the same photos). Press **Save & download**.
+5. Upload the Meesho 2 file in Meesho 2 and the Luxaro file in Luxaro under the exact file name shown.
+6. SR2001 is on **Products** once, with its listings in Meesho 2 and Luxaro linked to it.
+7. After both marketplaces accept, re-import Meesho 2 and Luxaro on Existing Listings. SR2001 shows as live in all four accounts.
 
 ### 10.2 First-time setup
 
@@ -764,11 +777,13 @@ Registering it on Products first is **Planned**.
 
 ### FAQ
 
-**Why can't I add a product on the Products page?** Adding products is Planned. Use New Catalogue for new sarees.
+**Why can't I add a product on the Products page?** Adding products by hand is Planned. Save new sarees on New Catalogue: each one is added to Products automatically.
 
 **Can the same saree be on Meesho and Flipkart with the same SKU?** Yes. Make it on New Catalogue for each platform with the same SKU and photos.
 
-**Can the same saree be in both Meesho accounts with the same SKU?** Not today on New Catalogue: the check covers all accounts. See 10.1 and the gap list.
+**Can the same saree be in both Meesho accounts with the same SKU?** Yes. The SKU check covers only the accounts you tick, so tick the account where it is new. See 10.1.
+
+**One saree in a file was refused. Do I have to redo the whole file?** No. Press **Fix** and **Retry** for it, or **Release** it to take it out of the file on its own (chapter 9).
 
 **Why is a paused listing counted as live?** It still exists in the account, so listing it again would be a duplicate.
 
@@ -884,25 +899,27 @@ Desktop and laptop first. On tablets the sidebar collapses; on mobile it becomes
 
 ## 13. Gap list: where the app differs from the specification
 
-The guide documents the app as built. This list names every place where the app or its UI differs from the specification, so you can decide what to build next. No app code was changed for this guide.
+The guide documents the app as built. This list names every place where the app or its UI differs from the specification, so you can decide what to build next.
 
-### 13.1 Decisions needed
+### 13.1 Decisions made (14 December 2026)
 
-| # | Gap | Why it matters | Suggested direction |
+All four open decisions were settled and built. None is open.
+
+| # | Gap | Decision | Where it is described |
 | --- | --- | --- | --- |
-| D1 | New Catalogue blocks a SKU found in **any** account; the specification wants account-wise checks (SR2001 in Meesho 1 should not block Meesho 2). | You cannot list an existing saree in a second account of the same platform with its own SKU. | Check imported listings only in the chosen accounts; keep the photo check platform-wide. |
-| D2 | When an account has no listings recorded, the Duplicate Check page can still say *New*. | The specification says never to call a saree safe without data. | Show *Data Not Available* and block until that account is imported, or ask for a confirmation. |
-| D3 | Products are not created by New Catalogue, and Products has no Add button. | The central product database the specification describes does not grow with new work. | Make each New Catalogue saree a Product, linked to its listings; add Add, Edit and status. |
-| D4 | Partial failures: a made catalogue holds all its SKUs; deleting it frees the live ones too. | Fixing only the failed sarees in the app is not possible. | Let a single row of a made catalogue be released, or confirmed rejected, on its own. |
+| D1 | New Catalogue blocked a SKU found in **any** account. | The SKU check covers only the ticked accounts. The main photo check still covers all accounts, except the same SKU reusing its own photos. | 6.3, 10.1 |
+| D2 | An account with no listings imported could still show *New*. | It shows **No listings imported yet** with an **Import** button, and an amber banner. The upload is not blocked. | 6.5, Rules |
+| D3 | New Catalogue did not create Products. | Each saved saree becomes a Product (one per SKU, linked if it exists), linked to its listings. Adding by hand stays Planned. | 4 |
+| D4 | A made catalogue held all its SKUs; one failed saree could not be taken out alone. | **Release** on Upload History takes one refused saree out of its file, frees its SKU on that account and keeps its Product. | 9 |
 
 ### 13.2 Features marked Planned in this guide
 
 | Area | Planned item |
 | --- | --- |
 | Dashboard | Status breakdown (active, paused, blocked, inactive) |
-| Products | Add, edit, replace images, product cost, procurement type, supplier, notes, active or inactive status, link to New Catalogue sarees |
+| Products | Add by hand, edit, replace images, product cost, procurement type, supplier, notes, active or inactive status |
 | Existing Listings | Category, listing date and marketplace-specific columns; separate paused, blocked and inactive statuses; marketplace-wide view; status filter; import history; linking to Products; creating a product from a listing |
-| Duplicate detection | Possible Duplicate (similar image) with manual confirmation; Manual Review result; Data Not Available result (D2) |
+| Duplicate detection | Possible Duplicate (similar image) with manual confirmation; Manual Review result |
 | New Catalogue | Saved drafts on the server; separate Validated and Ready for Upload states |
 | Bulk Upload | Upload step for the older catalogues (New Catalogue files are uploaded and tracked on Upload History) |
 | Settings | Image processing, notifications, backup and restore |
@@ -915,11 +932,11 @@ The guide documents the app as built. This list names every place where the app 
 | U1 | Sidebar | Order: New Catalogue, Platform Templates, Products, Saree Categories, then Seller Accounts, Existing Listings, Bulk Upload, Duplicate Check, Upload History | Group daily work first and setup pages last (12.1) |
 | U2 | Sidebar | No collapsed mode on desktop | Collapsed icon mode |
 | U3 | Top bar | No page title or breadcrumbs; notifications always empty | Title and breadcrumbs; notifications once uploads exist |
-| U4 | Products page header | Primary action is *New catalogue* | *Add product* once D3 is built |
+| U4 | Products page header | Primary action is *New catalogue* (which now adds Products) | *Add product* once adding by hand is built |
 | U5 | Dashboard | 8 cards, mixed catalogue and listing counts | 6 recommended cards (12.2) |
 | U6 | Tables | No sortable headers on Existing Listings; no column visibility; Existing Listings has no bulk selection | 12.3 |
 | U7 | Status words | *Uploaded* shown for live listings; Duplicate is amber; Rejected rose | Show *Live*; Duplicate red; one red for failures (12.4) |
-| U8 | Duplicate results | Labels *Blocked* and *New*; no photo of the existing listing; no actions beyond Continue | Five labels, side-by-side details, actions (12.7) |
+| U8 | Duplicate results | Labels *Blocked*, *New* and *No listings imported yet*; no photo of the existing listing; no actions beyond Import and Continue | Five labels, side-by-side details, actions (12.7) |
 | U9 | New Catalogue errors | Listed after Save, not inline while typing | Inline validation where possible (12.5) |
 | U10 | New Catalogue *Clear form* | Large red outlined button next to the list title | Secondary or ghost danger button; keep one primary per area (12.11) |
 | U11 | Paste link | Uses the browser's own prompt box | An in-app modal like the other dialogs |
@@ -935,11 +952,11 @@ The guide documents the app as built. This list names every place where the app 
 | --- | --- | --- |
 | 1 | Every central product has a unique internal Product ID. | Yes (Product code). |
 | 2 | SKUs are unique under the SKU policy. | Yes: one SKU per saree; the same SKU may be reused only for the same saree on the other platform. |
-| 3 | One product can have several marketplace listings. | Yes for older products; for New Catalogue sarees through listing records (D3). |
+| 3 | One product can have several marketplace listings. | Yes. New Catalogue sarees are Products linked to their listing in each account (D3). |
 | 4 | Every listing belongs to one marketplace and one seller account. | Yes. |
 | 5 | Marketplace listing IDs are stored apart from internal IDs. | Yes (Listing ID and FSN or Product ID fields). |
 | 6 | Existing Listings are kept apart from Products. | Yes. |
-| 7 | Duplicate detection uses the right account context. | Duplicate Check and Bulk Upload: per account. New Catalogue: all accounts (D1). |
+| 7 | Duplicate detection uses the right account context. | Yes. SKUs per account everywhere; New Catalogue checks the ticked accounts, and main photos across all accounts (D1). |
 | 8 | Upload history is preserved. | Made catalogues are kept; full upload history is Planned. |
 | 9 | Product updates never overwrite marketplace-specific data. | Yes: template, account and category values live apart from per-saree values. |
 | 10 | Deleting a product never silently deletes listing history. | Yes: listed products are not deleted; accounts with app-made listings cannot be deleted. |

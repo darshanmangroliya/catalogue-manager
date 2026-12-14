@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, Clock, Download, FileCheck2, FileSpreadsheet, History as HistoryIcon, Pencil, Plus, RefreshCw, RotateCcw, UploadCloud } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, Clock, Download, FileCheck2, FileSpreadsheet, History as HistoryIcon, LogOut, Pencil, Plus, RefreshCw, RotateCcw, UploadCloud } from 'lucide-react'
 import PageHeader from '../components/ui/PageHeader.jsx'
 import EmptyState from '../components/ui/EmptyState.jsx'
 import Badge from '../components/ui/Badge.jsx'
@@ -33,6 +33,7 @@ export const EVENT_LABELS = {
   remade: 'Remade',
   live: 'Live sarees updated',
   'left-out': 'Left out of the catalogue',
+  released: 'Saree released',
   'qc-result': 'QC result read',
   fixed: 'Saree fixed',
   retried: 'Retry',
@@ -57,6 +58,8 @@ export default function UploadHistory() {
   const [fixing, setFixing] = useState(null) // { batch, sku }
   const [retrying, setRetrying] = useState(null) // batch id while running
   const [retryAsk, setRetryAsk] = useState(null) // { batch, warnings?, fields?, values? }
+  const [releasing, setReleasing] = useState(null) // { batch, sku }
+  const [releaseBusy, setReleaseBusy] = useState(false)
 
   const load = useCallback(() => {
     builderApi.uploads({ ...f, page, limit: 25 })
@@ -75,6 +78,20 @@ export default function UploadHistory() {
       toast(apiError(err).message, 'error')
     } finally {
       setUndoing(null)
+    }
+  }
+  // Release: one refused saree out of its catalogue, on its own. The rest of the file is not touched.
+  const release = async () => {
+    setReleaseBusy(true)
+    try {
+      await builderApi.release(releasing.batch.id, releasing.sku)
+      toast(`${releasing.sku} released from ${releasing.batch.batchCode}. Its SKU is free again on ${releasing.batch.account.label}.`)
+      load()
+    } catch (err) {
+      toast(apiError(err).message, 'error')
+    } finally {
+      setReleaseBusy(false)
+      setReleasing(null)
     }
   }
   const filtersOn = Object.values(f).some(Boolean)
@@ -198,6 +215,9 @@ export default function UploadHistory() {
                                   <span className="truncate text-slate-700">{r.sku}</span>
                                   <span className="flex shrink-0 items-center gap-1.5">
                                     {isRefused && <button className="btn-ghost px-1.5 py-0.5 text-xs" onClick={() => setFixing({ batch: b, sku: r.sku })}><Pencil className="h-3.5 w-3.5" /> Fix</button>}
+                                    {isRefused && b.rows.length > 1 && (
+                                      <button className="btn-ghost px-1.5 py-0.5 text-xs" onClick={() => setReleasing({ batch: b, sku: r.sku })} title="Take only this saree out of the catalogue, to fix and list it later"><LogOut className="h-3.5 w-3.5" /> Release</button>
+                                    )}
                                     <Badge status={r.live ? 'Live' : isRefused ? 'Rejected' : b.uploadedAt ? 'Waiting for QC' : 'Not uploaded'}>{isRefused ? 'Refused' : undefined}</Badge>
                                   </span>
                                 </div>
@@ -274,6 +294,8 @@ export default function UploadHistory() {
           </div>
         )}
       </Modal>
+      <ConfirmDialog open={Boolean(releasing)} onClose={() => setReleasing(null)} onConfirm={release} loading={releaseBusy} title={`Release ${releasing?.sku}?`} confirmLabel="Release"
+        message={`${releasing?.sku} leaves ${releasing?.batch.batchCode} on its own; the other sarees stay as they are. Its SKU is freed on ${releasing?.batch.account.label} and it stays in Products, so you can fix it and save it again in a new catalogue.`} />
       <ConfirmDialog open={Boolean(undoing)} onClose={() => setUndoing(null)} onConfirm={undo} title="Mark as not uploaded?" confirmLabel="Mark not uploaded"
         message={`Use this if ${undoing?.batchCode} never reached ${undoing?.account.label}. Its sarees go back to "not uploaded" and its reference is cleared.`} />
     </>

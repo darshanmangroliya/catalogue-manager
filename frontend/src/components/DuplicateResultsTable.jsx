@@ -1,12 +1,24 @@
 import { Link } from 'react-router-dom'
-import { Ban, CheckCircle2, Image as ImageIcon, Tag, AlertTriangle } from 'lucide-react'
+import { Ban, CheckCircle2, Image as ImageIcon, Tag, AlertTriangle, Upload } from 'lucide-react'
 import MarketplaceTag from './ui/MarketplaceTag.jsx'
 
 // Red or green banner on top of the results: the warning when anything is blocked.
 export function DuplicateSummary({ rows }) {
   const blocked = rows.filter((r) => r.action === 'Block')
   const accounts = new Set(rows.map((r) => r.accountId)).size
+  const noData = [...new Map(rows.filter((r) => r.noListings).map((r) => [r.accountId, r.accountLabel])).values()]
   if (!rows.length) return null
+  if (!blocked.length && noData.length) {
+    return (
+      <div className="flex items-start gap-3 rounded-md border border-amber-200 bg-amber-50 p-4 text-amber-900">
+        <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" />
+        <div>
+          <p className="font-semibold">No duplicates found, but {noData.length === 1 ? 'one account has' : `${noData.length} accounts have`} no listings imported yet</p>
+          <p className="text-sm">There was nothing to compare against in {noData.join(', ')}. Import {noData.length === 1 ? 'its' : 'their'} listings and check again before uploading.</p>
+        </div>
+      </div>
+    )
+  }
   if (!blocked.length) {
     return (
       <div className="flex items-start gap-3 rounded-md border border-green-200 bg-green-50 p-4 text-green-900">
@@ -39,6 +51,7 @@ export default function DuplicateResultsTable({ rows }) {
       {byCatalogue.map((list) => {
         const c = list[0]
         const blocked = list.filter((r) => r.action === 'Block').length
+        const noData = list.filter((r) => r.noListings).length
         return (
           <div key={c.catalogueId} className="card overflow-hidden">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 py-3">
@@ -49,8 +62,8 @@ export default function DuplicateResultsTable({ rows }) {
                   {c.catalogueStatus !== 'Ready' && <span className="ml-2 font-sans text-amber-700">{c.catalogueStatus}: finish it before uploading</span>}
                 </p>
               </div>
-              <span className={`text-sm font-medium ${blocked ? 'text-red-700' : 'text-green-700'}`}>
-                {blocked ? `Blocked in ${blocked} of ${list.length}` : `New in all ${list.length}`}
+              <span className={`text-sm font-medium ${blocked ? 'text-red-700' : noData ? 'text-amber-700' : 'text-green-700'}`}>
+                {blocked ? `Blocked in ${blocked} of ${list.length}` : noData ? `New in ${list.length - noData} of ${list.length}` : `New in all ${list.length}`}
               </span>
             </div>
             <ul className="divide-y divide-slate-100">
@@ -63,12 +76,19 @@ export default function DuplicateResultsTable({ rows }) {
                   <div className="w-40 shrink-0">
                     {r.action === 'Block' ? (
                       <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-red-700"><Ban className="h-4 w-4" /> Already exists</span>
+                    ) : r.noListings ? (
+                      <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-amber-700"><AlertTriangle className="h-4 w-4" /> No listings imported yet</span>
                     ) : (
                       <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-green-700"><CheckCircle2 className="h-4 w-4" /> New</span>
                     )}
                   </div>
                   <div className="min-w-0 flex-1 text-sm text-slate-600">
-                    {r.reasons.length > 0 ? (
+                    {r.noListings ? (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p>Nothing to compare against in this account until its listings are imported.</p>
+                        <Link to={`/listings?account=${r.accountId}`} className="btn-secondary px-2.5 py-1 text-xs"><Upload className="h-3.5 w-3.5" /> Import</Link>
+                      </div>
+                    ) : r.reasons.length > 0 ? (
                       <ul className="space-y-0.5">
                         {r.reasons.map((x) => (
                           <li key={x.text} className="flex items-start gap-1.5">
@@ -79,15 +99,6 @@ export default function DuplicateResultsTable({ rows }) {
                       </ul>
                     ) : (
                       <p>{r.detail}</p>
-                    )}
-                    {r.accountListings === 0 && (
-                      <p className="mt-1 flex items-start gap-1.5 text-xs text-amber-700">
-                        <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                        <span>
-                          Nothing recorded for this account yet, so there was nothing to compare against.{' '}
-                          <Link to={`/listings?account=${r.accountId}`} className="underline">Import its CSV</Link>
-                        </span>
-                      </p>
                     )}
                   </div>
                 </li>

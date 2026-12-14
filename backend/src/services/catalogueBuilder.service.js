@@ -1,6 +1,5 @@
 import AccountCatalogue from '../models/AccountCatalogue.js'
 import CatalogueBatch from '../models/CatalogueBatch.js'
-import Product from '../models/Product.js'
 import SellerAccount from '../models/SellerAccount.js'
 import { writeCells } from './xlsx.service.js'
 import { emptyValueFor, isDescriptionHeader, isFabricField, isListingTextHeader, isRequired } from './templateImport.service.js'
@@ -255,15 +254,19 @@ export function sareeColour(row) {
 const otherColour = (a, b) => Boolean(a) && Boolean(b) && a !== b
 
 /**
- * The strict duplicate check on Save: every SKU, and the main (first) photo of every saree, is checked against
- * ALL seller accounts (imported/recorded listings, earlier catalogues made here, existing products) and against
- * the other rows. Any clash blocks the whole batch. Photos after the first one are never a clash.
+ * The duplicate check on Save: every SKU, and the main (first) photo of every saree, is checked against what is
+ * already recorded and against the other rows. Any clash blocks the whole batch. Photos after the first one are
+ * never a clash.
  *
- * One SKU per saree across platforms: when `marketplace` is given, a saree made in this app (New Catalogue)
- * for the OTHER platform may be made again with the same SKU and photos. Everything else still blocks:
- * imported or hand-recorded listings, older catalogues, and anything already on the same platform.
+ * SKUs are checked account by account: with `accountIds` (the accounts ticked on the screen), only listings and
+ * catalogues of THOSE accounts count, so SR2001 live in Meesho 1 doesn't stop SR2001 going to Meesho 2. Without
+ * `accountIds` every account counts (the old, strict behaviour).
+ *
+ * Main photos are still checked in every account: a photo already used by ANOTHER SKU blocks wherever it is.
+ * The same saree (same SKU) may reuse its own photos in any account it isn't listed in yet, and a saree made in
+ * this app (New Catalogue) for the OTHER platform may be made again with the same SKU and photos.
  */
-export async function findDuplicates(rows, { exceptBatchId, marketplace } = {}) {
+export async function findDuplicates(rows, { exceptBatchId, marketplace, accountIds = null } = {}) {
   const duplicates = []
   const keys = rows.map((r) => skuKey(r.sku))
   const accountDocs = await SellerAccount.find().select('label marketplace')
@@ -271,6 +274,9 @@ export async function findDuplicates(rows, { exceptBatchId, marketplace } = {}) 
   const accountMarket = new Map(accountDocs.map((a) => [String(a._id), a.marketplace]))
   // A record made by the New Catalogue screen on the other platform doesn't block.
   const otherPlatform = (m) => Boolean(marketplace) && Boolean(m) && m !== marketplace
+  // Only the ticked accounts count for SKUs (all accounts when none are given).
+  const chosen = accountIds ? new Set(accountIds.map(String)) : null
+  const inChosen = (account) => !chosen || chosen.has(String(account))
 
   // Same SKU twice in this catalogue.
   const firstRow = new Map()
@@ -282,30 +288,28 @@ export async function findDuplicates(rows, { exceptBatchId, marketplace } = {}) 
 
   const wanted = [...new Set(keys.filter(Boolean))]
   if (wanted.length) {
-    const [listings, batches, products] = await Promise.all([
+    const [listings, batches] = await Promise.all([
       AccountCatalogue.find({ sellerSkuKey: { $in: wanted } }).select('account marketplace sellerSku sellerSkuKey source catalogue').lean(),
       CatalogueBatch.find({ 'rows.skuKey': { $in: wanted }, ...(exceptBatchId ? { _id: { $ne: exceptBatchId } } : {}) }).select('batchCode account marketplace rows.skuKey').lean(),
-      Product.find({ sku: { $in: wanted } }).select('sku productCode').lean(),
     ])
+    // A Product with this SKU is the same saree (Products are made from New Catalogue too), so it never blocks:
+    // only a listing or catalogue in a ticked account does.
     for (const k of wanted) {
       const inAccounts = new Set()
       for (const l of listings) {
-        if (l.sellerSkuKey !== k) continue
+        if (l.sellerSkuKey !== k || !inChosen(l.account)) continue
         const madeByNewCatalogue = l.source === 'app' && !l.catalogue
         if (madeByNewCatalogue && otherPlatform(l.marketplace || accountMarket.get(String(l.account)))) continue
         inAccounts.add(accounts.get(String(l.account)) || 'a deleted account')
       }
       for (const b of batches) {
-        if (!b.rows.some((r) => r.skuKey === k) || otherPlatform(b.marketplace)) continue
+        if (!b.rows.some((r) => r.skuKey === k) || otherPlatform(b.marketplace) || !inChosen(b.account)) continue
         inAccounts.add(accounts.get(String(b.account)) || 'a deleted account')
       }
-      const product = products.find((p) => p.sku === k)
-      if (!inAccounts.size && !product) continue
+      if (!inAccounts.size) continue
       const i = firstRow.get(k)
       const where = [...inAccounts]
-      const message = where.length
-        ? `SKU ${rows[i].sku} already exists in ${where.join(', ')}.`
-        : `SKU ${rows[i].sku} is already used by product ${product.productCode}.`
+      const message = `SKU ${rows[i].sku} already exists in ${where.join(', ')}.`
       duplicates.push({ row: i, kind: 'sku', sku: rows[i].sku, message, accounts: where })
     }
   }
@@ -323,7 +327,7 @@ export async function findDuplicates(rows, { exceptBatchId, marketplace } = {}) 
     const older = []
     for (const b of batches) for (const old of b.rows) {
       const url = str(old.images?.[0])
-      if (url) older.push({ url, sku: old.sku, skuKey: old.skuKey, colour: sareeColour(old), marketplace: b.marketplace, label: accounts.get(String(b.account)) || 'a deleted account' })
+      if (url) older.push({ url, sku: old.sku, skuKey: old.skuKey, colour: sareeColour(old), marketplace: b.marketplace, account: String(b.account), label: accounts.get(String(b.account)) || 'a deleted account' })
     }
     const prints = await fingerprintsFor([...mains, ...older.map((o) => o.url)])
     const same = (a, b, colourA, colourB) => a === b || (!otherColour(colourA, colourB) && samePhoto(prints.get(a), prints.get(b)))
@@ -340,6 +344,8 @@ export async function findDuplicates(rows, { exceptBatchId, marketplace } = {}) 
       for (const old of older) {
         // The same saree (same SKU) made for the other platform may use the same photos.
         if (otherPlatform(old.marketplace) && old.skuKey === keys[i]) continue
+        // The same saree (same SKU) listed in an account that isn't ticked may use its own photos here.
+        if (chosen && !chosen.has(old.account) && old.skuKey === keys[i]) continue
         if (!same(old.url, u, old.colour, colours[i])) continue
         const key = `${old.sku}:${old.label}`
         if (reported.has(key)) continue

@@ -96,29 +96,36 @@ test('Save makes the file when everything is clear, and records the SKUs', async
   assert.equal((await agent.get('/api/catalogue-builder/batches')).body.batches.length, 1)
 })
 
-test('a SKU that exists in ANY account blocks the whole batch, and nothing is made', async () => {
+test('a SKU blocks only in the ticked accounts: in another account the same saree may be listed again', async () => {
   const { a1, a2, f1, t, cat } = await setup()
-  // SKU 2 is already listed on the Flipkart account (from its imported listings).
   const AccountCatalogue = (await import('../src/models/AccountCatalogue.js')).default
+  // SKU 2 is already listed on the Flipkart account, and SKU 3 on Meesho Store 2 (both from imported listings).
   await AccountCatalogue.create({ account: f1.id, marketplace: 'Flipkart', sellerSku: 'new morlo - blue 002', source: 'manual' })
+  await AccountCatalogue.create({ account: a2.id, marketplace: 'Meesho', sellerSku: saree(3).sku, source: 'imported' })
 
+  // To Meesho Store 2: SKU 3 is there already, so the whole batch is blocked and nothing is made.
   const body = { templateId: t.id, accountId: a2.id, categoryId: cat.id, rows: [saree(1), saree(2), saree(3)] }
   const res = await agent.post('/api/catalogue-builder/generate').send(body)
   assert.equal(res.status, 409)
-  assert.equal(res.body.duplicates.length, 1)
-  assert.equal(res.body.duplicates[0].row, 1)
-  assert.deepEqual(res.body.duplicates[0].accounts, ['FK Store'])
+  assert.deepEqual(res.body.duplicates.map((d) => [d.row, d.kind, d.accounts]), [[2, 'sku', ['Meesho Store 2']]])
   assert.equal((await agent.get('/api/catalogue-builder/batches')).body.batches.length, 0)
   assert.equal(await AccountCatalogue.countDocuments({ source: 'app' }), 0)
 
-  // After a catalogue on Meesho Account 1, the same SKU or photo on Meesho Account 2 is blocked too.
-  assert.equal((await agent.post('/api/catalogue-builder/generate').send({ ...body, accountId: a1.id, rows: [saree(5)] })).status, 201)
-  const again = await agent.post('/api/catalogue-builder/check').send({ ...body, rows: [saree(5), { ...saree(6), images: saree(5).images }] })
+  // To Meesho Store 1: SKU 2 (only on Flipkart) and SKU 3 (only on Meesho Store 2) are fine.
+  const made = await agent.post('/api/catalogue-builder/generate').send({ ...body, accountId: a1.id })
+  assert.equal(made.status, 201, JSON.stringify(made.body))
+
+  // Now on Meesho Store 1, the same sarees can't go to Meesho Store 1 again (same SKU, and so the same photo) ...
+  const again = await agent.post('/api/catalogue-builder/check').send({ ...body, accountId: a1.id, rows: [saree(1)] })
   assert.equal(again.body.ok, false)
-  const kinds = again.body.duplicates.map((d) => `${d.row}:${d.kind}`)
-  assert.ok(kinds.includes('0:sku'))
-  assert.ok(kinds.includes('1:photo'))
-  assert.ok(again.body.duplicates.every((d) => d.accounts.length === 0 || d.accounts.includes('Meesho Store 1')))
+  assert.deepEqual(again.body.duplicates.map((d) => d.kind).sort(), ['photo', 'sku'])
+  assert.ok(again.body.duplicates.every((d) => d.accounts.includes('Meesho Store 1')))
+  // ... but SKU 1 may go to Meesho Store 2 with its own photos: it is the same saree.
+  const other = await agent.post('/api/catalogue-builder/check').send({ ...body, accountId: a2.id, rows: [saree(1)] })
+  assert.equal(other.body.ok, true, JSON.stringify(other.body))
+  // Its main photo under ANOTHER SKU is still blocked in every account.
+  const photo = await agent.post('/api/catalogue-builder/check').send({ ...body, accountId: a2.id, rows: [{ ...saree(6), images: saree(1).images }] })
+  assert.deepEqual(photo.body.duplicates.map((d) => [d.row, d.kind, d.accounts]), [[0, 'photo', ['Meesho Store 1']]])
 
   // The same SKU twice in one batch.
   const twice = await agent.post('/api/catalogue-builder/check').send({ ...body, rows: [saree(7), { ...saree(7), images: [] }] })
@@ -144,9 +151,11 @@ test('deleting a made catalogue frees its SKUs', async () => {
   const { a1, a2, t, cat } = await setup()
   const body = { templateId: t.id, accountId: a1.id, categoryId: cat.id, rows: [saree(1)] }
   const b = (await agent.post('/api/catalogue-builder/generate').send(body)).body.batch
-  assert.equal((await agent.post('/api/catalogue-builder/check').send({ ...body, accountId: a2.id })).body.ok, false)
-  assert.equal((await agent.delete(`/api/catalogue-builder/batches/${b.id}`)).status, 200)
+  assert.equal((await agent.post('/api/catalogue-builder/check').send(body)).body.ok, false)
+  // Another account was never blocked by it.
   assert.equal((await agent.post('/api/catalogue-builder/check').send({ ...body, accountId: a2.id })).body.ok, true)
+  assert.equal((await agent.delete(`/api/catalogue-builder/batches/${b.id}`)).status, 200)
+  assert.equal((await agent.post('/api/catalogue-builder/check').send(body)).body.ok, true)
 })
 
 test('photo hosting: keys are checked with Cloudinary, stored encrypted, and photos get stable links', async (t) => {
@@ -241,12 +250,15 @@ test('several accounts at once: one list of sarees, same SKUs in every chosen ac
   let res = await agent.post('/api/catalogue-builder/check-all').send({ ...base, rows: [saree(1), saree(2)] })
   assert.equal(res.body.ok, true, JSON.stringify(res.body))
 
-  // A SKU already in any account (here the Flipkart one) blocks everything.
+  // A SKU in an account that isn't ticked (here the Flipkart one) doesn't block; in a ticked one it blocks everything.
   const AccountCatalogue = (await import('../src/models/AccountCatalogue.js')).default
   await AccountCatalogue.create({ account: f1.id, marketplace: 'Flipkart', sellerSku: saree(2).sku, source: 'imported' })
+  res = await agent.post('/api/catalogue-builder/check-all').send({ ...base, rows: [saree(1), saree(2)] })
+  assert.equal(res.body.ok, true, JSON.stringify(res.body))
+  await AccountCatalogue.create({ account: a2.id, marketplace: 'Meesho', sellerSku: saree(2).sku, source: 'imported' })
   res = await agent.post('/api/catalogue-builder/generate-all').send({ ...base, rows: [saree(1), saree(2)] })
   assert.equal(res.status, 409)
-  assert.deepEqual(res.body.duplicates.map((d) => [d.row, d.kind, d.accounts]), [[1, 'sku', ['FK Store']]])
+  assert.deepEqual(res.body.duplicates.map((d) => [d.row, d.kind, d.accounts]), [[1, 'sku', ['Meesho Store 2']]])
   assert.equal((await agent.get('/api/catalogue-builder/batches')).body.batches.length, 0)
 
   // Repeats inside the list are clashes; a missing account detail names the account.
@@ -276,7 +288,7 @@ test('several accounts at once: one list of sarees, same SKUs in every chosen ac
   const JSZip = (await import('jszip')).default
   assert.equal(Object.keys((await JSZip.loadAsync(zip.body)).files).length, 2)
 
-  // Afterwards those SKUs exist, so a new catalogue can't use them in any account.
+  // Afterwards those SKUs exist in both accounts, so a new catalogue can't use them there.
   res = await agent.post('/api/catalogue-builder/check-all').send({ ...base, accountIds: [a2.id], rows: [{ ...saree(1), images: ['https://x.test/new.jpg'] }] })
   assert.equal(res.body.ok, false)
 })

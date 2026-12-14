@@ -1,5 +1,5 @@
 import mongoose from 'mongoose'
-import { BLOUSE_TYPES, CATEGORIES, GST_RATES, SKU_RE } from '../validators/catalogue.schemas.js'
+import { BLOUSE_TYPES, CATEGORIES, GST_RATES } from '../validators/catalogue.schemas.js'
 
 // The one central record for a saree. Marketplace listings live in AccountCatalogue, one per seller account.
 const productSchema = new mongoose.Schema(
@@ -7,7 +7,9 @@ const productSchema = new mongoose.Schema(
     productCode: { type: String, required: true, immutable: true }, // PRD-1001
     name: { type: String, required: true, trim: true, maxlength: 150 },
     // Internal SKU, stored in capitals. Unique across the whole app; it is the main key for duplicate checks.
-    sku: { type: String, required: true, trim: true, uppercase: true, match: SKU_RE },
+    // The older product form only takes 3-50 capitals, numbers and dashes (its own check); a saree saved on
+    // New Catalogue keeps its SKU as typed there (e.g. "DOT - BLUE 001"), so the record takes up to 100 characters.
+    sku: { type: String, required: true, trim: true, uppercase: true, maxlength: 100 },
     category: { type: String, enum: CATEGORIES, default: 'Sarees' },
     // The user's own saree category (Jamdani, 3D, ...), set by the template-based catalogue creator.
     sareeCategory: { type: mongoose.Schema.Types.ObjectId, ref: 'SareeCategory', default: null, index: true },
@@ -32,6 +34,10 @@ const productSchema = new mongoose.Schema(
       w: { type: Number, default: null },
       h: { type: Number, default: null },
     },
+    // Products made by New Catalogue: the saree's main (first) photo link, for the Products list.
+    mainPhoto: { type: String, trim: true, default: null },
+    // newCatalogue: made when a saree was saved on New Catalogue. form: made on the older product form or import.
+    origin: { type: String, enum: ['form', 'newCatalogue'], default: 'form' },
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   },
   { timestamps: true },
@@ -63,6 +69,8 @@ productSchema.methods.toPublic = function toPublic() {
     gst: this.gst,
     weight: this.weight,
     dimensions: { l: this.dimensions?.l ?? null, w: this.dimensions?.w ?? null, h: this.dimensions?.h ?? null },
+    mainPhoto: this.mainPhoto ?? null,
+    origin: this.origin || 'form',
     createdAt: this.createdAt,
     updatedAt: this.updatedAt,
   }

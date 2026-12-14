@@ -149,6 +149,22 @@ describe('Upload History', () => {
     expect(await screen.findByText('DOT - RED 001 saved. Press Retry to make a new file.')).toBeInTheDocument()
   })
 
+  test('Release takes one refused saree out of the catalogue on its own', async () => {
+    files(refusedBatch())
+    builderApi.release.mockResolvedValue(batch({ rows: [row('DOT - BLUE 001', { live: true })] }))
+    await renderApp('/history', { accounts: [flipkart] })
+    await user().click(await screen.findByRole('button', { name: /NC-0001/ }))
+    // Only the refused saree has Release; the live one doesn't.
+    expect(screen.getAllByRole('button', { name: 'Release' })).toHaveLength(1)
+    await user().click(screen.getByRole('button', { name: 'Release' }))
+    expect(screen.getByRole('heading', { name: 'Release DOT - RED 001?' })).toBeInTheDocument()
+    expect(screen.getByText(/the other sarees stay as they are/)).toBeInTheDocument()
+    const dialog = screen.getByRole('heading', { name: 'Release DOT - RED 001?' }).closest('div.relative')
+    await user().click(within(dialog).getByRole('button', { name: 'Release' }))
+    expect(builderApi.release).toHaveBeenCalledWith('b1', 'DOT - RED 001')
+    expect(await screen.findByText(/DOT - RED 001 released from NC-0001/)).toBeInTheDocument()
+  })
+
   test('Retry makes a new file with only the refused sarees', async () => {
     files(refusedBatch())
     builderApi.retry.mockResolvedValue({ batch: batch({ id: 'b9', batchCode: 'NC-0009', rows: [row('DOT - RED 001')] }) })

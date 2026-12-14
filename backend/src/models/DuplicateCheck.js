@@ -11,6 +11,8 @@ const duplicateCheckSchema = new mongoose.Schema(
     summary: {
       exists: { type: Number, default: 0 },
       new: { type: Number, default: 0 },
+      // Of the "new" pairs, how many are in an account with no listings imported yet (nothing to compare with).
+      noListings: { type: Number, default: 0 },
     },
     results: { type: [mongoose.Schema.Types.Mixed], default: [] },
     skipped: { type: [mongoose.Schema.Types.Mixed], default: [] },

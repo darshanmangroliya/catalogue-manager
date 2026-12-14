@@ -17,7 +17,7 @@ const rowSchema = new mongoose.Schema(
   { _id: false },
 )
 
-export const BATCH_EVENTS = ['made', 'downloaded', 'uploaded', 'not-uploaded', 'remade', 'live', 'left-out', 'qc-result', 'fixed', 'retried']
+export const BATCH_EVENTS = ['made', 'downloaded', 'uploaded', 'not-uploaded', 'remade', 'live', 'left-out', 'qc-result', 'fixed', 'retried', 'released']
 // What happened to the file, newest last (kept to the latest 50).
 const eventSchema = new mongoose.Schema(
   {

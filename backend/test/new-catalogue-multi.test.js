@@ -159,7 +159,7 @@ test('a problem on either platform blocks everything, and says which platform it
   res = await agent.post('/api/catalogue-builder/check-multi').send({ categoryId: cat.id, groups: [{ templateId: mt.id, accountIds: [m1.id], rows: twice(meeshoRows()) }, { templateId: ft.id, accountIds: [f1.id], rows: twice(flipkartRows()) }] })
   assert.equal(res.body.duplicates.filter((d) => d.kind === 'sku').length, 1)
 
-  // A SKU already imported on any account blocks both platforms.
+  // A SKU already imported on a ticked account blocks both platforms.
   const AccountCatalogue = (await import('../src/models/AccountCatalogue.js')).default
   await AccountCatalogue.create({ account: f1.id, marketplace: 'Flipkart', sellerSku: SKUS[1], source: 'imported' })
   res = await agent.post('/api/catalogue-builder/generate-multi').send({ categoryId: cat.id, groups: groups(flipkartRows()) })
