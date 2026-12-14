@@ -26,6 +26,9 @@ To put the app online for free (Render + Atlas + Cloudinary), see **[docs/FREE_H
 You need Node.js (LTS, 22 or newer), Git and MongoDB Community Server. All are free.
 The full step-by-step guide, including installing MongoDB, is in **[docs/WINDOWS_SETUP.md](docs/WINDOWS_SETUP.md)**.
 
+**Setting up another PC or Mac that should use your live data** (Atlas, Cloudinary, the same login)? Follow
+**[docs/NEW_PC_SETUP.md](docs/NEW_PC_SETUP.md)**. It also lists every setting in `backend/.env` and where to find each value.
+
 ```bat
 git clone https://github.com/darshanmangroliya/catalogue-manager.git
 cd catalogue-manager
