@@ -37,12 +37,12 @@ function Step({ n, done, title, hint, action, last, children }) {
   return (
     <li className="relative grid grid-cols-[2.25rem_minmax(0,1fr)] gap-x-4 pb-10 sm:gap-x-5">
       {!last && <span aria-hidden="true" className="zari-thread absolute top-10 bottom-1 left-[1.0625rem] hidden w-0.5 sm:block" />}
-      <span className={`relative z-[1] flex h-9 w-9 items-center justify-center rounded-full border-2 font-display text-lg leading-none transition-colors ${done ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-zari-400 bg-white text-slate-800'}`}>
+      <span className={`relative z-[1] flex h-9 w-9 items-center justify-center rounded-full border-2 text-base font-bold leading-none transition-colors ${done ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-zari-400 bg-white text-slate-800'}`}>
         {done ? <Check className="h-4.5 w-4.5" strokeWidth={3} aria-label={`Step ${n} done`} /> : n}
       </span>
       <div className="mb-4 flex min-w-0 flex-wrap items-end justify-between gap-x-4 gap-y-2">
         <div className="pt-0.5">
-          <h2 className="font-display text-[1.375rem] leading-tight text-slate-900">{title}</h2>
+          <h2 className="text-xl font-bold tracking-tight leading-tight text-slate-900">{title}</h2>
           {hint && <p className="mt-0.5 text-sm text-slate-500">{hint}</p>}
         </div>
         {action}
@@ -679,7 +679,7 @@ export default function NewCatalogue() {
               </div>
               <header className="flex items-start gap-4 px-4 pt-4 pb-4 sm:px-5">
                 <div className="min-w-0 flex-1">
-                  <h3 className="font-display text-xl leading-tight text-slate-900">Design {d + 1}</h3>
+                  <h3 className="text-lg font-bold tracking-tight leading-tight text-slate-900">Design {d + 1}</h3>
                   <p className={`mt-0.5 truncate text-sm ${dz.productName ? 'text-slate-600' : 'text-slate-400'}`}>
                     {dz.productName || (askName ? 'No product name yet' : 'Flipkart writes the title from the details below')}
                   </p>
