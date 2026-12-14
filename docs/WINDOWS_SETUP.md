@@ -102,7 +102,7 @@ It asks for a new password and signs out all open browser sessions.
 npm test
 ```
 
-The tests use a temporary in-memory database, not your real one. The first run downloads a test copy of MongoDB (about 100 MB) into the npm cache, so it takes a minute.
+It runs the website tests first (about a minute), then the backend tests. The backend tests use a temporary in-memory database, not your real one. The first run downloads a test copy of MongoDB (about 100 MB) into the npm cache, so it takes a minute. To run only the website tests, which need no download, use `npm run test:frontend`. The last lines say how many tests passed and failed.
 
 ## Troubleshooting
 

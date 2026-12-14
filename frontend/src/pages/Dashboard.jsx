@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Package, Layers, Store, CheckCircle2, XCircle, Clock, Copy, Plus, UploadCloud, RotateCcw, Filter, History as HistoryIcon } from 'lucide-react'
+import { Package, PackageX, Layers, Store, CheckCircle2, XCircle, Clock, Copy, Plus, UploadCloud, RotateCcw, Filter, History as HistoryIcon } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import PageHeader from '../components/ui/PageHeader.jsx'
 import Select from '../components/ui/Select.jsx'
@@ -28,8 +28,8 @@ export default function Dashboard() {
 
   useEffect(() => {
     let live = true
-    Promise.all([productsApi.list({ limit: 1 }), cataloguesApi.list({ limit: 1 }), listingsApi.summary()])
-      .then(([p, c, summary]) => live && setData({ products: p.total, counts: c.counts, summary }))
+    Promise.all([productsApi.list({ limit: 1 }), productsApi.list({ limit: 1, listed: 'no' }), cataloguesApi.list({ limit: 1 }), listingsApi.summary()])
+      .then(([p, notListed, c, summary]) => live && setData({ products: p.total, notListed: notListed.total, counts: c.counts, summary }))
       .catch((err) => live && setError(apiError(err).message))
     return () => { live = false }
   }, [])
@@ -50,6 +50,7 @@ export default function Dashboard() {
 
   const stats = data && [
     { label: 'Products', value: data.products, icon: Package, tone: 'indigo', to: '/products' },
+    { label: 'Products not listed yet', value: data.notListed, icon: PackageX, tone: 'amber', to: '/products?listed=no', hint: 'Not live in any account' },
     { label: 'Catalogues', value: data.counts.All ?? 0, icon: Layers, tone: 'plum', to: '/products', hint: `${data.counts.Ready ?? 0} ready · ${data.counts.Draft ?? 0} drafts` },
     { label: 'Seller accounts', value: accounts.length, icon: Store, tone: 'plum', to: '/accounts', hint: `${accounts.filter((a) => a.status === 'active').length} active` },
     { label: 'Live listings', value: count('Uploaded'), icon: CheckCircle2, tone: 'green', to: '/listings', hint: 'Uploaded or imported' },
@@ -106,7 +107,7 @@ export default function Dashboard() {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {stats
           ? stats.map((s) => <StatCard key={s.label} {...s} onClick={() => navigate(s.to)} />)
-          : Array.from({ length: 7 }, (_, i) => <div key={i} className="card h-[86px] animate-pulse bg-slate-100" />)}
+          : Array.from({ length: 8 }, (_, i) => <div key={i} className="card h-[86px] animate-pulse bg-slate-100" />)}
       </div>
 
       <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-3">

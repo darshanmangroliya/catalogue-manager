@@ -18,7 +18,8 @@ To put the app online for free (Render + Atlas + Cloudinary), see **[docs/FREE_H
 | 3 | Products and catalogues (drafts, duplicate, delete, search, filters, bulk actions, CSV bulk create), images with Sharp | Done |
 | 4 | Account-wise duplicate detection, existing-listing import per account, manual verification, upload prevention | Done |
 | 5 | Uploads: Upload History tracks every file made (uploaded, waiting for QC, needs fixing, live), reads the marketplace's QC result file and retries refused sarees in a new file. Neither marketplace lets an app create listings, so you upload the file on the seller panel | Done |
-| 6–7 | Dashboard, testing | Not started |
+| 6 | Dashboard: real counts for products, products not listed yet, catalogues, accounts, live, failed, pending and duplicate listings, filters by marketplace and account, live listings per account, accounts that need attention and recent upload activity | Done. Still planned: a breakdown of active, paused, blocked and inactive listings (imports don't record these yet) |
+| 7 | Testing: backend API tests against a temporary database, frontend logic tests, and screen tests for Login, Dashboard, New Catalogue, Upload History, Bulk Upload and Seller Accounts. `npm test` runs them all on Windows and Mac | Done |
 
 ## Run the app on Windows
 
@@ -48,7 +49,9 @@ The browser opens at http://localhost:3006. The first time, create your owner ac
 | `npm run db:copy-to-atlas` | Copies your existing local data into Atlas (one time, asks first, never deletes) |
 | `npm run photos:move-to-cloud` | Copies photos from the older Create Catalogue form to Cloudinary, so the online copy can show them (never deletes) |
 | `npm start` | Builds the website and serves everything from http://localhost:3006 |
-| `npm test` | Runs the backend tests against a temporary database (the first run downloads a MongoDB test program of several hundred MB, so give it a while) |
+| `npm test` | Runs every test: the website first (about a minute), then the backend against a temporary database (the first run downloads a MongoDB test program of several hundred MB, so give it a while). Your real data is never touched |
+| `npm run test:frontend` | Runs only the website tests (no database or download needed) |
+| `npm run test:backend` | Runs only the backend tests |
 | `npm run reset-password` | Sets a new password if you forget it |
 | `npm run seed:demo-accounts` | Adds the six sample seller accounts (optional) |
 | `npm run clear:demo-data` | Deletes only the sample accounts and sarees added by the seed commands (asks first) |

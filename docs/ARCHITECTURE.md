@@ -24,7 +24,7 @@ catalogue-manager/
 │   │   ├── utils/          ApiError
 │   │   └── scripts/        setup-env, reset-password, seed-demo-accounts, seed-demo-catalogues
 │   ├── uploads/            Product images (created on first upload, never committed)
-│   └── test/               node:test + supertest + in-memory MongoDB
+│   └── test/               node:test + supertest + in-memory MongoDB (API, services, middleware)
 └── frontend/               React app (Vite, Tailwind, React Router, react-select, Axios)
     └── src/
         ├── api/            Axios client + one module per resource (auth, accounts)
@@ -33,6 +33,7 @@ catalogue-manager/
         ├── pages/          One file per screen
         ├── components/ui/  Shared UI pieces (Select = react-select wrapper, Modal, Badge, …)
         └── utils/
+    └── test/               *.test.js: logic tests (node:test); ui/*.test.jsx: screen tests (Vitest + Testing Library)
 ```
 
 New features follow the same path: **validator → model → controller → route** on the backend, then an **api/** module and page on the frontend.
@@ -230,6 +231,7 @@ Every dependency is free and open source (MIT, ISC, BSD or Apache-2.0). None has
 | multer 2 | Receives uploaded images and CSV files (MIT) |
 | sharp | Image checks, rotation, resizing, compression, thumbnails and the perceptual hash. Apache-2.0; installs a prebuilt Windows binary, no build tools needed |
 | csv-parse | Reads bulk-create and listing-import CSV files (MIT) |
+| vitest, jsdom, @testing-library/react, user-event, jest-dom | Tests only: run each screen in a pretend browser with the backend replaced by test data (MIT) |
 | mongodb-memory-server, supertest | Tests only: a temporary database and HTTP test client. Its MongoDB binary (several hundred MB) is downloaded on the first `npm test`, not during `npm install` (`config.mongodbMemoryServer.disablePostinstall` in package.json) |
 
 MongoDB Community Server (free, local) is the only program to install besides Node.js and Git.
@@ -245,9 +247,21 @@ Every computer must use the same `CREDENTIALS_KEY` and `JWT_SECRET`, so the seco
 from the first. `npm run setup:shared` updates `MONGODB_URI` / `UPLOADS_DIR` (after testing the connection) and
 `npm run db:copy-to-atlas` copies all collections and indexes from the local database, refusing a non-empty target.
 
+## Tests
+
+`npm test` in the project folder runs everything, first the website and then the backend. Both work the same on Windows and Mac, and GitHub runs them on Windows, Mac and Linux for every pull request (`.github/workflows/test.yml`).
+
+| Where | What | How |
+|---|---|---|
+| `frontend/test/*.test.js` | Logic used by the screens: designs and colours, platform fields, listing checks, Flipkart fees | Node's own test runner (`npm run test:logic -w frontend`) |
+| `frontend/test/ui/*.test.jsx` | The main screens as a person uses them: Login (first run, sign in, wrong password, backend offline), Dashboard (cards, filters, panels), New Catalogue (accounts, category, Save, draft kept, SKU clash), Upload History (upload, QC result, fix, retry, undo), Bulk Upload (all steps, blocked uploads) and Seller Accounts (add, edit, switch off, delete, API keys) | Vitest with jsdom and Testing Library. Every call to the backend is replaced by test data in `test/ui/setup.js`, so no backend or database is needed (`npm run test:screens -w frontend`, or `test:watch` while working) |
+| `backend/test/*.test.js` | Every API route, the duplicate engine, template reading and writing, QC result files, images, middleware and scripts | Node's test runner with supertest, against a temporary in-memory MongoDB (`npm test -w backend`) |
+
+A new screen gets a file in `frontend/test/ui/` that starts the whole app with `renderApp('/its-path', { accounts })` from `test/ui/render.jsx` and says what each backend call returns.
+
 ## Sample data
 
-The app shows only your own data. The Dashboard numbers come from your database; Upload History and the dashboard's recent activity stay empty until uploads are built in Phase 5.
+The app shows only your own data. The Dashboard numbers come from your database; its recent upload activity comes from the files made on New Catalogue (Upload History).
 
 To try the app with examples, `npm run seed:demo-accounts` adds six sample seller accounts and `npm run seed:demo-catalogues` adds twelve sample sarees with placeholder photos (their data lives in `backend/src/scripts/demo-data/`). `npm run clear:demo-data` lists exactly those records and, after you type `yes`, deletes them with their photos, listing records and duplicate answers. It recognises demo accounts by their made-up seller IDs and demo sarees by their sample SKU plus placeholder photos, so anything you entered yourself stays.
 

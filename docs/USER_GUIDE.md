@@ -91,13 +91,13 @@ Setup pages (top row) are filled once. New Catalogue compares every saree with E
 
 ## 2. Dashboard
 
-**Status: Partly available.** The Dashboard shows real numbers from your database for products, catalogues, accounts, listings and files made on New Catalogue, with the latest upload activity.
+**Status: Available.** The Dashboard shows real numbers from your database for products, products not listed yet, catalogues, accounts, listings and files made on New Catalogue, with the latest upload activity. Only the breakdown of active, paused, blocked and inactive listings is still planned.
 
 Open it from **Overview → Dashboard** in the sidebar. It is the first page after you sign in. Two buttons at the top right take you to **Bulk upload** and **New catalogue**.
 
 ### Filters
 
-The **Filter listing numbers** box has two drop-downs: marketplace (Flipkart or Meesho) and seller account. They change the listing cards and the per-account panels. **Reset** clears them. Total Products, Total Catalogues and Seller Accounts are never filtered.
+The **Filter listing numbers** box has two drop-downs: marketplace (Flipkart or Meesho) and seller account. They change the listing cards and the per-account panels. **Reset** clears them. Total Products, Products not listed yet, Total Catalogues and Seller Accounts are never filtered.
 
 ### What each card means and where to go next
 
@@ -106,6 +106,7 @@ Every card is clickable and opens the page in the last column.
 | Card | What it counts | Opens |
 | --- | --- | --- |
 | Total Products | Product records on the Products page (from the older catalogue form). | Products |
+| Products not listed yet | Products not live (Uploaded) in any seller account. | Products, filtered to **Not live anywhere** |
 | Total Catalogues | Catalogues from the older catalogue form, with Ready and Draft counts. Catalogues made on New Catalogue are listed on that page instead. | Products |
 | Seller Accounts | All accounts, with how many are switched on. | Seller Accounts |
 | Live Listings | Listings with status Uploaded: imported from an account export, added by hand, or confirmed live. | Existing Listings |
@@ -125,7 +126,7 @@ Every card is clickable and opens the page in the last column.
 | --- | --- |
 | Marketplace-wise listing counts | Use the marketplace filter; there is no separate card. |
 | Active, paused, blocked, inactive listings | **Planned.** Imports store all of these as Uploaded (live), because each one still blocks a duplicate. |
-| Products not yet listed | On Products, filter **Not live anywhere**. No Dashboard card yet. |
+| Products not yet listed | The **Products not listed yet** card. |
 | Pending, successful and failed uploads | In **Recent upload activity**: files not uploaded, waiting for QC, partly live and live. *Needs fixing* counts files with sarees refused at QC. |
 | Recent upload activities | In **Recent upload activity**. |
 
@@ -898,7 +899,7 @@ The guide documents the app as built. This list names every place where the app 
 
 | Area | Planned item |
 | --- | --- |
-| Dashboard | Status breakdown (active, paused, blocked, inactive), products not yet listed card |
+| Dashboard | Status breakdown (active, paused, blocked, inactive) |
 | Products | Add, edit, replace images, product cost, procurement type, supplier, notes, active or inactive status, link to New Catalogue sarees |
 | Existing Listings | Category, listing date and marketplace-specific columns; separate paused, blocked and inactive statuses; marketplace-wide view; status filter; import history; linking to Products; creating a product from a listing |
 | Duplicate detection | Possible Duplicate (similar image) with manual confirmation; Manual Review result; Data Not Available result (D2) |
@@ -915,7 +916,7 @@ The guide documents the app as built. This list names every place where the app 
 | U2 | Sidebar | No collapsed mode on desktop | Collapsed icon mode |
 | U3 | Top bar | No page title or breadcrumbs; notifications always empty | Title and breadcrumbs; notifications once uploads exist |
 | U4 | Products page header | Primary action is *New catalogue* | *Add product* once D3 is built |
-| U5 | Dashboard | 7 cards, mixed catalogue and listing counts, *Recent upload activity* empty | 6 recommended cards (12.2) |
+| U5 | Dashboard | 8 cards, mixed catalogue and listing counts | 6 recommended cards (12.2) |
 | U6 | Tables | No sortable headers on Existing Listings; no column visibility; Existing Listings has no bulk selection | 12.3 |
 | U7 | Status words | *Uploaded* shown for live listings; Duplicate is amber; Rejected rose | Show *Live*; Duplicate red; one red for failures (12.4) |
 | U8 | Duplicate results | Labels *Blocked* and *New*; no photo of the existing listing; no actions beyond Continue | Five labels, side-by-side details, actions (12.7) |
