@@ -39,7 +39,8 @@ export default function Products() {
   // The top search box sends people here with ?q=
   useEffect(() => { setQ(urlQ); setPage(1) }, [urlQ])
   const [fabric, setFabric] = useState('')
-  const [listed, setListed] = useState('')
+  // The Dashboard's "Products not listed yet" card opens this page with ?listed=no
+  const [listed, setListed] = useState(() => (['yes', 'no'].includes(params.get('listed')) ? params.get('listed') : ''))
   const [sort, setSort] = useState('newest')
   const [page, setPage] = useState(1)
   const [data, setData] = useState({ products: [], total: 0, fabrics: [] })
