@@ -154,6 +154,9 @@ export function checkPair(cat, images, ctx, catalogueCodes = new Map()) {
     marketplace: ctx.account.marketplace,
     // How many listings this account has recorded. 0 means nothing was imported yet, so the check can't see much.
     accountListings: ctx.listingCount,
+    // No clash found, but only because the account has no listings imported yet: shown as "No listings imported
+    // yet" with an Import button, never as "New".
+    noListings: status === DUP.NEW && ctx.listingCount === 0,
     status,
     action: ACTION[status],
     reasons,
@@ -180,6 +183,7 @@ export function blockSamePhotoInBatch(rows, imagesByCatalogue) {
       r.status = DUP.EXISTS
       r.action = ACTION[DUP.EXISTS]
       r.canUpload = false
+      r.noListings = false
       r.reasons.push({ type: 'photo', text: `Same main photo as ${clash}, which is in this same check` })
       r.detail = r.reasons.map((x) => x.text).join(' · ')
       continue
@@ -206,6 +210,7 @@ async function catalogueCodesFor(contexts) {
 const summarize = (rows) => ({
   exists: rows.filter((r) => r.status === DUP.EXISTS).length,
   new: rows.filter((r) => r.status === DUP.NEW).length,
+  noListings: rows.filter((r) => r.noListings).length,
 })
 
 /**

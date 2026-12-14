@@ -146,9 +146,13 @@ test('duplicates: account-wise results (the brief example) and inactive accounts
   assert.equal(statusOf(ms2), 'Already Exists')
   assert.equal(row(res, cat.id, fk1.id).action, 'Block')
   assert.equal(row(res, cat.id, fk2.id).action, 'Allow')
-  assert.deepEqual(res.body.check.summary, { exists: 3, new: 2 })
+  assert.deepEqual(res.body.check.summary, { exists: 3, new: 2, noListings: 2 })
   assert.equal(row(res, cat.id, fk2.id).accountListings, 0)
   assert.equal(row(res, cat.id, fk1.id).accountListings, 1)
+  // Nothing imported for fk2 and ms1: still allowed, but shown as "No listings imported yet", never as "New".
+  assert.equal(row(res, cat.id, fk2.id).noListings, true)
+  assert.equal(row(res, cat.id, ms1.id).noListings, true)
+  assert.equal(row(res, cat.id, fk1.id).noListings, false)
   assert.equal(res.body.check.skipped.length, 1)
   assert.equal(res.body.check.skipped[0].accountId, off.id)
 

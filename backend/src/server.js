@@ -25,6 +25,9 @@ async function main() {
   await PlatformTemplate.applyOnceDefaults()
   await PlatformTemplate.applyDescriptionDefaults()
   await PlatformTemplate.applyFabricDefaults()
+  // Sarees saved on New Catalogue by older versions become Products too.
+  const { linkEarlierCatalogues } = await import('./services/productLink.service.js')
+  await linkEarlierCatalogues().catch((err) => console.error('Could not add earlier New Catalogue sarees to Products:', err.message))
 
   const app = createApp()
   // `npm start` on your PC passes --port 3006, so the whole app opens where `npm run dev` shows it.

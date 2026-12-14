@@ -36,6 +36,8 @@ export const builderApi = {
   batches: () => api.get('/catalogue-builder/batches').then((r) => r.data.batches),
   remakeBatch: (id, body = {}) => api.post(`/catalogue-builder/batches/${id}/remake`, body, { timeout: 120000 }).then((r) => r.data.batch),
   leaveOut: (id, skus) => api.post(`/catalogue-builder/batches/${id}/leave-out`, { skus }).then((r) => r.data.batch),
+  // One saree that failed or QC refused, taken out of its catalogue on its own (its SKU is freed on the account).
+  release: (id, sku) => api.post(`/catalogue-builder/batches/${id}/release`, { sku }).then((r) => r.data.batch),
   markLive: (id, skus) => api.post(`/catalogue-builder/batches/${id}/live`, { skus }).then((r) => r.data.batch),
   removeBatch: (id) => api.delete(`/catalogue-builder/batches/${id}`).then((r) => r.data),
   batchFileUrl: (id) => `/api/catalogue-builder/batches/${id}/file`,

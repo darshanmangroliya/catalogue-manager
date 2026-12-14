@@ -653,7 +653,7 @@ export default function NewCatalogue() {
           <div>
             <p className="font-semibold">Nothing was made for any account{both ? ', on Meesho or Flipkart' : ''}.</p>
             {result.accountProblems?.map((p) => <p key={p.accountId} className="mb-1">{p.message}</p>)}
-            <p>{result.duplicates.length ? `${result.duplicates.length} SKU or main photo clash${result.duplicates.length === 1 ? '' : 'es'} found across your accounts. ` : ''}Fix the parts marked in red {result.accountProblems?.length ? 'above and ' : ''}below and press Save again.</p>
+            <p>{result.duplicates.length ? `${result.duplicates.length} SKU or main photo clash${result.duplicates.length === 1 ? '' : 'es'} found in the ticked accounts. ` : ''}Fix the parts marked in red {result.accountProblems?.length ? 'above and ' : ''}below and press Save again.</p>
           </div>
         </div>
       )}

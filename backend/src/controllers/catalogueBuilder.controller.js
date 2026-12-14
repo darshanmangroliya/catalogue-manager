@@ -11,6 +11,7 @@ import JSZip from 'jszip'
 import { buildFile, checkRows, findDuplicates, findLookalikes, isReturnDiscount, listingsFor, skuKey } from '../services/catalogueBuilder.service.js'
 import { hostImage } from '../services/imageHosting.service.js'
 import { readQcResult } from '../services/qcResult.service.js'
+import { linkProducts } from '../services/productLink.service.js'
 import { loadBlockedWords, loadMeeshoWords } from './meeshoWords.controller.js'
 
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
@@ -53,7 +54,7 @@ async function loadContext({ templateId, accountId, categoryId }, { withFile = f
 async function runChecks(body) {
   const ctx = await loadContext(body)
   const problems = checkRows(ctx.effective, ctx.sources, body.rows)
-  const duplicates = await findDuplicates(body.rows, { marketplace: ctx.template.marketplace })
+  const duplicates = await findDuplicates(body.rows, { marketplace: ctx.template.marketplace, accountIds: [ctx.account._id] })
   return { ctx, problems, duplicates, ok: problems.length === 0 && duplicates.length === 0 }
 }
 
@@ -144,7 +145,9 @@ export async function generate(req, res) {
   await AccountCatalogue.insertMany(
     listingsFor(template.marketplace, req.body.rows, account).map((r) => ({ account: account._id, marketplace: account.marketplace, sellerSku: r.sku, sellerSkuKey: skuKey(r.sku), title: r.productName || null, status: 'Pending', source: 'app' })),
   )
-  res.status(201).json({ batch: serializeBatch(batch, { account, category, template }) })
+  // Each saree becomes a Product (or is linked to the one with its SKU), so it is never typed twice.
+  const products = await linkProducts(listingsFor(template.marketplace, req.body.rows, account), { accountIds: [account._id], sareeCategory: category._id, user: req.user })
+  res.status(201).json({ batch: serializeBatch(batch, { account, category, template }), products })
 }
 
 // GET /api/catalogue-builder/batches
@@ -184,14 +187,16 @@ export async function removeBatch(req, res) {
 }
 
 // Takes sarees out of a catalogue for good and frees their SKUs on its account (so they can be listed later).
-async function takeOut(b, keys) {
+// event: 'left-out' (New Catalogue) or 'released' (a saree QC refused, released from Upload History).
+async function takeOut(b, keys, event = 'left-out') {
   const keep = b.rows.filter((r) => !keys.has(r.skuKey))
   if (!keep.length) throw ApiError.badRequest('That would leave nothing in this catalogue. Delete it instead.')
   const gone = b.rows.filter((r) => keys.has(r.skuKey)).map((r) => r.skuKey)
+  const names = b.rows.filter((r) => keys.has(r.skuKey)).map((r) => r.sku)
   b.rows = keep
   b.liveSkus = (b.liveSkus || []).filter((k) => !keys.has(k))
   b.rejected = (b.rejected || []).filter((x) => !keys.has(x.skuKey))
-  addEvent(b, 'left-out', gone.join(', '))
+  addEvent(b, event, event === 'released' ? names.join(', ') : gone.join(', '))
   await AccountCatalogue.deleteMany({ account: b.account._id || b.account, source: 'app', catalogue: null, sellerSkuKey: { $in: gone } })
   await b.save()
 }
@@ -206,6 +211,22 @@ export async function leaveOutRows(req, res) {
   if (!keys.size) throw ApiError.badRequest('Tick at least one saree.')
   if (unknown.length) throw ApiError.badRequest(`${unknown.join(', ')} ${unknown.length === 1 ? 'is' : 'are'} not in ${b.batchCode}.`)
   await takeOut(b, keys)
+  res.json({ batch: serializeBatch(b) })
+}
+
+// POST /api/catalogue-builder/batches/:id/release  { sku }  — one saree QC refused (or that failed) is taken out of
+// this catalogue on its own: the rest of the catalogue, and its live sarees, stay as they are. Its SKU is freed
+// on the account and its Product stays, so it can be fixed and listed again in a new catalogue later.
+// A live saree can't be released: it is on the marketplace.
+export async function releaseRow(req, res) {
+  const b = await CatalogueBatch.findById(req.params.id).populate('account', 'label storeName').populate('category', 'name').populate('template', 'name fileName')
+  if (!b) throw ApiError.notFound('Catalogue not found.')
+  const key = skuKey(String(req.body?.sku || ''))
+  const row = b.rows.find((r) => r.skuKey === key)
+  if (!row) throw ApiError.badRequest(`${req.body?.sku || 'That saree'} is not in ${b.batchCode}.`)
+  if ((b.liveSkus || []).includes(key)) throw ApiError.badRequest(`${row.sku} is live. Only a saree that failed or was refused can be released.`)
+  if (b.rows.length === 1) throw ApiError.badRequest(`${row.sku} is the only saree in ${b.batchCode}. Delete the catalogue instead.`)
+  await takeOut(b, new Set([key]), 'released')
   res.json({ batch: serializeBatch(b) })
 }
 
@@ -326,8 +347,9 @@ export async function uploadImages(req, res) {
 // ---- Several accounts of one platform at once ------------------------------------------------------
 // body: { templateId, categoryId, accountIds, rows }. One list of sarees goes to every chosen account,
 // with the same SKUs (one SKU per saree across all platforms and accounts).
-// Every SKU and photo is checked against everything already in ANY account and against the other rows;
-// the same saree going to several chosen accounts in this batch is not a clash. Any clash blocks everything.
+// Every SKU is checked against what is already in the CHOSEN accounts, every main photo against all accounts,
+// and both against the other rows; the same saree going to several chosen accounts in this batch is not a
+// clash. Any clash blocks everything.
 // When all is clear, one file per account is made, each with that account's own details.
 
 async function runChecksAll(body) {
@@ -349,7 +371,7 @@ async function runChecksAll(body) {
       problems.push({ ...p, message })
     }
   }
-  const duplicates = await findDuplicates(body.rows, { marketplace: contexts[0].template.marketplace })
+  const duplicates = await findDuplicates(body.rows, { marketplace: contexts[0].template.marketplace, accountIds: contexts.map((c) => c.account._id) })
   return { contexts, problems, duplicates, ok: problems.length === 0 && duplicates.length === 0 }
 }
 
@@ -410,6 +432,8 @@ async function saveBatches(body, built, user) {
     await AccountCatalogue.insertMany(
       rows.map((r) => ({ account: account._id, marketplace: account.marketplace, sellerSku: r.sku, sellerSkuKey: skuKey(r.sku), title: r.productName || null, status: 'Pending', source: 'app' })),
     )
+    // Each saree becomes a Product (or is linked to the one with its SKU), so it is never typed twice.
+    await linkProducts(rows, { accountIds: [account._id], sareeCategory: category._id, user })
     batches.push(serializeBatch(batch, { account, category, template }))
   }
   return batches

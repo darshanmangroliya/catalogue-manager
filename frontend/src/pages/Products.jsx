@@ -170,7 +170,7 @@ export default function Products() {
                     <td className="td"><input type="checkbox" checked={selectedIds.includes(p.id)} onChange={() => toggle(p)} className="rounded border-slate-300" /></td>
                     <td className="td">
                       <div className="flex items-center gap-3">
-                        <ProductThumb product={{ hex: p.colourHex }} src={p.catalogue?.coverThumbUrl} />
+                        <ProductThumb product={{ hex: p.colourHex }} src={p.catalogue?.coverThumbUrl || p.mainPhoto} />
                         <div className="min-w-0">
                           <p className="max-w-xs truncate font-medium text-slate-900">{p.name}</p>
                           <p className="font-mono text-xs text-slate-500">{p.productCode} · {p.sku}</p>
@@ -199,7 +199,7 @@ export default function Products() {
                           <Badge status={p.catalogue.status} />
                           <p className="mt-0.5 font-mono text-[11px] text-slate-500">{p.catalogue.catalogueCode} · {p.catalogue.imageCount} img</p>
                         </div>
-                      ) : '—'}
+                      ) : p.origin === 'newCatalogue' ? <span className="text-xs text-slate-500">From New Catalogue</span> : '—'}
                     </td>
                     <td className="td">
                       <div className="flex flex-wrap gap-1">
@@ -237,7 +237,7 @@ export default function Products() {
         {viewing && (
           <div className="grid gap-5 sm:grid-cols-[180px_1fr]">
             <div className="space-y-2">
-              <ProductThumb product={{ hex: viewing.colourHex }} size="xl" src={viewing.catalogue?.coverThumbUrl} />
+              <ProductThumb product={{ hex: viewing.colourHex }} size="xl" src={viewing.catalogue?.coverThumbUrl || viewing.mainPhoto} />
               <p className="text-center text-xs text-slate-500">{viewing.catalogue?.imageCount || 0} images</p>
             </div>
             <div className="space-y-4">

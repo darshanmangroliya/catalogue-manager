@@ -461,7 +461,10 @@ export default function SellerAccounts() {
               <div className="max-h-48 overflow-y-auto rounded-lg border border-slate-200">
                 {viewListings === null && <p className="flex justify-center px-3 py-4"><Spinner className="h-4 w-4 text-slate-400" /></p>}
                 {viewListings?.length === 0 && (
-                  <p className="px-3 py-4 text-center text-xs text-slate-500">No listings recorded yet. Import this account's listing CSV on the Existing Listings page.</p>
+                  <div className="flex flex-col items-center gap-2 px-3 py-4 text-center text-xs text-slate-500">
+                    <p>No listings imported yet. Until you import them, the duplicate check has nothing to compare against in this account.</p>
+                    <Link to={`/listings?account=${viewingLive.id}`} className="btn-secondary px-2.5 py-1 text-xs">Import</Link>
+                  </div>
                 )}
                 {viewListings?.map((l) => (
                   <div key={l.id} className="flex items-center justify-between gap-2 border-b border-slate-100 px-3 py-2 text-sm last:border-0">
