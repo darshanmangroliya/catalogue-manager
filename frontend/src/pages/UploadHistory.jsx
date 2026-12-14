@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { CheckCircle2, ChevronDown, ChevronRight, Clock, Download, FileSpreadsheet, History as HistoryIcon, Plus, RotateCcw, UploadCloud } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, Clock, Download, FileCheck2, FileSpreadsheet, History as HistoryIcon, Pencil, Plus, RefreshCw, RotateCcw, UploadCloud } from 'lucide-react'
 import PageHeader from '../components/ui/PageHeader.jsx'
 import EmptyState from '../components/ui/EmptyState.jsx'
 import Badge from '../components/ui/Badge.jsx'
@@ -9,7 +9,9 @@ import SearchInput from '../components/ui/SearchInput.jsx'
 import Pagination from '../components/ui/Pagination.jsx'
 import MarketplaceTag from '../components/ui/MarketplaceTag.jsx'
 import ConfirmDialog from '../components/ui/ConfirmDialog.jsx'
-import { MarkLiveModal, MarkUploadedModal } from '../components/upload/UploadDialogs.jsx'
+import { FixRowModal, MarkLiveModal, MarkUploadedModal, QcResultModal } from '../components/upload/UploadDialogs.jsx'
+import Modal from '../components/ui/Modal.jsx'
+import Spinner from '../components/ui/Spinner.jsx'
 import { useApp } from '../context/AppContext.jsx'
 import { useToast } from '../context/ToastContext.jsx'
 import { builderApi } from '../api/templates.js'
@@ -18,6 +20,7 @@ import { apiError } from '../api/client.js'
 const STATUSES = [
   { status: 'Not uploaded', icon: FileSpreadsheet, hint: 'Made, not on the panel yet' },
   { status: 'Waiting for QC', icon: Clock, hint: 'Uploaded, QC not done' },
+  { status: 'Needs fixing', icon: AlertTriangle, hint: 'QC refused some sarees' },
   { status: 'Partly live', icon: CheckCircle2, hint: 'Some sarees passed QC' },
   { status: 'Live', icon: CheckCircle2, hint: 'Every saree is live' },
 ]
@@ -30,6 +33,9 @@ export const EVENT_LABELS = {
   remade: 'Remade',
   live: 'Live sarees updated',
   'left-out': 'Left out of the catalogue',
+  'qc-result': 'QC result read',
+  fixed: 'Saree fixed',
+  retried: 'Retry',
 }
 
 const when = (d) => (d ? new Date(d).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '')
@@ -47,6 +53,10 @@ export default function UploadHistory() {
   const [uploading, setUploading] = useState(null)
   const [living, setLiving] = useState(null)
   const [undoing, setUndoing] = useState(null)
+  const [qc, setQc] = useState(null)
+  const [fixing, setFixing] = useState(null) // { batch, sku }
+  const [retrying, setRetrying] = useState(null) // batch id while running
+  const [retryAsk, setRetryAsk] = useState(null) // { batch, warnings?, fields?, values? }
 
   const load = useCallback(() => {
     builderApi.uploads({ ...f, page, limit: 25 })
@@ -69,6 +79,26 @@ export default function UploadHistory() {
   }
   const filtersOn = Object.values(f).some(Boolean)
 
+  // Retry: a new file with only the sarees QC refused. The server may ask first (a photo listing that may be
+  // refused again, or a field the newer template asks for).
+  const retry = async (b, body = {}) => {
+    setRetrying(b.id)
+    try {
+      const { batch: nb } = await builderApi.retry(b.id, body)
+      setRetryAsk(null)
+      toast(nb.id === b.id ? `${nb.batchCode} made again. Upload it and mark it uploaded.` : `${nb.batchCode} made with the refused sarees. Upload it and mark it uploaded.`)
+      setOpen(nb.id)
+      load()
+    } catch (err) {
+      const d = err.response?.data
+      if (d?.error?.code === 'LOOKALIKE') setRetryAsk({ batch: b, warnings: d.warnings })
+      else if (d?.ask?.length) setRetryAsk({ batch: b, fields: d.ask, values: Object.fromEntries(d.ask.map((k) => [k, ''])) })
+      else toast(apiError(err).message, 'error')
+    } finally {
+      setRetrying(null)
+    }
+  }
+
   return (
     <>
       <PageHeader
@@ -77,7 +107,7 @@ export default function UploadHistory() {
         actions={<Link to="/new-catalogue" className="btn-primary"><Plus className="h-4 w-4" /> New catalogue</Link>}
       />
 
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
         {STATUSES.map(({ status, icon: Icon, hint }) => (
           <button key={status} type="button" onClick={() => set({ status: f.status === status ? '' : status })}
             className={`card flex items-start gap-3 p-4 text-left transition hover:border-indigo-300 ${f.status === status ? 'border-indigo-400 ring-2 ring-indigo-100' : ''}`}>
@@ -116,6 +146,7 @@ export default function UploadHistory() {
           <ul className="divide-y divide-slate-100">
             {data.batches.map((b) => {
               const live = b.rows.filter((r) => r.live).length
+              const refused = b.rows.filter((r) => r.rejected !== null && r.rejected !== undefined && !r.live).length
               const expanded = open === b.id
               return (
                 <li key={b.id} className="px-4 py-3">
@@ -129,7 +160,7 @@ export default function UploadHistory() {
                           <Badge status={b.uploadStatus} />
                         </p>
                         <p className="truncate text-xs text-slate-500">
-                          {b.rows.length} saree{b.rows.length === 1 ? '' : 's'}{live ? `, ${live} live` : ''} · made {when(b.createdAt)}
+                          {b.rows.length} saree{b.rows.length === 1 ? '' : 's'}{live ? `, ${live} live` : ''}{refused ? `, ${refused} refused` : ''} · made {when(b.createdAt)}
                           {b.uploadedAt && ` · uploaded ${when(b.uploadedAt)}`}
                           {b.requestId && ` · ${b.requestId}`}
                         </p>
@@ -137,9 +168,18 @@ export default function UploadHistory() {
                     </button>
                     <div className="flex flex-wrap gap-2 pl-6 lg:pl-0">
                       <a className="btn-secondary px-2.5 py-1.5" href={builderApi.batchFileUrl(b.id)} onClick={() => setTimeout(load, 1500)}><Download className="h-4 w-4" /> File</a>
-                      {b.uploadStatus === 'Not uploaded' ? (
+                      {!b.uploadedAt && live < b.rows.length && (
                         <button className="btn-primary px-2.5 py-1.5" onClick={() => setUploading(b)}><UploadCloud className="h-4 w-4" /> Upload</button>
-                      ) : (
+                      )}
+                      {b.uploadedAt && live < b.rows.length && (
+                        <button className="btn-secondary px-2.5 py-1.5" onClick={() => setQc(b)} title="Read the result file the seller panel gives after QC"><FileCheck2 className="h-4 w-4" /> QC result</button>
+                      )}
+                      {refused > 0 && (
+                        <button className="btn-primary px-2.5 py-1.5" onClick={() => retry(b)} disabled={retrying !== null} title="A new file with only the refused sarees (fix them first)">
+                          {retrying === b.id ? <Spinner className="h-4 w-4 text-white" /> : <RefreshCw className="h-4 w-4" />} Retry {refused}
+                        </button>
+                      )}
+                      {b.uploadedAt && (
                         <button className="btn-secondary px-2.5 py-1.5" onClick={() => setLiving(b)}><CheckCircle2 className="h-4 w-4" /> Live</button>
                       )}
                     </div>
@@ -150,22 +190,34 @@ export default function UploadHistory() {
                       <div>
                         <p className="mb-1 text-xs font-semibold tracking-wide text-slate-500 uppercase">Sarees</p>
                         <ul className="space-y-1 text-sm">
-                          {b.rows.map((r) => (
-                            <li key={r.sku} className="flex items-center justify-between gap-2">
-                              <span className="truncate text-slate-700">{r.sku}</span>
-                              <Badge status={r.live ? 'Live' : b.uploadedAt ? 'Waiting for QC' : 'Not uploaded'} />
-                            </li>
-                          ))}
+                          {b.rows.map((r) => {
+                            const isRefused = r.rejected !== null && r.rejected !== undefined && !r.live
+                            return (
+                              <li key={r.sku}>
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="truncate text-slate-700">{r.sku}</span>
+                                  <span className="flex shrink-0 items-center gap-1.5">
+                                    {isRefused && <button className="btn-ghost px-1.5 py-0.5 text-xs" onClick={() => setFixing({ batch: b, sku: r.sku })}><Pencil className="h-3.5 w-3.5" /> Fix</button>}
+                                    <Badge status={r.live ? 'Live' : isRefused ? 'Rejected' : b.uploadedAt ? 'Waiting for QC' : 'Not uploaded'}>{isRefused ? 'Refused' : undefined}</Badge>
+                                  </span>
+                                </div>
+                                {isRefused && <p className="mt-0.5 text-xs text-rose-700">{r.rejected || 'No reason given in the result file.'}</p>}
+                              </li>
+                            )
+                          })}
                         </ul>
                         <div className="mt-3 flex flex-wrap gap-2 text-xs">
                           {b.uploadStatus !== 'Not uploaded' && (
                             <button className="btn-ghost px-2 py-1 text-xs" onClick={() => setUploading(b)}>Edit reference</button>
                           )}
-                          {b.uploadedAt && live === 0 && (
+                          {b.uploadedAt && live === 0 && refused === 0 && (
                             <button className="btn-ghost px-2 py-1 text-xs" onClick={() => setUndoing(b)}>Not uploaded after all</button>
                           )}
-                          {b.uploadStatus === 'Not uploaded' && (
+                          {!b.uploadedAt && (
                             <button className="btn-ghost px-2 py-1 text-xs" onClick={() => setLiving(b)}>Some are live already</button>
+                          )}
+                          {!b.uploadedAt && (
+                            <button className="btn-ghost px-2 py-1 text-xs" onClick={() => setQc(b)}>I have its QC result</button>
                           )}
                           <Link className="btn-ghost px-2 py-1 text-xs" to="/new-catalogue">Remake or leave out on New Catalogue</Link>
                         </div>
@@ -198,6 +250,30 @@ export default function UploadHistory() {
 
       <MarkUploadedModal batch={uploading} onClose={() => setUploading(null)} onSaved={load} />
       <MarkLiveModal batch={living} onClose={() => setLiving(null)} onSaved={load} />
+      <QcResultModal batch={qc} onClose={() => setQc(null)} onSaved={load} />
+      <FixRowModal batch={fixing?.batch} sku={fixing?.sku} onClose={() => setFixing(null)} onSaved={load} />
+      <Modal open={Boolean(retryAsk)} onClose={() => setRetryAsk(null)} title={`Retry ${retryAsk?.batch.batchCode}`}
+        footer={<>
+          <button className="btn-ghost" onClick={() => setRetryAsk(null)}>Cancel</button>
+          {retryAsk?.warnings && <button className="btn-primary" disabled={retrying !== null} onClick={() => retry(retryAsk.batch, { acceptWarnings: true })}>Make it anyway</button>}
+          {retryAsk?.fields && <button className="btn-primary" disabled={retrying !== null || retryAsk.fields.some((k) => !retryAsk.values[k].trim())} onClick={() => retry(retryAsk.batch, { fill: retryAsk.values })}>Retry</button>}
+        </>}>
+        {retryAsk?.warnings && (
+          <div className="text-sm text-slate-700">
+            <p className="mb-2">These photo listings may be refused as the same product again. Change their main photo with <b>Fix</b> first, or make the file anyway.</p>
+            <ul className="list-disc space-y-1 pl-5 text-xs">{retryAsk.warnings.map((w) => <li key={w.sku}>{w.message}</li>)}</ul>
+          </div>
+        )}
+        {retryAsk?.fields && (
+          <div className="space-y-3 text-sm text-slate-700">
+            <p>The {retryAsk.batch.marketplace} template now asks for this, and these sarees don't have it yet. Type it once for all of them:</p>
+            {retryAsk.fields.map((k) => (
+              <label key={k} className="block"><span className="label">{k}</span>
+                <input className="input" inputMode="decimal" autoFocus value={retryAsk.values[k]} onChange={(e) => setRetryAsk((x) => ({ ...x, values: { ...x.values, [k]: e.target.value } }))} /></label>
+            ))}
+          </div>
+        )}
+      </Modal>
       <ConfirmDialog open={Boolean(undoing)} onClose={() => setUndoing(null)} onConfirm={undo} title="Mark as not uploaded?" confirmLabel="Mark not uploaded"
         message={`Use this if ${undoing?.batchCode} never reached ${undoing?.account.label}. Its sarees go back to "not uploaded" and its reference is cleared.`} />
     </>

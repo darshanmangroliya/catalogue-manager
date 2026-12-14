@@ -17,7 +17,7 @@ const rowSchema = new mongoose.Schema(
   { _id: false },
 )
 
-export const BATCH_EVENTS = ['made', 'downloaded', 'uploaded', 'not-uploaded', 'remade', 'live', 'left-out']
+export const BATCH_EVENTS = ['made', 'downloaded', 'uploaded', 'not-uploaded', 'remade', 'live', 'left-out', 'qc-result', 'fixed', 'retried']
 // What happened to the file, newest last (kept to the latest 50).
 const eventSchema = new mongoose.Schema(
   {
@@ -28,12 +28,23 @@ const eventSchema = new mongoose.Schema(
   { _id: false },
 )
 
-// Upload status, worked out from the record (so it can never disagree with it):
-// every saree live → Live; some → Partly live; uploaded on the panel → Waiting for QC; otherwise Not uploaded.
-export const UPLOAD_STATUSES = ['Not uploaded', 'Waiting for QC', 'Partly live', 'Live']
+// A saree the marketplace refused at QC, with its reason (from the QC result file).
+const rejectedSchema = new mongoose.Schema(
+  {
+    skuKey: { type: String, required: true },
+    reason: { type: String, default: '', maxlength: 2000 },
+    at: { type: Date, default: Date.now },
+  },
+  { _id: false },
+)
+
+// Upload status, worked out from the record (so it can never disagree with it): every saree live → Live;
+// any refused at QC → Needs fixing; some live → Partly live; uploaded on the panel → Waiting for QC; otherwise Not uploaded.
+export const UPLOAD_STATUSES = ['Not uploaded', 'Waiting for QC', 'Needs fixing', 'Partly live', 'Live']
 export function uploadStatusOf(b) {
   const live = (b.liveSkus || []).length
   if (b.rows?.length && live >= b.rows.length) return 'Live'
+  if ((b.rejected || []).length) return 'Needs fixing'
   if (live > 0) return 'Partly live'
   if (b.uploadedAt) return 'Waiting for QC'
   return 'Not uploaded'
@@ -62,6 +73,7 @@ const catalogueBatchSchema = new mongoose.Schema(
     requestId: { type: String, trim: true, maxlength: 100, default: null },
     lastDownloadedAt: { type: Date, default: null },
     events: { type: [eventSchema], default: [] },
+    rejected: { type: [rejectedSchema], default: [] },
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   },
   { timestamps: true },

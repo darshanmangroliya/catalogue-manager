@@ -10,6 +10,7 @@ import { fromMap, toMap } from '../utils/mapKeys.js'
 import JSZip from 'jszip'
 import { buildFile, checkRows, findDuplicates, findLookalikes, isReturnDiscount, listingsFor, skuKey } from '../services/catalogueBuilder.service.js'
 import { hostImage } from '../services/imageHosting.service.js'
+import { readQcResult } from '../services/qcResult.service.js'
 import { loadBlockedWords, loadMeeshoWords } from './meeshoWords.controller.js'
 
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
@@ -97,7 +98,7 @@ function serializeBatch(b, { account, category, template } = {}) {
     template: tpl?.name ? { id: String(tpl._id), name: tpl.name } : { id: String(b.template) },
     fileName: b.fileName,
     downloadName: downloadName(b, tpl?.fileName ? tpl : null),
-    rows: b.rows.map((r) => ({ sku: r.sku, productName: r.productName, price: r.price, mrp: r.mrp, images: r.images, extra: fromMap(r.extra), group: r.group || '', live: (b.liveSkus || []).includes(r.skuKey) })),
+    rows: b.rows.map((r) => ({ sku: r.sku, productName: r.productName, price: r.price, mrp: r.mrp, images: r.images, extra: fromMap(r.extra), group: r.group || '', live: (b.liveSkus || []).includes(r.skuKey), rejected: (b.rejected || []).find((x) => x.skuKey === r.skuKey)?.reason ?? null })),
     createdAt: b.createdAt,
     uploadStatus: uploadStatusOf(b),
     uploadedAt: b.uploadedAt || null,
@@ -189,6 +190,7 @@ async function takeOut(b, keys) {
   const gone = b.rows.filter((r) => keys.has(r.skuKey)).map((r) => r.skuKey)
   b.rows = keep
   b.liveSkus = (b.liveSkus || []).filter((k) => !keys.has(k))
+  b.rejected = (b.rejected || []).filter((x) => !keys.has(x.skuKey))
   addEvent(b, 'left-out', gone.join(', '))
   await AccountCatalogue.deleteMany({ account: b.account._id || b.account, source: 'app', catalogue: null, sellerSkuKey: { $in: gone } })
   await b.save()
@@ -219,6 +221,7 @@ export async function markLive(req, res) {
   if (unknown.length) throw ApiError.badRequest(`${unknown.join(', ')} ${unknown.length === 1 ? 'is' : 'are'} not in ${b.batchCode}.`)
   const before = new Set(b.liveSkus || [])
   b.liveSkus = keys.filter((k) => want.has(k))
+  b.rejected = (b.rejected || []).filter((x) => !want.has(x.skuKey))
   const added = b.liveSkus.filter((k) => !before.has(k)).length
   const removed = [...before].filter((k) => !want.has(k)).length
   if (added || removed) addEvent(b, 'live', `${b.liveSkus.length} of ${b.rows.length} live${removed ? ` (${removed} unticked)` : ''}`)
@@ -299,13 +302,16 @@ export async function remakeBatch(req, res) {
     b.rows = b.rows.filter((r) => !dropped.includes(r.skuKey))
     await AccountCatalogue.deleteMany({ account: b.account, source: 'app', catalogue: null, sellerSkuKey: { $in: dropped } })
   }
-  // A remade file is a new file: it hasn't been uploaded yet.
+  // A remade file is a new file: it hasn't been uploaded yet. Refused sarees in it are being tried again.
   const wasUploaded = Boolean(b.uploadedAt)
+  const inFile = new Set(rows.map((r) => skuKey(r.sku)))
+  const retried = (b.rejected || []).filter((x) => inFile.has(x.skuKey))
   b.uploadedAt = null
   b.requestId = null
-  addEvent(b, 'remade', `${sareeCount(rows.length)} in the new file${wasUploaded ? '; mark it uploaded again once you upload it' : ''}`)
+  b.rejected = (b.rejected || []).filter((x) => !inFile.has(x.skuKey))
+  addEvent(b, 'remade', `${sareeCount(rows.length)} in the new file${retried.length ? ` (${retried.length} refused at QC before)` : ''}${wasUploaded ? '; mark it uploaded again once you upload it' : ''}`)
   await b.save()
-  await AccountCatalogue.updateMany({ account: b.account, source: 'app', sellerSkuKey: { $in: rows.map((r) => skuKey(r.sku)) }, status: 'Processing' }, { $set: { status: 'Pending' } })
+  await AccountCatalogue.updateMany({ account: b.account, source: 'app', sellerSkuKey: { $in: [...inFile] }, status: { $in: ['Processing', 'Rejected'] } }, { $set: { status: 'Pending' } })
   res.json({ batch: serializeBatch(b, { account: ctx.account, category: ctx.category, template: ctx.template }) })
 }
 
@@ -605,4 +611,160 @@ export async function uploads(req, res) {
     sareesWaiting: all.filter((b) => b.uploadedAt).reduce((n, b) => n + b.rows.length - (b.liveSkus || []).length, 0),
     activity,
   })
+}
+
+// ---- QC results, fixing and retrying (Phase 5) ------------------------------------------------------
+
+// POST /api/catalogue-builder/batches/:id/qc-result?dryRun=true  (multipart: file)
+// Reads the result file the seller panel gives back after QC (the template with Flipkart's "Catalog QC Status" /
+// "QC Failed Reason" or Meesho's "ERROR STATUS" / "ERROR MESSAGE" filled in) and marks each saree of this file live
+// or refused, with the reason. dryRun only shows what it found. Sarees already live stay live.
+export async function importQcResult(req, res) {
+  if (!req.file) throw ApiError.badRequest('Choose the QC result file.')
+  const b = await populateBatch(CatalogueBatch.findById(req.params.id))
+  if (!b) throw ApiError.notFound('Catalogue not found.')
+  let parsed
+  try {
+    parsed = await readQcResult(req.file.buffer, { wantedKeys: b.rows.map((r) => r.skuKey) })
+  } catch (err) {
+    throw ApiError.badRequest(err.message)
+  }
+  if (parsed.marketplace !== b.marketplace) {
+    throw ApiError.badRequest(`This looks like a ${parsed.marketplace} result file, but ${b.batchCode} is for ${b.account.label} on ${b.marketplace}.`)
+  }
+  if (!parsed.found.size) {
+    throw ApiError.badRequest(`None of the ${b.rows.length} SKUs of ${b.batchCode} are in this file. Is it the result of another file?`)
+  }
+  const liveNow = new Set(b.liveSkus || [])
+  const summary = { marketplace: parsed.marketplace, live: [], rejected: [], noResult: [], alreadyLive: [], notInFile: [], otherRows: parsed.unmatched }
+  for (const r of b.rows) {
+    const hit = parsed.found.get(r.skuKey)
+    if (!hit) summary.notInFile.push(r.sku)
+    else if (liveNow.has(r.skuKey)) summary.alreadyLive.push(r.sku)
+    else if (hit.result === 'live') summary.live.push({ sku: r.sku, fsn: hit.fsn })
+    else if (hit.result === 'rejected') summary.rejected.push({ sku: r.sku, reason: hit.reason })
+    else summary.noResult.push(r.sku)
+  }
+  if (req.query.dryRun === 'true') return res.json({ summary })
+
+  const liveKeys = summary.live.map((x) => skuKey(x.sku))
+  const refused = new Map(summary.rejected.map((x) => [skuKey(x.sku), x.reason]))
+  b.liveSkus = [...new Set([...(b.liveSkus || []), ...liveKeys])]
+  const at = new Date()
+  b.rejected = [
+    ...(b.rejected || []).filter((x) => !refused.has(x.skuKey) && !liveKeys.includes(x.skuKey)),
+    ...[...refused].map(([key, reason]) => ({ skuKey: key, reason: reason.slice(0, 2000), at })),
+  ]
+  // A file with a QC result was uploaded, even if it wasn't marked.
+  if (!b.uploadedAt && (liveKeys.length || refused.size)) b.uploadedAt = at
+  addEvent(b, 'qc-result', [`${liveKeys.length} live`, `${refused.size} refused`, summary.noResult.length ? `${summary.noResult.length} without a result yet` : ''].filter(Boolean).join(', '))
+  await b.save()
+  const accountId = b.account._id
+  for (const x of summary.live) {
+    const set = { status: 'Uploaded', lastSyncedAt: at }
+    await AccountCatalogue.updateOne({ account: accountId, source: 'app', sellerSkuKey: skuKey(x.sku) }, { $set: set })
+    // The FSN (Flipkart's product ID) once Flipkart made the product; never replaces one already recorded.
+    if (x.fsn) await AccountCatalogue.updateOne({ account: accountId, source: 'app', sellerSkuKey: skuKey(x.sku), marketplaceProductId: null }, { $set: { marketplaceProductId: x.fsn.slice(0, 100) } })
+  }
+  if (refused.size) await AccountCatalogue.updateMany({ account: accountId, source: 'app', sellerSkuKey: { $in: [...refused.keys()] } }, { $set: { status: 'Rejected', lastSyncedAt: at } })
+  res.json({ summary, batch: serializeBatch(b) })
+}
+
+// PATCH /api/catalogue-builder/batches/:id/rows  { sku, productName, price, mrp, images, extra }
+// Fixes one saree of a made file (e.g. what QC refused) before Retry. The SKU stays: it names the listing.
+export async function fixRow(req, res) {
+  const b = await populateBatch(CatalogueBatch.findById(req.params.id))
+  if (!b) throw ApiError.notFound('Catalogue not found.')
+  const key = skuKey(req.body.sku)
+  const row = b.rows.find((r) => r.skuKey === key)
+  if (!row) throw ApiError.badRequest(`${req.body.sku} is not in ${b.batchCode}.`)
+  if ((b.liveSkus || []).includes(key)) throw ApiError.badRequest(`${row.sku} is live already. Change a live listing on the seller panel.`)
+  const main = String(req.body.images[0] || '').trim()
+  if (!main) throw ApiError.badRequest('Keep at least one photo: the first one is the main photo.', { images: 'Add a photo' })
+  // A new main photo must not be the main photo of another saree (the same link).
+  if (main !== String(row.images?.[0] || '')) {
+    const clash = await CatalogueBatch.findOne({ 'rows.images.0': main }).select('batchCode rows.sku rows.skuKey rows.images').lean()
+    const other = clash?.rows.find((r) => r.images?.[0] === main && r.skuKey !== key)
+    if (other) throw ApiError.badRequest(`That main photo is already the main photo of ${other.sku} (${clash.batchCode}). Put a different photo first.`, { images: 'Same main photo as another saree' })
+  }
+  const changed = []
+  if (req.body.productName !== row.productName) changed.push('name')
+  if (req.body.price !== row.price || req.body.mrp !== row.mrp) changed.push('price')
+  if (JSON.stringify(req.body.images) !== JSON.stringify(row.images)) changed.push('photos')
+  const extra = { ...fromMap(row.extra), ...req.body.extra }
+  if (JSON.stringify(extra) !== JSON.stringify(fromMap(row.extra))) changed.push('details')
+  if (changed.length) {
+    row.productName = req.body.productName
+    row.price = req.body.price
+    row.mrp = req.body.mrp
+    row.images = req.body.images
+    row.extra = toMap(extra)
+    addEvent(b, 'fixed', `${row.sku}: ${changed.join(', ')}`)
+    await b.save()
+  }
+  res.json({ batch: serializeBatch(b) })
+}
+
+// POST /api/catalogue-builder/batches/:id/retry  { acceptWarnings?, fill? }
+// A new file with only the sarees QC refused (fix them first), for the same account, with its current template.
+// They move to a new catalogue (NC-…), so this file keeps its own upload and QC record for the rest. If every saree
+// of this file was refused (and none is live), the file is simply made again.
+export async function retryRejected(req, res) {
+  const b = await CatalogueBatch.findById(req.params.id)
+  if (!b) throw ApiError.notFound('Catalogue not found.')
+  const live = new Set(b.liveSkus || [])
+  const refused = new Set((b.rejected || []).map((x) => x.skuKey).filter((k) => !live.has(k)))
+  if (!refused.size) throw ApiError.badRequest(`No saree of ${b.batchCode} was refused at QC. Read its QC result file first.`)
+  const keep = b.rows.filter((r) => !refused.has(r.skuKey))
+  if (!keep.length) return remakeBatch(req, res)
+
+  const ctx = await loadContext({ templateId: b.template, accountId: b.account, categoryId: b.category }, { withFile: true })
+  const fill = Object.fromEntries(Object.entries(req.body?.fill || {}).map(([k, v]) => [String(k), String(v ?? '').trim()]).filter(([, v]) => v))
+  const saved = b.rows.filter((r) => refused.has(r.skuKey)).map((r) => {
+    const extra = fromMap(r.extra)
+    for (const [k, v] of Object.entries(fill)) if (!String(extra[k] ?? '').trim()) extra[k] = v
+    return { sku: r.sku, productName: r.productName, price: r.price, mrp: r.mrp, images: [...r.images], extra, group: r.group || '' }
+  })
+  const rows = listingsFor(ctx.template.marketplace, saved, ctx.account)
+  if (rows.length < saved.length) {
+    return res.status(409).json({ error: { message: `Not made: these include photo listings, and Meesho gets them only when “Photo listings” is on for ${ctx.account.label}. Switch it on in Seller Accounts, then press Retry again.`, code: 'PHOTO_LISTINGS' }, problems: [], duplicates: [] })
+  }
+  const problems = checkRows(ctx.effective, ctx.sources, rows)
+  if (problems.length) {
+    const ask = [...new Set(problems.filter((p) => p.source === 'row' && isReturnDiscount(p.field)).map((p) => p.field))]
+    const only = ask.length && problems.every((p) => ask.includes(p.field))
+    return res.status(409).json({ error: { message: `Not made: ${problems[0].message}` }, problems, duplicates: [], ask: only ? ask : [] })
+  }
+  const warnings = await findLookalikes(rows, { marketplace: ctx.template.marketplace, accountIds: [ctx.account._id], exceptBatchId: b._id, also: keep.map((r) => ({ sku: r.sku, images: r.images, extra: fromMap(r.extra) })) })
+  if (warnings.length && !req.body?.acceptWarnings) {
+    return res.status(409).json({ error: { message: `${warnings.length} photo listing${warnings.length === 1 ? '' : 's'} may be refused as the same product again.`, code: 'LOOKALIKE' }, problems: [], duplicates: [], warnings })
+  }
+  let file
+  try {
+    file = await buildFile(ctx.effective, ctx.source.file, ctx.sources, rows)
+  } catch (err) {
+    throw ApiError.badRequest(err.message)
+  }
+  const batchCode = `NC-${await nextSequence('catalogue-batch', 3000)}`
+  const moved = rows.map((r) => skuKey(r.sku))
+  const fresh = await CatalogueBatch.create({
+    batchCode,
+    marketplace: b.marketplace,
+    account: b.account,
+    category: b.category,
+    template: b.template,
+    rows: rows.map(({ where: _where, ...r }) => ({ ...r, skuKey: skuKey(r.sku), extra: toMap(r.extra) })),
+    fileName: `${safeName(`${batchCode} ${ctx.account.label} ${ctx.category.name}`)}.xlsx`,
+    downloadName: marketplaceFileName(ctx.template.marketplace, ctx.source.fileName, null),
+    file,
+    createdBy: req.user._id,
+    events: [{ type: 'made', text: `Retry of ${b.batchCode}: ${sareeCount(rows.length)} refused at QC` }],
+  })
+  b.rows = keep
+  b.rejected = (b.rejected || []).filter((x) => !moved.includes(x.skuKey))
+  addEvent(b, 'retried', `${moved.length} refused saree${moved.length === 1 ? '' : 's'} moved to ${batchCode}`)
+  await b.save()
+  // Same account, same SKUs: the listing records stay, back to not uploaded.
+  await AccountCatalogue.updateMany({ account: b.account, source: 'app', sellerSkuKey: { $in: moved }, status: { $in: ['Rejected', 'Processing'] } }, { $set: { status: 'Pending' } })
+  res.status(201).json({ batch: serializeBatch(fresh, { account: ctx.account, category: ctx.category, template: ctx.template }), from: serializeBatch(b, { account: ctx.account, category: ctx.category, template: ctx.template }) })
 }
