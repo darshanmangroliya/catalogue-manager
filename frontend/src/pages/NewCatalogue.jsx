@@ -17,6 +17,7 @@ import { normaliseFees } from '../utils/flipkartFees.js'
 import { sareeCategoriesApi } from '../api/sareeCategories.js'
 import { detailGaps } from '../utils/listingChecks.js'
 import { addColour, blankDesign, countSarees, designsFromDraft, flattenDesigns, isColourField, isDescriptionField, listingPerPhoto, swapColourNames } from '../utils/designs.js'
+import { sareeColourName, sareeSwatch, swatchBackground, swatchIsLight } from '../utils/sareeSwatch.js'
 import { PLATFORMS, fieldValue, flipkartPrice, formFields, imageSlotsOf, overrideKey, platformRows, platformsNeedingOwn, setFieldValue } from '../utils/platforms.js'
 
 const DRAFT_KEY = 'cm:new-catalogue-draft'
@@ -27,6 +28,55 @@ function Choice({ active, onClick, children, disabled }) {
       className={`rounded-lg border px-3.5 py-2 text-sm font-medium transition disabled:opacity-40 ${active ? 'border-indigo-500 bg-indigo-50 text-indigo-700 ring-2 ring-indigo-100' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}>
       {children}
     </button>
+  )
+}
+
+// One step of the page. The steps are a real sequence, so each has its number; a gold thread (the zari) runs from
+// one marker to the next, and a step that is done shows a tick instead of its number.
+function Step({ n, done, title, hint, action, last, children }) {
+  return (
+    <li className="relative grid grid-cols-[2.25rem_minmax(0,1fr)] gap-x-4 pb-10 sm:gap-x-5">
+      {!last && <span aria-hidden="true" className="zari-thread absolute top-10 bottom-1 left-[1.0625rem] hidden w-0.5 sm:block" />}
+      <span className={`relative z-[1] flex h-9 w-9 items-center justify-center rounded-full border-2 text-base font-bold leading-none transition-colors ${done ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-zari-400 bg-white text-slate-800'}`}>
+        {done ? <Check className="h-4.5 w-4.5" strokeWidth={3} aria-label={`Step ${n} done`} /> : n}
+      </span>
+      <div className="mb-4 flex min-w-0 flex-wrap items-end justify-between gap-x-4 gap-y-2">
+        <div className="pt-0.5">
+          <h2 className="text-xl font-bold tracking-tight leading-tight text-slate-900">{title}</h2>
+          {hint && <p className="mt-0.5 text-sm text-slate-500">{hint}</p>}
+        </div>
+        {action}
+      </div>
+      {/* On a phone the step's content takes the full width under its marker; on wider screens it sits beside the thread. */}
+      <div className="col-span-2 min-w-0 space-y-4 sm:col-span-1 sm:col-start-2">{children}</div>
+    </li>
+  )
+}
+
+// One part of a design (details, price, listing check, colours): its name sits to the left on wide screens, so a
+// long design reads as a short list of parts.
+function DesignPart({ title, hint, children }) {
+  return (
+    <section className="grid gap-x-6 gap-y-3 border-t border-slate-200 px-4 py-5 sm:px-5 lg:grid-cols-[10rem_minmax(0,1fr)]">
+      <div>
+        <h3 className="text-[15px] font-semibold text-slate-800">{title}</h3>
+        {hint && <p className="mt-0.5 text-xs leading-snug text-slate-500">{hint}</p>}
+      </div>
+      <div className="min-w-0">{children}</div>
+    </section>
+  )
+}
+
+// A colour's strip of cloth: dyed with the saree colour once it's picked, plain with its number until then.
+function Swatch({ extra, n, className = '' }) {
+  const name = sareeColourName(extra)
+  const swatch = sareeSwatch(name)
+  return (
+    <span title={name || `Colour ${n}: no colour picked yet`}
+      className={`swatch ${swatch ? '' : 'swatch-empty'} ${swatchIsLight(swatch) ? 'text-slate-800' : 'text-white'} ${className}`}
+      style={swatch ? { background: swatchBackground(swatch) } : undefined}>
+      {n}
+    </span>
   )
 }
 
@@ -493,9 +543,8 @@ export default function NewCatalogue() {
     <div className="pb-24">
       <PageHeader title="New Catalogue" subtitle="Tick any Meesho and Flipkart accounts together, pick the category, then type each saree once. Every account gets its own file." />
 
-      <div className="card mb-5 space-y-5 p-5">
-        <div>
-          <p className="label">1. Seller accounts <span className="font-normal text-slate-400">(tick any Meesho and Flipkart accounts together)</span></p>
+      <ol>
+        <Step n={1} done={chosen.length > 0} title="Seller accounts" hint="Tick any Meesho and Flipkart accounts together. The same sarees go to each of them.">
           {activeAccounts.length ? (
             <div className="grid gap-3 md:grid-cols-2">
               {PLATFORMS.map((m) => (
@@ -536,15 +585,13 @@ export default function NewCatalogue() {
               ))}
             </div>
           ) : <p className="text-sm text-slate-500">No active seller accounts. <Link className="text-indigo-600 hover:underline" to="/accounts">Add one in Seller Accounts</Link>.</p>}
-        </div>
-        <div>
-          <p className="label">2. Saree category</p>
+        </Step>
+        <Step n={2} done={Boolean(category)} title="Saree category" hint="The category fills the fabric details, such as HSN, weight and purity.">
           {activeCategories.length ? (
             <div className="flex flex-wrap gap-2">
               {activeCategories.map((c) => <Choice key={c.id} active={categoryId === c.id} onClick={() => { setCategoryId(c.id); setResult(null) }}>{c.name}</Choice>)}
             </div>
           ) : <p className="text-sm text-slate-500"><Link className="text-indigo-600 hover:underline" to="/categories">Add a saree category</Link> first.</p>}
-        </div>
         {platforms.filter((m) => templatesOf(m).length > 1).map((m) => (
           <div key={m}>
             <p className="label">{m} template</p>
@@ -578,15 +625,10 @@ export default function NewCatalogue() {
             To upload photos here, <Link className="font-medium text-indigo-600 underline" to="/settings?tab=photos">add your Cloudinary keys in Settings</Link>. Until then you can paste image links.
           </p>
         )}
-      </div>
-
-      <div className="mb-3 flex items-center justify-between">
-        <h2 className="font-semibold text-slate-900">3. Sarees <span className="font-normal text-slate-500">({designs.length} design{designs.length === 1 ? '' : 's'}, {countSarees(designs)} saree{countSarees(designs) === 1 ? '' : 's'})</span></h2>
-        <div className="flex items-center gap-3">
-          {usedTemplates.length > 0 && <span className="text-xs text-slate-500">Up to {Math.min(...usedTemplates.map((t) => t.maxRows))} per file</span>}
-          <button className="inline-flex items-center gap-1.5 rounded-lg border-2 border-red-300 bg-red-50 px-3 py-1.5 text-sm font-semibold text-red-700 transition hover:border-red-500 hover:bg-red-100" onClick={() => setClearing(true)}><Eraser className="h-4 w-4" /> Clear form</button>
-        </div>
-      </div>
+        </Step>
+        <Step n={3} last title="Sarees"
+          hint={<>{designs.length} design{designs.length === 1 ? '' : 's'}, {countSarees(designs)} saree{countSarees(designs) === 1 ? '' : 's'}{usedTemplates.length > 0 && <>. Up to {Math.min(...usedTemplates.map((t) => t.maxRows))} per file</>}.</>}
+          action={<button className="inline-flex items-center gap-1.5 rounded-md border border-red-300 bg-white px-3 py-1.5 text-sm font-semibold text-red-700 transition-colors hover:border-red-500 hover:bg-red-50" onClick={() => setClearing(true)}><Eraser className="h-4 w-4" /> Clear form</button>}>
 
       {result?.warnings?.length > 0 && (
         <div className="mb-4 flex gap-3 rounded-md border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
@@ -627,32 +669,58 @@ export default function NewCatalogue() {
           const many = dz.colours.length > 1
           const anyIssue = shared.length > 0 || dz.colours.some((_, c) => colourIssues(d, c).length > 0)
           return (
-            <div key={dz.key} className={`card p-4 ${anyIssue ? 'border-red-300 ring-1 ring-red-200' : ''}`}>
-              <div className="mb-3 flex items-center justify-between">
-                <p className="text-sm font-semibold text-slate-700">
-                  Design {d + 1} <span className="font-normal text-slate-500">· {dz.colours.length} colour{many ? 's' : ''}</span>
-                </p>
-                {designs.length > 1 && (
-                  <button className="btn-ghost px-2 text-slate-400 hover:text-red-600" onClick={() => setDesigns((ds) => ds.filter((_, j) => j !== d))} aria-label={`Remove design ${d + 1}`}>
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                )}
+            <article key={dz.key} aria-label={`Design ${d + 1}`} className={`card overflow-hidden ${anyIssue ? 'border-red-300 ring-1 ring-red-200' : ''}`}>
+              {/* The pallu: one band of cloth per colour of this design, dyed as each colour is picked. */}
+              <div aria-hidden="true" className="flex h-2.5">
+                {dz.colours.map((cz) => {
+                  const swatch = sareeSwatch(sareeColourName(cz.extra))
+                  return <span key={cz.key} className={`flex-1 ${swatch ? '' : 'swatch-empty'}`} style={swatch ? { background: swatchBackground(swatch) } : undefined} />
+                })}
               </div>
+              <header className="flex items-start gap-4 px-4 pt-4 pb-4 sm:px-5">
+                <div className="min-w-0 flex-1">
+                  <h3 className="text-lg font-bold tracking-tight leading-tight text-slate-900">Design {d + 1}</h3>
+                  <p className={`mt-0.5 truncate text-sm ${dz.productName ? 'text-slate-600' : 'text-slate-400'}`}>
+                    {dz.productName || (askName ? 'No product name yet' : 'Flipkart writes the title from the details below')}
+                  </p>
+                </div>
+                <div className="flex shrink-0 items-center gap-3">
+                  <div className="hidden items-center gap-1 sm:flex" aria-label={`${dz.colours.length} colour${many ? 's' : ''}`}>
+                    {dz.colours.map((cz, c) => <Swatch key={cz.key} extra={cz.extra} n={c + 1} className="h-7 w-5 text-[11px]" />)}
+                  </div>
+                  <span className="text-sm whitespace-nowrap text-slate-500">{dz.colours.length} colour{many ? 's' : ''}</span>
+                  {designs.length > 1 && (
+                    <button className="btn-ghost px-2 text-slate-400 hover:text-red-600" onClick={() => setDesigns((ds) => ds.filter((_, j) => j !== d))} aria-label={`Remove design ${d + 1}`}>
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  )}
+                </div>
+              </header>
 
-              <p className="mb-2 text-sm font-semibold text-slate-600">{both ? 'Same for Meesho and Flipkart, and every colour' : 'Same for every colour'}</p>
+              <DesignPart title="Details" hint={both ? 'Same on Meesho and Flipkart, for every colour' : 'Same for every colour'}>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 {askName && <div className="sm:col-span-2 lg:col-span-4"><label className="label">Product name {hasF && hasM && <span className="font-normal text-slate-400">(Meesho uses it; Flipkart writes its own title)</span>}</label><input className="input" value={dz.productName} onChange={(e) => setDesign(d, { productName: e.target.value })} placeholder="e.g. Royal Peacock Motif & Floral Border Saree" />
                   {many && <p className="mt-1 text-xs text-slate-500">If it names colour 1's colour, each other colour gets its own colour name here too.</p>}</div>}
-                {!both && <>
-                  <div><label className="label">Selling price (₹)</label><input className="input" inputMode="decimal" value={dz.price} onChange={(e) => setDesign(d, { price: e.target.value })} /></div>
-                  <div><label className="label">MRP (₹)</label><input className="input" inputMode="decimal" value={dz.mrp} onChange={(e) => setDesign(d, { mrp: e.target.value })} /></div>
-                </>}
                 {sharedDesignFields.map((f) => (
                   <PlatformField key={f.key} field={f} extra={dz.extra} onExtra={(extra) => setDesign(d, { extra })} price={dz.price} colourName={dz.colours[0].extra.Color?.split('::')[0]} many={many} />
                 ))}
               </div>
+              {shared.length > 0 && (
+                <ul className="mt-3 space-y-1 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+                  {shared.map((x, k) => <li key={k}>• {x.message}</li>)}
+                </ul>
+              )}
+              </DesignPart>
+
+              <DesignPart title="Price" hint={hasF ? 'With what reaches your bank from Flipkart' : 'Per saree, in rupees'}>
+              {!both && (
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div><label className="label">Selling price (₹)</label><input className="input" inputMode="decimal" value={dz.price} onChange={(e) => setDesign(d, { price: e.target.value })} /></div>
+                <div><label className="label">MRP (₹)</label><input className="input" inputMode="decimal" value={dz.mrp} onChange={(e) => setDesign(d, { mrp: e.target.value })} /></div>
+                </div>
+              )}
               {both && (
-                <div className="mt-4 grid gap-3 md:grid-cols-2">
+                <div className="grid gap-3 md:grid-cols-2">
                   <div className="rounded-md border border-fuchsia-100 bg-fuchsia-50/30 p-3">
                     <p className="mb-2"><MarketplaceTag marketplace="Meesho" /></p>
                     <div className="grid grid-cols-2 gap-3">
@@ -679,6 +747,11 @@ export default function NewCatalogue() {
                 <SettlementPanel price={flipkartPrice(dz, both).price} fees={fees} onEditFees={() => setFeesOpen(true)}
                   onUsePrice={(p) => setDesign(d, both ? { fSame: false, fPrice: String(p), fMrp: dz.fMrp || dz.mrp } : { price: String(p) })} />
               )}
+              </DesignPart>
+
+              {((hasM && used.Meesho) || (hasF && used.Flipkart)) && (
+              <DesignPart title="Listing check" hint="How each platform will score this design, and what to fix">
+              <div className={`grid gap-4 [&>*]:mt-0 ${hasM && used.Meesho && hasF && used.Flipkart ? '2xl:grid-cols-2' : ''}`}>
               {hasM && used.Meesho && (
                 <MeeshoListingCheck template={used.Meesho} category={category} design={dz} imageSlots={imageSlotsOf(used.Meesho)}
                   onName={(name) => { setDesign(d, { productName: name }); toast(`Product name set for design ${d + 1}. Check every word is true for this saree.`) }}
@@ -688,8 +761,12 @@ export default function NewCatalogue() {
                 <FlipkartListingCheck template={used.Flipkart} category={category} design={dz} price={flipkartPrice(dz, both).price} mrp={flipkartPrice(dz, both).mrp}
                   imageSlots={imageSlotsOf(used.Flipkart)} onFill={(values, fromButton) => { fillListing(d, values); if (fromButton) toast(`Filled ${Object.keys(values).join(', ')} for design ${d + 1}. Read it through and correct anything that isn't true for this saree.`) }} />
               )}
+              </div>
+              </DesignPart>
+              )}
               {PLATFORMS.some((m) => onlyDesignFields[m].length > 0) && (
-                <div className={`mt-4 grid gap-3 ${both ? 'lg:grid-cols-2' : ''}`}>
+                <DesignPart title="More details" hint={both ? 'Asked by one platform only' : undefined}>
+                <div className={`grid gap-3 ${both ? 'xl:grid-cols-2' : ''}`}>
                   {PLATFORMS.filter((m) => onlyDesignFields[m].length > 0).map((m) => (
                     <div key={m} className={`rounded-md border p-3 ${m === 'Flipkart' ? 'border-blue-100' : 'border-fuchsia-100'}`}>
                       {both && <p className="mb-2 flex items-center gap-2 text-sm font-semibold text-slate-700"><MarketplaceTag marketplace={m} /> only</p>}
@@ -701,23 +778,16 @@ export default function NewCatalogue() {
                     </div>
                   ))}
                 </div>
+                </DesignPart>
               )}
-              {shared.length > 0 && (
-                <ul className="mt-3 space-y-1 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
-                  {shared.map((x, k) => <li key={k}>• {x.message}</li>)}
-                </ul>
-              )}
-
-              <p className="mt-5 mb-2 text-sm font-semibold text-slate-600">
-                {many ? 'Colours' : 'SKU, colour and photos'}
-              </p>
+              <DesignPart title={many ? 'Colours' : 'Colour'} hint={many ? 'SKU, colour and photos for each' : 'SKU, colour and photos'}>
               <div className="space-y-3">
                 {dz.colours.map((cz, c) => {
                   const issues = colourIssues(d, c)
                   return (
-                    <div key={cz.key} className={`rounded-md border p-3 ${issues.length ? 'border-red-300 bg-red-50/40' : 'border-slate-200 bg-slate-50/60'}`}>
+                    <div key={cz.key} className={`relative overflow-hidden rounded-md border py-3 pr-3 pl-7 ${issues.length ? 'border-red-300 bg-red-50/40' : 'border-slate-200 bg-slate-50/60'}`}>
+                      <Swatch extra={cz.extra} n={c + 1} className="absolute inset-y-0 left-0 w-4 items-start rounded-none pt-2 text-[11px]" />
                       <div className="flex items-start gap-3">
-                        {many && <span className="mt-7 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-xs font-semibold text-indigo-700">{c + 1}</span>}
                         <div className="grid flex-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                           <div><label className="label">SKU</label><input className="input" value={cz.sku} maxLength={skuLimit || undefined} onChange={(e) => setColour(d, c, { sku: e.target.value })}
                             placeholder={c > 0 && dz.colours[0].sku ? `e.g. ${dz.colours[0].sku} - RED` : 'e.g. NEW MORLO - BLUE 004'} /></div>
@@ -734,7 +804,7 @@ export default function NewCatalogue() {
                           </button>
                         )}
                       </div>
-                      <div className={`mt-3 ${many ? 'sm:pl-9' : ''}`}>
+                      <div className={`mt-3`}>
                         <p className="label">Photos <span className="font-normal text-slate-400">({cz.images.length}/{imageSlots}, the first is the main photo{fewerPhotos ? `. ${fewerPhotos[0]} takes the first ${fewerPhotos[1]}` : ''}. Keep the same order for every colour, e.g. front, pallu, blouse, border: both files use it. Only the SKU and the main photo are checked for duplicates)</span></p>
                         <div className="flex flex-wrap items-center gap-2">
                           {cz.images.map((url, k) => (
@@ -776,12 +846,12 @@ export default function NewCatalogue() {
                         )}
                       </div>
                       {c > 0 && askName && dz.productName && (
-                        <p className={`mt-3 truncate text-xs text-slate-500 ${many ? 'sm:pl-9' : ''}`}>
+                        <p className={`mt-3 truncate text-xs text-slate-500`}>
                           <span className="font-medium text-slate-600">Product name for this colour:</span> {swapColourNames(dz.productName, dz.colours[0].extra, cz.extra)}
                         </p>
                       )}
                       {c > 0 && descriptionField && fieldValue(descriptionField, dz.extra) && (
-                        <p className={`mt-1 line-clamp-2 text-xs text-slate-500 ${many ? 'sm:pl-9' : ''}`}>
+                        <p className={`mt-1 line-clamp-2 text-xs text-slate-500`}>
                           <span className="font-medium text-slate-600">{descriptionField.column.header} for this colour:</span> {swapColourNames(fieldValue(descriptionField, dz.extra), dz.colours[0].extra, cz.extra)}
                         </p>
                       )}
@@ -797,12 +867,15 @@ export default function NewCatalogue() {
               <button className="btn-secondary mt-3" onClick={() => setDesigns((ds) => ds.map((x, j) => (j === d ? addColour(x) : x)))}>
                 <Palette className="h-4 w-4" /> Add another colour of this design
               </button>
-            </div>
+              </DesignPart>
+            </article>
           )
         })}
       </div>
 
-      <button className="btn-secondary mt-4" onClick={() => setDesigns((ds) => [...ds, blankDesign()])}><Plus className="h-4 w-4" /> Add another design</button>
+      <button className="mt-4 flex w-full items-center justify-center gap-2 rounded-lg border border-dashed border-slate-300 bg-white/60 px-4 py-4 text-sm font-semibold text-slate-700 transition-colors hover:border-indigo-400 hover:bg-indigo-50/50 hover:text-indigo-700" onClick={() => setDesigns((ds) => [...ds, blankDesign()])}><Plus className="h-4 w-4" /> Add another design</button>
+        </Step>
+      </ol>
 
       {ready && (gaps.defaults.length > 0 || gapGroups.length > 0) && (
         <div className="mt-5 space-y-3 rounded-md border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
