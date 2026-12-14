@@ -20,7 +20,7 @@ export default function StatCard({ icon: Icon, label, value, hint, tone = 'indig
       </div>
       <div className="min-w-0">
         <p className="truncate text-[13px] text-slate-500">{label}</p>
-        <p className="font-display text-[1.75rem] leading-tight text-slate-900 tabular-nums">{value}</p>
+        <p className="font-bold tracking-tight text-[1.75rem] leading-tight text-slate-900 tabular-nums">{value}</p>
         {hint && <p className="truncate text-xs text-slate-400">{hint}</p>}
       </div>
     </button>

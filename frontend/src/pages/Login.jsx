@@ -61,9 +61,9 @@ export default function Login() {
     <div className="grid min-h-screen bg-slate-50 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
       <div className="relative hidden bg-slate-900 lg:flex">
         <div className="flex flex-1 flex-col justify-between p-12 xl:p-16">
-          <p className="font-display text-2xl text-zari-200">Catalogue Manager</p>
+          <p className="font-bold tracking-tight text-2xl text-zari-200">Catalogue Manager</p>
           <div>
-            <h2 className="max-w-[16ch] font-display text-[3.25rem] leading-[1.05] text-white xl:text-[3.75rem]">
+            <h2 className="max-w-[16ch] font-bold tracking-tight text-[3.25rem] leading-[1.05] text-white xl:text-[3.75rem]">
               Create a saree catalogue once. List it on every account.
             </h2>
             <div className="mt-8 max-w-md space-y-2 text-[17px] leading-relaxed text-slate-300">
@@ -78,7 +78,7 @@ export default function Login() {
 
       <div className="flex items-center justify-center p-6">
         <form onSubmit={submit} className="w-full max-w-sm" noValidate>
-          <p className="mb-10 font-display text-2xl text-slate-900 lg:hidden">Catalogue Manager</p>
+          <p className="mb-10 font-bold tracking-tight text-2xl text-slate-900 lg:hidden">Catalogue Manager</p>
           {state === 'offline' && (
             <div className="mb-6 flex gap-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
               <ServerCrash className="h-5 w-5 shrink-0" />

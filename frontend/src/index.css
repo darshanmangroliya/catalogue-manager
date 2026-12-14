@@ -4,6 +4,7 @@
   Look and feel: a Kanjivaram saree with a contrasting border.
   The app's frame (sidebar, login panel) is the border: deep aubergine; the login panel carries a gold zari band.
   The working area is the body: a soft lilac-grey cotton with peacock-green actions.
+  One type family everywhere: Mukta, with headings in its bold weight.
 
   The stock Tailwind "slate" and "indigo" scales are re-dyed here, so every page that uses
   them picks up the new palette without touching its markup:
@@ -12,7 +13,6 @@
 */
 @theme {
   --font-sans: "Mukta", "Segoe UI", system-ui, -apple-system, sans-serif;
-  --font-display: "Rozha One", Georgia, serif;
 
   --color-slate-50: #f7f5f8;
   --color-slate-100: #efebf1;
@@ -87,7 +87,7 @@ body { font-size: 15px; line-height: 1.55; }
 @utility label { @apply mb-1 block text-sm font-medium text-slate-700; }
 @utility th { @apply px-4 py-2.5 text-left text-[13px] font-semibold text-slate-500 bg-slate-50; }
 @utility td { @apply px-4 py-3 text-sm text-slate-700; }
-@utility page-title { @apply font-display text-[1.75rem] leading-tight text-slate-900 sm:text-[2rem]; }
+@utility page-title { @apply font-bold tracking-tight text-[1.75rem] leading-tight text-slate-900 sm:text-[2rem]; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
