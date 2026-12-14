@@ -37,7 +37,7 @@ async function twoFiles() {
     return res.body.batch
   }
   const b1 = await make(a1.id, [saree(1), saree(2, { Color: 'Red' })])
-  const b2 = await make(a2.id, [saree(3, { Color: 'Green' })])
+  const b2 = await make(a2.id, [saree(3, { Color: 'Red' })])
   return { a1, a2, b1, b2 }
 }
 
