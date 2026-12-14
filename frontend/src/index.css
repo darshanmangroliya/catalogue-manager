@@ -1,18 +1,113 @@
 @import "tailwindcss";
 
+/*
+  Look and feel: a Kanjivaram saree with a contrasting border.
+  The app's frame (sidebar, login panel) is the border: deep aubergine; the login panel carries a gold zari band.
+  The working area is the body: a soft lilac-grey cotton with peacock-green actions.
+  One type family everywhere: Mukta, with headings in its bold weight.
+
+  The stock Tailwind "slate" and "indigo" scales are re-dyed here, so every page that uses
+  them picks up the new palette without touching its markup:
+    slate  -> aubergine-tinted neutrals (text, borders, surfaces)
+    indigo -> peacock green (primary actions, links, focus)
+*/
 @theme {
-  --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-sans: "Mukta", "Segoe UI", system-ui, -apple-system, sans-serif;
+
+  --color-slate-50: #f7f5f8;
+  --color-slate-100: #efebf1;
+  --color-slate-200: #e2dbe5;
+  --color-slate-300: #cbc1cf;
+  --color-slate-400: #9d91a3;
+  --color-slate-500: #74687a;
+  --color-slate-600: #594e5f;
+  --color-slate-700: #44394a;
+  --color-slate-800: #33263a;
+  --color-slate-900: #26192c;
+  --color-slate-950: #170e1b;
+
+  --color-indigo-50: #ecf6f4;
+  --color-indigo-100: #d3ebe7;
+  --color-indigo-200: #a7d6cf;
+  --color-indigo-300: #72bbb2;
+  --color-indigo-400: #3f9c93;
+  --color-indigo-500: #1d8077;
+  --color-indigo-600: #0f6a62;
+  --color-indigo-700: #0c5650;
+  --color-indigo-800: #0a4641;
+  --color-indigo-900: #093a36;
+  --color-indigo-950: #04201e;
+
+  --color-zari-200: #f0dfae;
+  --color-zari-300: #e3c67a;
+  --color-zari-400: #d2ab4f;
+  --color-zari-500: #b98f32;
+  --color-zari-600: #957024;
+}
+
+html { -webkit-font-smoothing: antialiased; }
+body { font-size: 15px; line-height: 1.55; }
+
+:focus-visible { outline: 2px solid var(--color-zari-500); outline-offset: 2px; }
+
+/*
+  The zari band: a woven temple-border strip (small gold triangles between two fine lines).
+  Used once, on the login panel — nowhere else.
+*/
+@utility zari-band {
+  background-color: var(--color-slate-900);
+  background-image:
+    linear-gradient(var(--color-zari-400), var(--color-zari-400)),
+    linear-gradient(var(--color-zari-400), var(--color-zari-400)),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='12' viewBox='0 0 10 12'%3E%3Cpath d='M1 0 L9 6 L1 12 Z' fill='%23d2ab4f'/%3E%3Ccircle cx='3.2' cy='6' r='1.1' fill='%2326192c'/%3E%3C/svg%3E");
+  background-size: 1px 100%, 1px 100%, 10px 12px;
+  background-position: 1px 0, calc(100% - 1px) 0, center 0;
+  background-repeat: repeat-y;
+}
+@utility zari-band-x {
+  background-color: var(--color-slate-900);
+  background-image:
+    linear-gradient(var(--color-zari-400), var(--color-zari-400)),
+    linear-gradient(var(--color-zari-400), var(--color-zari-400)),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='10' viewBox='0 0 12 10'%3E%3Cpath d='M0 9 L6 1 L12 9 Z' fill='%23d2ab4f'/%3E%3Ccircle cx='6' cy='6.8' r='1.1' fill='%2326192c'/%3E%3C/svg%3E");
+  background-size: 100% 1px, 100% 1px, 12px 10px;
+  background-position: 0 1px, 0 calc(100% - 1px), 0 center;
+  background-repeat: repeat-x;
 }
 
 /* Reusable component classes (Tailwind v4 @utility syntax) */
-@utility card { @apply rounded-xl border border-slate-200 bg-white shadow-sm; }
-@utility btn { @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-50; }
+@utility card { @apply rounded-lg border border-slate-200 bg-white; }
+@utility btn { @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-md px-3.5 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50; }
 @utility btn-primary { @apply btn bg-indigo-600 text-white hover:bg-indigo-700; }
-@utility btn-secondary { @apply btn border border-slate-300 bg-white text-slate-700 hover:bg-slate-50; }
-@utility btn-danger { @apply btn bg-red-600 text-white hover:bg-red-700; }
+@utility btn-secondary { @apply btn border border-slate-300 bg-white text-slate-700 hover:border-slate-400 hover:bg-slate-50; }
+@utility btn-danger { @apply btn bg-red-700 text-white hover:bg-red-800; }
 @utility btn-ghost { @apply btn text-slate-600 hover:bg-slate-100; }
-@utility input { @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 focus:outline-none; }
+@utility input { @apply w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 focus:outline-none; }
 @utility input-error { @apply border-red-400 focus:border-red-500 focus:ring-red-100; }
 @utility label { @apply mb-1 block text-sm font-medium text-slate-700; }
-@utility th { @apply px-4 py-3 text-left text-xs font-semibold tracking-wide text-slate-500 uppercase; }
+@utility th { @apply px-4 py-2.5 text-left text-[13px] font-semibold text-slate-500 bg-slate-50; }
 @utility td { @apply px-4 py-3 text-sm text-slate-700; }
+@utility page-title { @apply font-bold tracking-tight text-[1.75rem] leading-tight text-slate-900 sm:text-[2rem]; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
+/*
+  New Catalogue. The steps are joined by a zari thread (a fine gold dashed line), and each colour of a design is a
+  strip of cloth dyed in that colour (the swatch). A colour not picked yet is undyed cloth: a fine diagonal weave.
+*/
+@utility zari-thread {
+  background-image: linear-gradient(var(--color-zari-400) 60%, transparent 0);
+  background-size: 2px 7px;
+  background-repeat: repeat-y;
+}
+@utility swatch {
+  @apply inline-flex shrink-0 justify-center items-center rounded-[3px] font-semibold leading-none;
+  box-shadow: inset 0 -3px 0 var(--color-zari-400), inset 0 0 0 1px rgb(38 25 44 / 0.12);
+}
+@utility swatch-empty {
+  background-color: var(--color-slate-100);
+  background-image: repeating-linear-gradient(135deg, transparent 0 3px, var(--color-slate-200) 3px 4px);
+  color: var(--color-slate-500);
+}
