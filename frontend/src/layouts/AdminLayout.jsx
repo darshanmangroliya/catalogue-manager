@@ -72,7 +72,6 @@ function Sidebar({ onNavigate }) {
           <p className="text-slate-500">Saved in your own database</p>
         </div>
       </div>
-      <div className="zari-band w-3.5 shrink-0" aria-hidden="true" />
     </div>
   )
 }
