@@ -14,9 +14,9 @@ export default function Modal({ open, onClose, title, subtitle, children, footer
   if (!open) return null
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4">
-      <div className="absolute inset-0 bg-slate-900/50" onClick={onClose} />
+      <div className="absolute inset-0 bg-slate-950/55" onClick={onClose} />
       <div
-        className={`relative flex max-h-[92vh] w-full flex-col rounded-t-2xl bg-white shadow-xl sm:rounded-2xl ${sizes[size]}`}
+        className={`relative flex max-h-[92vh] w-full flex-col rounded-t-xl bg-white shadow-[0_24px_60px_-20px_rgb(23_14_27/0.5)] sm:rounded-lg ${sizes[size]}`}
       >
         <div className="flex items-start justify-between border-b border-slate-200 px-5 py-4">
           <div>

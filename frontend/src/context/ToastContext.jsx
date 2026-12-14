@@ -31,7 +31,7 @@ export function ToastProvider({ children }) {
         {toasts.map((t) => {
           const { icon: Icon, cls } = styles[t.type] || styles.info
           return (
-            <div key={t.id} className={`flex items-start gap-3 rounded-lg border p-3 shadow-lg ${cls}`}>
+            <div key={t.id} className={`flex items-start gap-3 rounded-lg border p-3 shadow-[0_8px_24px_-8px_rgb(38_25_44/0.3)] ${cls}`}>
               <Icon className="mt-0.5 h-5 w-5 shrink-0" />
               <div className="flex-1 text-sm">
                 {t.title && <p className="font-semibold">{t.title}</p>}

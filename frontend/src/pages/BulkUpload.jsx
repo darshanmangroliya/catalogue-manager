@@ -166,7 +166,7 @@ export default function BulkUpload() {
             {accounts.filter((a) => markets.includes(a.marketplace) && a.status === 'active').map((a) => {
               const on = accIds.includes(a.id)
               return (
-                <button key={a.id} onClick={() => setAccIds((s) => (on ? s.filter((x) => x !== a.id) : [...s, a.id]))} className={`flex items-center gap-3 rounded-xl border p-4 text-left ${on ? 'border-indigo-500 bg-indigo-50/50' : 'border-slate-200 hover:bg-slate-50'}`}>
+                <button key={a.id} onClick={() => setAccIds((s) => (on ? s.filter((x) => x !== a.id) : [...s, a.id]))} className={`flex items-center gap-3 rounded-md border p-4 text-left ${on ? 'border-indigo-500 bg-indigo-50/50' : 'border-slate-200 hover:bg-slate-50'}`}>
                   <span className={`flex h-5 w-5 items-center justify-center rounded border ${on ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-300'}`}>{on && <Check className="h-3.5 w-3.5" />}</span>
                   <div>
                     <div className="flex items-center gap-2"><MarketplaceTag marketplace={a.marketplace} short /><span className="font-medium text-slate-900">{a.label}</span></div>
