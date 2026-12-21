@@ -7,6 +7,7 @@ import ApiError from '../utils/ApiError.js'
 import { parseTemplate } from '../services/templateImport.service.js'
 import { isOldExcel, xlsToXlsx } from '../services/xlsConvert.service.js'
 import { toMap, toMapKey } from '../utils/mapKeys.js'
+import { wrongAccountProblem } from '../services/flipkartTemplateOwner.service.js'
 
 async function findOr404(id, select) {
   const q = PlatformTemplate.findById(id)
@@ -175,6 +176,9 @@ export async function uploadAccountFile(req, res) {
     throw err
   }
   if (parsed.marketplace !== t.marketplace) throw ApiError.badRequest(`This is a ${parsed.marketplace} template, not a ${t.marketplace} one.`)
+  // A file downloaded on another Flipkart account would be refused on this one: stop it here.
+  const wrong = t.marketplace === 'Flipkart' ? await wrongAccountProblem(fileName, account, { as: 'upload' }) : null
+  if (wrong) throw ApiError.badRequest(wrong)
   if (parsed.sheetName.toLowerCase() !== t.sheetName.toLowerCase()) {
     throw ApiError.badRequest(`This template is for “${parsed.sheetName}”, but ${t.name} is for “${t.sheetName}”. Download the ${t.sheetName} template for this account.`)
   }
