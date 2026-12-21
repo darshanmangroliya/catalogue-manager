@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
-  AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, ChevronLeft, Copy, Download, Eraser, FilePlus2, FileSearch, FolderOpen,
+  AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, ChevronLeft, Copy, Download, Eraser, FilePlus2, FolderOpen,
   ImagePlus, Link2, Palette, Plus, RotateCcw, Save, ShoppingBag, Store, Trash2, X,
 } from 'lucide-react'
 import PageHeader from '../components/ui/PageHeader.jsx'
@@ -22,6 +22,7 @@ import LiveListingAudit from '../components/LiveListingAudit.jsx'
 import CatalogueStepper from '../components/wizard/CatalogueStepper.jsx'
 import BatchList, { RemakePrompts } from '../components/wizard/BatchList.jsx'
 import DraftsModal from '../components/wizard/DraftsModal.jsx'
+import AuditMenu from '../components/wizard/AuditMenu.jsx'
 import { ExistingCatalogueDetails, ExistingCataloguePicker } from '../components/wizard/ExistingCatalogue.jsx'
 import { Choice, DesignPart, FreshTemplateBox, PlatformField, Swatch } from '../components/wizard/designParts.jsx'
 import { SelectCard, StepChecklist, StepHeading, StepSection, TypeTag } from '../components/wizard/parts.jsx'
@@ -1231,16 +1232,10 @@ export default function NewCatalogue() {
 
   return (
     <div className="pb-32" ref={topRef}>
-      <PageHeader title="New Catalogue" subtitle="Step by step: pick the marketplaces and accounts, choose New or Existing for each, fill in the sarees, then review and make the upload files."
+      <PageHeader title="New Catalogue" subtitle="Pick the marketplaces and accounts, choose New or Existing, add the sarees, then review and make the files."
         actions={<>
-          {(hasWork(w) || w.platforms.length > 0) && <button type="button" className="btn-ghost" onClick={() => setRestarting(true)}><RotateCcw className="h-4 w-4" /> Start over</button>}
           <button type="button" className="btn-secondary" onClick={openDrafts}><FolderOpen className="h-4 w-4" /> Drafts</button>
-          <button type="button" className="btn-secondary" onClick={() => setLiveAudit({ market: 'Meesho' })} title="Check a saree that is already live on Meesho: why it gets few orders or ranks low, and what to fix">
-            <FileSearch className="h-4 w-4" /> Audit a live Meesho listing
-          </button>
-          <button type="button" className="btn-secondary" onClick={() => setLiveAudit({ market: 'Flipkart' })} title="Check a saree that is already live on Flipkart: why it sells little or ranks low, and what to fix">
-            <FileSearch className="h-4 w-4" /> Audit a live Flipkart listing
-          </button>
+          <AuditMenu onPick={(market) => setLiveAudit({ market })} />
         </>} />
       <LiveListingAudit key={liveAudit ? `${liveAudit.market}:${liveAudit.context?.catalogue || ''}` : 'closed'} open={!!liveAudit} market={liveAudit?.market || 'Flipkart'} onClose={() => setLiveAudit(null)}
         context={liveAudit?.context}
@@ -1294,7 +1289,8 @@ export default function NewCatalogue() {
         </div>
       </div>
 
-      <DraftsModal open={draftsOpen} onClose={() => setDraftsOpen(false)} drafts={drafts} currentId={w.draftId} onOpen={askOpenDraft} onDelete={deleteDraft} busyId={draftBusy === 'save' ? null : draftBusy} />
+      <DraftsModal open={draftsOpen} onClose={() => setDraftsOpen(false)} drafts={drafts} currentId={w.draftId} onOpen={askOpenDraft} onDelete={deleteDraft} busyId={draftBusy === 'save' ? null : draftBusy}
+        onStartOver={hasWork(w) || w.platforms.length > 0 ? () => { setDraftsOpen(false); setRestarting(true) } : null} />
       <ConfirmDialog open={Boolean(openingDraft)} onClose={() => setOpeningDraft(null)} onConfirm={() => loadDraft(openingDraft)} title="Open this draft?" confirmLabel="Open draft"
         message={`The catalogue on screen has changes that are not saved as a draft. Opening “${openingDraft?.name}” replaces them. Press Cancel, then Save as draft, to keep them.`} />
       <ConfirmDialog open={clearing} onClose={() => setClearing(false)} danger title="Clear the form?" confirmLabel="Clear form"

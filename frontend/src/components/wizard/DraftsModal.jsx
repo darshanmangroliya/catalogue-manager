@@ -1,4 +1,4 @@
-import { FolderOpen, Trash2 } from 'lucide-react'
+import { FolderOpen, RotateCcw, Trash2 } from 'lucide-react'
 import Modal from '../ui/Modal.jsx'
 import MarketplaceTag from '../ui/MarketplaceTag.jsx'
 import Spinner from '../ui/Spinner.jsx'
@@ -8,12 +8,16 @@ import { TypeTag } from './parts.jsx'
 /**
  * Drafts saved with "Save as draft": open one to carry on where it was left, or delete it.
  *   drafts: [{ id, name, summary, updatedAt }] | null while loading; currentId: the draft open now.
+ *   onStartOver: empties the wizard for a new catalogue (null when there is nothing to empty).
  */
-export default function DraftsModal({ open, onClose, drafts, currentId, onOpen, onDelete, busyId }) {
+export default function DraftsModal({ open, onClose, drafts, currentId, onOpen, onDelete, busyId, onStartOver }) {
   return (
     <Modal open={open} onClose={onClose} size="lg" title="Saved drafts"
       subtitle="Drafts are kept in the database, so they open on any computer signed in to this app. Nothing is sent to Meesho or Flipkart until you make the file."
-      footer={<button type="button" className="btn-secondary" onClick={onClose}>Close</button>}>
+      footer={<>
+        {onStartOver && <button type="button" className="btn-ghost mr-auto" onClick={onStartOver}><RotateCcw className="h-4 w-4" /> Start a new blank catalogue</button>}
+        <button type="button" className="btn-secondary" onClick={onClose}>Close</button>
+      </>}>
       {drafts === null ? (
         <div className="flex justify-center py-8"><Spinner className="h-5 w-5" /></div>
       ) : drafts.length === 0 ? (

@@ -70,13 +70,13 @@ export function FreshTemplateBox({ marketplace, label, fileName, status, busy, o
       {fileName && <p className="mt-0.5 truncate text-slate-500">Now: {fileName}</p>}
       <div className="mt-1.5 flex flex-wrap items-center gap-2">
         <a className="font-medium text-indigo-600 underline" href={p.url} target="_blank" rel="noreferrer">1. Open {p.name}</a>
-        <span className="text-slate-400">({p.how})</span>
         <input ref={input} type="file" accept=".xlsx,.xls" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) onFile(f) }} />
         <button type="button" className="btn-secondary px-2 py-1 text-xs" disabled={busy} onClick={() => input.current?.click()}>
           {busy ? <Spinner className="h-3 w-3" /> : null} 2. Add the downloaded file
         </button>
         <span className="text-slate-400">or drop it here</span>
       </div>
+      <p className="mt-1 text-slate-400">In {p.name}, {p.how}.</p>
     </div>
   )
 }

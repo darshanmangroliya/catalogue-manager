@@ -373,7 +373,8 @@ describe('New Catalogue wizard', () => {
   test('Audit a live Flipkart listing reads a saved product page and shows the audit', async () => {
     setup()
     await renderApp('/new-catalogue', { accounts: [account({ marketplace: 'Meesho' })] })
-    await user().click(await screen.findByRole('button', { name: /Audit a live Flipkart listing/ }))
+    await user().click(await screen.findByRole('button', { name: /Audit a live listing/ }))
+    await user().click(screen.getByRole('menuitem', { name: 'Audit a live Flipkart listing' }))
     const html = `<html><body><h1>Trendsphere Saree</h1><div>₹749</div><div>₹749</div><div>Be the first to review this product</div>
       <table><tr><td>Fabric</td><td><ul><li>Art Silk</li></ul></td></tr><tr><td>Type</td><td><ul><li>Banarasi</li></ul></td></tr></table></body></html>`
     await user().upload(screen.getByLabelText('Saved Flipkart product page'), new File([html], 'saree.html', { type: 'text/html' }))
@@ -387,7 +388,8 @@ describe('New Catalogue wizard', () => {
   test('Audit a live Flipkart listing compares your page with competitor pages', async () => {
     setup()
     await renderApp('/new-catalogue', { accounts: [account({ marketplace: 'Meesho' })] })
-    await user().click(await screen.findByRole('button', { name: /Audit a live Flipkart listing/ }))
+    await user().click(await screen.findByRole('button', { name: /Audit a live listing/ }))
+    await user().click(screen.getByRole('menuitem', { name: 'Audit a live Flipkart listing' }))
     const fkPage = (title, price, specs) => `<html><body><h1>${title}</h1><div>₹${price}</div><div>₹2,999</div><div>50% off</div>
       <table>${specs.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('')}</table></body></html>`
     expect(screen.queryByLabelText('Saved competitor product pages')).not.toBeInTheDocument()
@@ -432,7 +434,8 @@ describe('New Catalogue wizard', () => {
   test('Audit a live Flipkart listing refuses a file that is not a web page', async () => {
     setup()
     await renderApp('/new-catalogue', { accounts: [account({ marketplace: 'Meesho' })] })
-    await user().click(await screen.findByRole('button', { name: /Audit a live Flipkart listing/ }))
+    await user().click(await screen.findByRole('button', { name: /Audit a live listing/ }))
+    await user().click(screen.getByRole('menuitem', { name: 'Audit a live Flipkart listing' }))
     await user().upload(screen.getByLabelText('Saved Flipkart product page'), new File(['just text'], 'notes.html', { type: 'text/html' }))
     expect(await screen.findByText(/notes.html is not a saved web page/)).toBeInTheDocument()
   })
