@@ -15,16 +15,16 @@ const listText = (list) => (list.length <= 1 ? list.join('') : `${list.slice(0, 
 // Fabric words buyers type (playbook word bank). Longer ones first so "art silk" is found before "silk".
 const FABRICS = ['cotton silk', 'art silk', 'aura silk', 'khadi silk', 'tussar silk', 'georgette', 'chiffon', 'cotton', 'satin', 'crepe', 'linen', 'organza', 'net', 'khadi', 'silk', 'velvet', 'tissue', 'chanderi']
 // Regional weaves an art silk saree may only imitate: write "-style" or "look".
-const REGIONAL = /\b(kanjivaram|kanjeevaram|kanchipuram|paithani|patola|pochampally|bandhej silk)\b(?![-\s]?(style|look))/i
-const FESTIVALS = /\b(diwali|navratri|karwa ?chauth|raksha ?bandhan|rakhi|holi|eid|durga puja|ganesh|onam|pongal|teej|haldi|christmas|new year)\b/i
-const GENERIC = /\b(best ?seller|top ?selling|trending|catalogue|catalog|new arrival|hot|viral)\b/i
-const COMBO = /\b(combo|pack of [2-9]|set of [2-9]|2 sarees|two sarees)\b/i
+export const REGIONAL = /\b(kanjivaram|kanjeevaram|kanchipuram|paithani|patola|pochampally|bandhej silk)\b(?![-\s]?(style|look))/i
+export const FESTIVALS = /\b(diwali|navratri|karwa ?chauth|raksha ?bandhan|rakhi|holi|eid|durga puja|ganesh|onam|pongal|teej|haldi|christmas|new year)\b/i
+export const GENERIC = /\b(best ?seller|top ?selling|trending|catalogue|catalog|new arrival|hot|viral)\b/i
+export const COMBO = /\b(combo|pack of [2-9]|set of [2-9]|2 sarees|two sarees)\b/i
 // Brand words seen on Meesho QC reports that the app's word list can't safely swap in every sentence.
 const MEESHO_BRAND_WORDS = /\bcare\b/gi
 const SMALL = new Set(['saree', 'sarees', 'sari', 'with', 'and', 'for', 'the', 'a', 'of', 'in', 'wear', 'women', 'woman', '&', '|', '-'])
 
 /** Fabric words in a text, e.g. "Cotton Saree" → ['cotton']. */
-function fabricWords(text) {
+export function fabricWords(text) {
   let t = ` ${lower(text)} `
   const found = []
   for (const f of FABRICS) {

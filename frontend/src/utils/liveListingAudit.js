@@ -34,7 +34,7 @@ const normLabel = (v) => { const l = lower(v).replace(/:$/, ''); return SAME_AS[
 // Reading the page
 
 // The page's text with a space between elements, so "4.1" and "1,234 Ratings" don't run together.
-function pageText(doc) {
+export function pageText(doc) {
   const out = []
   const walk = (node) => {
     if (node.nodeType === 3) { const t = node.nodeValue.trim(); if (t) out.push(t); return }
@@ -45,7 +45,7 @@ function pageText(doc) {
   return out.join(' ').replace(/\s+/g, ' ')
 }
 
-const textOf = (el) => {
+export const textOf = (el) => {
   if (!el) return ''
   const out = []
   const walk = (node) => {
@@ -74,7 +74,7 @@ function jsonLdProduct(doc) {
   return null
 }
 
-const meta = (doc, name) => str(doc.querySelector(`meta[property="${name}"], meta[name="${name}"]`)?.getAttribute('content'))
+export const meta = (doc, name) => str(doc.querySelector(`meta[property="${name}"], meta[name="${name}"]`)?.getAttribute('content'))
 
 // Specification rows: <tr><td>Fabric</td><td><ul><li>Art Silk</li></ul></td></tr>, and Flipkart's grid rows
 // <div class="row"><div class="col col-3-12">Fabric</div><div class="col col-9-12">Art Silk</div></div>.
@@ -341,7 +341,7 @@ export function auditText(page, audit) {
 // ------------------------------------------------------------------------------------------------------------------
 // Competitor analysis (Step 2 of the guide)
 
-const STOP = new Set(['saree', 'sarees', 'sari', 'with', 'and', 'for', 'women', 'woman', 'the', 'of', 'in', 'a', 'an', 'to', 'by', 'blouse', 'piece', 'pack', 'free', 'size', 'women\'s', 'womens', 'ladies', 'girls', 'new', 'latest', 'stylish', 'included', 'ideal', 'perfect', 'beautiful', 'lovely', 'rich', 'pure', 'comes', 'made', 'look', 'looks', 'very', 'best', 'quality', 'premium', 'fabric', 'design', 'soft']) // 'pure' and 'premium' are claims, not keywords
+const STOP = new Set(['saree', 'sarees', 'sari', 'with', 'and', 'for', 'women', 'woman', 'the', 'of', 'in', 'a', 'an', 'to', 'by', 'blouse', 'piece', 'pack', 'free', 'size', 'women\'s', 'womens', 'ladies', 'girls', 'new', 'latest', 'stylish', 'included', 'ideal', 'perfect', 'beautiful', 'lovely', 'rich', 'pure', 'comes', 'made', 'look', 'looks', 'very', 'best', 'quality', 'premium', 'fabric', 'design', 'soft', 'style', 'wear']) // 'pure' and 'premium' are claims, not keywords
 const words = (t) => lower(t).replace(/[^a-z ]/g, ' ').split(/\s+/).filter((w) => w.length > 2 && !STOP.has(w))
 
 // What buyers complain about in saree reviews, by the words they use.
@@ -357,25 +357,26 @@ export const PAIN_POINTS = [
   ['Late delivery', /\b(late delivery|delivery (was )?(late|delayed)|delayed)\b/i],
 ]
 
-function painPoints(pages) {
+export function painPoints(pages, { maxStars = 3 } = {}) {
   const found = []
   for (const [name, re] of PAIN_POINTS) {
     const quotes = []
-    for (const p of pages) for (const r of p.reviewTexts || []) if ((r.rating === null || r.rating <= 3) && re.test(r.text)) quotes.push(r.text.length > 140 ? `${r.text.slice(0, 137)}…` : r.text)
+    for (const p of pages) for (const r of p.reviewTexts || []) if ((r.rating === null || r.rating <= maxStars) && re.test(r.text)) quotes.push(r.text.length > 140 ? `${r.text.slice(0, 137)}…` : r.text)
     const inText = pages.filter((p) => re.test(p.reviewSection || '')).length
     if (quotes.length || inText) found.push({ name, quotes: quotes.slice(0, 2), listings: inText })
   }
   return found
 }
 
-const labelOf = (p, k) => p.brand || words(p.title)[0]?.replace(/^./, (c) => c.toUpperCase()) || `Competitor ${k + 1}`
+const labelOf = (p, k) => p.brand || (p.market === 'Meesho' && p.seller) || words(p.title)[0]?.replace(/^./, (c) => c.toUpperCase()) || `Competitor ${k + 1}`
 
 /**
- * Compares your page with 2 or 3 competitors' pages (all read by readFlipkartPage), as Step 2 of the guide does.
- * Returns { table, competitors: [{ name, strengths, weaknesses }], missingKeywords, missingSpecs, missingHighlights,
+ * Compares your page with 2 or 3 competitors' pages (all read by readFlipkartPage, or readMeeshoPage with
+ * market 'Meesho'), as Step 2 of the guide does. Returns { market, names, table, competitors: [{ name, strengths, weaknesses }], missingKeywords, missingSpecs, missingHighlights,
  *   painPoints, pricing: [text], gaps: [text] }.
  */
-export function compareCompetitors(mine, competitors, { template, mineName = 'Your listing' } = {}) {
+export function compareCompetitors(mine, competitors, { template, mineName = 'Your listing', market = 'Flipkart' } = {}) {
+  const meesho = market === 'Meesho'
   const all = [mine, ...competitors]
   const specCount = (p) => Object.keys(p.specs || {}).length
   const names = [mineName, ...competitors.map(labelOf)]
@@ -397,6 +398,8 @@ export function compareCompetitors(mine, competitors, { template, mineName = 'Yo
     ['Price', 'price'], ['MRP', 'mrp'], ['Discount', 'discount'], ['Rating', 'rating'], ['Ratings', 'ratings'], ['Reviews', 'reviews'],
     ['Details filled (specifications)', 'specs'], ['Highlights', 'highlights'], ['Photos', 'images'], ['Description', 'description'], ['Units sold', 'sold'], ['Seller rating', 'seller'],
   ].map(([label, key]) => ({ label, values: all.map((p) => fmt[key](p)) }))
+    // Meesho pages have no highlights or units sold: rows nobody has are left out there.
+    .filter((row) => !meesho || row.values.some((v) => v !== null && v !== undefined))
 
   // Strengths and weaknesses of each competitor, against your listing.
   const better = (a, b) => a !== null && a !== undefined && (b === null || b === undefined || a > b)
@@ -412,8 +415,8 @@ export function compareCompetitors(mine, competitors, { template, mineName = 'Yo
     if (better(c.discount, mine.discount)) strengths.push(`bigger discount (${c.discount}% off)`)
     if (c.sold) strengths.push(c.sold)
     if (c.rating !== null && c.rating < 3.8) weaknesses.push(`low rating (${c.rating})`)
-    if (!c.description || c.description.length < 250) weaknesses.push('short or no description')
-    if ((c.highlights || []).length < 3) weaknesses.push('few highlights')
+    if (!c.description || c.description.length < (meesho ? 150 : 250)) weaknesses.push('short or no description')
+    if (!meesho && (c.highlights || []).length < 3) weaknesses.push('few highlights')
     if (c.images && c.images < 4) weaknesses.push(`only ${c.images} photos`)
     if (c.price !== null && mine.price !== null && c.price > mine.price) weaknesses.push(`dearer (₹${c.price.toLocaleString('en-IN')})`)
     if (c.unavailable) weaknesses.push('sold out')
@@ -445,7 +448,7 @@ export function compareCompetitors(mine, competitors, { template, mineName = 'Yo
   if (mine.price !== null && prices.length) {
     const avg = Math.round(prices.reduce((a, b) => a + b, 0) / prices.length)
     const diff = Math.round(((mine.price - avg) / avg) * 100)
-    if (diff > 15) pricing.push(`Your price (₹${mine.price.toLocaleString('en-IN')}) is ${diff}% above the competitors' average (₹${avg.toLocaleString('en-IN')}). Bring it closer, or show why it is worth more (fabric, work, blouse) in the title, highlights and photos.`)
+    if (diff > 15) pricing.push(`Your price (₹${mine.price.toLocaleString('en-IN')}) is ${diff}% above the competitors' average (₹${avg.toLocaleString('en-IN')}). Bring it closer, or show why it is worth more (fabric, work, blouse) in the ${meesho ? 'product name, description' : 'title, highlights'} and photos.`)
     else if (diff < -15) pricing.push(`Your price (₹${mine.price.toLocaleString('en-IN')}) is ${-diff}% below the competitors' average (₹${avg.toLocaleString('en-IN')}). There may be room to raise it a little once the listing has ratings.`)
     else pricing.push(`Your price (₹${mine.price.toLocaleString('en-IN')}) is close to the competitors' average (₹${avg.toLocaleString('en-IN')}).`)
   }
@@ -458,16 +461,17 @@ export function compareCompetitors(mine, competitors, { template, mineName = 'Yo
   // "Fill the gaps".
   const pains = painPoints(competitors)
   const gaps = []
-  if (missingKeywords.length) gaps.push(`Use these words they rank with, where true for your saree, in Search Keywords, Other Details and the description: ${missingKeywords.slice(0, 8).join(', ')}.`)
+  if (missingKeywords.length) gaps.push(`Use these words they rank with, where true for your saree, in ${meesho ? 'the product name and the description' : 'Search Keywords, Other Details and the description'}: ${missingKeywords.slice(0, 8).join(', ')}.`)
   if (missingSpecs.length) gaps.push(`Fill the details they have and you don't: ${missingSpecs.join(', ')}.`)
   if (missingHighlights.length) gaps.push('Add Other Details like theirs (see the list), with your own true facts.')
   const maxImages = Math.max(0, ...competitors.map((c) => c.images || 0))
   if (maxImages > (mine.images || 0)) gaps.push(`Add photos: they have up to ${maxImages}, you have ${mine.images || 0}. Include a zoomed view of the fabric and the blouse.`)
+  if (meesho && mine.price !== null && prices.length && mine.price > Math.min(...prices) * 1.1) gaps.push(`Meesho shows near-identical sarees side by side and the cheaper one usually gets the order. The lowest of these is ₹${Math.min(...prices).toLocaleString('en-IN')}: check the Price Recommendation tab in the Supplier Panel and match it only if it still leaves you a profit.`)
   if (pains.length) gaps.push(`Answer what their buyers complain about (${pains.map((p) => p.name.toLowerCase()).join('; ')}) in your photos and description, truthfully.`)
   const maxRatings = Math.max(0, ...competitors.map((c) => c.ratings || 0))
   if (maxRatings > (mine.ratings || 0) * 3) gaps.push('They have many more ratings: get reviews on your first orders (a thank-you card in the parcel helps).')
 
-  return { names, table, competitors: comp, missingKeywords, missingSpecs, missingHighlights, painPoints: pains, pricing, gaps }
+  return { market, names, table, competitors: comp, missingKeywords, missingSpecs, missingHighlights, painPoints: pains, pricing, gaps }
 }
 
 /** The competitor analysis as plain text, added to the copied report. */

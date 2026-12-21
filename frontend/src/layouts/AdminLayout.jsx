@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
   LayoutDashboard, Store, Package, UploadCloud, ScanSearch, History, Settings,
-  Menu, X, Bell, LogOut, ChevronDown, Search, ListChecks, Tags, FilePlus2, FileSpreadsheet,
+  Menu, X, Bell, LogOut, ChevronDown, Search, ListChecks, Tags, FilePlus2, FileSpreadsheet, Undo2,
 } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
@@ -24,6 +24,7 @@ const nav = [
     items: [
       { to: '/accounts', label: 'Seller Accounts', icon: Store },
       { to: '/listings', label: 'Existing Listings', icon: ListChecks },
+      { to: '/meesho-returns', label: 'Meesho Returns', icon: Undo2 },
       { to: '/bulk-upload', label: 'Bulk Upload', icon: UploadCloud },
       { to: '/duplicates', label: 'Duplicate Check', icon: ScanSearch },
       { to: '/history', label: 'Upload History', icon: History },
