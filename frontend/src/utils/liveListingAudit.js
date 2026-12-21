@@ -142,7 +142,9 @@ function readReviews(doc) {
     seen.add(box)
     const t = textOf(box)
     const rating = /^([1-5])(?:\.0)?\b/.exec(t)
-    const text = t.replace(/^([1-5])(?:\.0)?\s*★?\s*/, '').replace(/\s*READ MORE\b/gi, '').replace(/\s+\S+(?:\s+\S+)?\s+Certified Buyer.*$/i, '').trim()
+    // The review ends at "READ MORE"; without it, the buyer's name (one word) before "Certified Buyer" is dropped.
+    const body = t.replace(/^([1-5])(?:\.0)?\s*★?\s*/, '')
+    const text = (/\bREAD MORE\b/i.test(body) ? body.replace(/\s*READ MORE\b.*$/i, '') : body.replace(/\s+\S+\s+Certified Buyer.*$/i, '')).trim()
     if (text) out.push({ rating: rating ? Number(rating[1]) : null, text })
   }
   return out.slice(0, 30)
@@ -339,7 +341,7 @@ export function auditText(page, audit) {
 // ------------------------------------------------------------------------------------------------------------------
 // Competitor analysis (Step 2 of the guide)
 
-const STOP = new Set(['saree', 'sarees', 'sari', 'with', 'and', 'for', 'women', 'woman', 'the', 'of', 'in', 'a', 'an', 'to', 'by', 'blouse', 'piece', 'pack', 'free', 'size', 'women\'s', 'womens', 'ladies', 'girls', 'new', 'latest', 'stylish'])
+const STOP = new Set(['saree', 'sarees', 'sari', 'with', 'and', 'for', 'women', 'woman', 'the', 'of', 'in', 'a', 'an', 'to', 'by', 'blouse', 'piece', 'pack', 'free', 'size', 'women\'s', 'womens', 'ladies', 'girls', 'new', 'latest', 'stylish', 'included', 'ideal', 'perfect', 'beautiful', 'lovely', 'rich', 'pure', 'comes', 'made', 'look', 'looks', 'very', 'best', 'quality', 'premium', 'fabric', 'design', 'soft']) // 'pure' and 'premium' are claims, not keywords
 const words = (t) => lower(t).replace(/[^a-z ]/g, ' ').split(/\s+/).filter((w) => w.length > 2 && !STOP.has(w))
 
 // What buyers complain about in saree reviews, by the words they use.
@@ -464,7 +466,6 @@ export function compareCompetitors(mine, competitors, { template, mineName = 'Yo
   if (pains.length) gaps.push(`Answer what their buyers complain about (${pains.map((p) => p.name.toLowerCase()).join('; ')}) in your photos and description, truthfully.`)
   const maxRatings = Math.max(0, ...competitors.map((c) => c.ratings || 0))
   if (maxRatings > (mine.ratings || 0) * 3) gaps.push('They have many more ratings: get reviews on your first orders (a thank-you card in the parcel helps).')
-  gaps.push(...pricing.filter((p) => !/close to/.test(p)))
 
   return { names, table, competitors: comp, missingKeywords, missingSpecs, missingHighlights, painPoints: pains, pricing, gaps }
 }

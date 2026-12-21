@@ -144,7 +144,7 @@ test('competitor analysis: side-by-side table, strengths, keywords and details t
   assert.deepEqual(c.missingSpecs, ['Border Details', 'Blouse Fabric'])
   assert.deepEqual(rival.reviewTexts.map((r) => r.rating), [2, 5])
   assert.deepEqual(c.painPoints.map((p) => p.name), ['Colour different from the photo', 'Fabric thin, see-through or cheap'])
-  assert.match(c.painPoints[0].quotes[0], /^Title Colour is different from the photo/)
+  assert.equal(c.painPoints[0].quotes[0], 'Title Colour is different from the photo, very thin fabric')
   assert.match(c.pricing[0], /50% above the competitors' average \(₹999\)/)
   assert.match(c.pricing[1], /They show 80% off on average and you show 25%/)
   assert.ok(c.gaps.some((g) => /Fill the details they have and you don't: Border Details, Blouse Fabric/.test(g)))
