@@ -108,3 +108,46 @@ test('a strong listing scores Good, and the template decides which details are c
   assert.deepEqual(a.specs, { filled: 5, total: 5, empty: [] })
   assert.equal(a.grade, 'Good')
 })
+
+test('competitor analysis: side-by-side table, strengths, keywords and details they use, buyer complaints and gaps', async () => {
+  const { compareCompetitors, competitorText } = await import('../src/utils/liveListingAudit.js')
+  const mine = read(page({
+    title: 'Trendsphere Woven Banarasi Art Silk Saree (Maroon)',
+    specs: { Fabric: 'Art Silk', Type: 'Banarasi' },
+    highlights: ['Art Silk fabric'],
+    photos: 3,
+    rating: '<div>3.9</div><span>12 Ratings &amp; 2 Reviews</span>',
+    price: '<div>₹1,499</div><div>₹1,999</div><div>25% off</div>',
+  }))
+  const review = (stars, text) => `<div class="col"><div><div class="XQDdHH">${stars}<img src="s.svg"></div><p>Title</p></div><div><div>${text}</div><span>READ MORE</span></div><div><p class="_2NsDsF">Asha</p><p class="MztJPv"><span>Certified Buyer</span></p></div></div>`
+  const rival = read(page({
+    title: 'Mimosa Kanjivaram Zari Woven Art Silk Saree (Maroon)',
+    specs: { Fabric: 'Art Silk', Type: 'Kanjivaram', 'Border Details': 'Zari', 'Blouse Fabric': 'Art Silk' },
+    highlights: ['Pure zari border', 'Kanjivaram weave', 'Wedding wear'],
+    photos: 7,
+    rating: '<div>4.2</div><span>5,321 Ratings &amp; 640 Reviews</span>',
+    price: '<div>₹999</div><div>₹4,999</div><div>80% off</div>',
+    extra: `<div><div>Ratings &amp; Reviews</div>${review(2, 'Colour is different from the photo, very thin fabric')}${review(5, 'Lovely saree')}</div><div>2k+ bought in past month</div>`,
+  }))
+  const c = compareCompetitors(mine, [rival])
+  assert.deepEqual(c.names, ['Your listing', 'Mimosa'])
+  const row = (label) => c.table.find((r) => r.label === label).values
+  assert.deepEqual(row('Discount'), ['25%', '80%'])
+  assert.deepEqual(row('Ratings'), ['12', '5,321'])
+  assert.deepEqual(row('Details filled (specifications)'), [2, 4])
+  assert.deepEqual(row('Units sold'), [null, '2k+ bought'])
+  assert.ok(c.competitors[0].strengths.some((s) => /5,321 ratings at 4.2/.test(s)))
+  assert.ok(c.competitors[0].strengths.includes('cheaper (₹999)'))
+  assert.ok(c.missingKeywords.includes('kanjivaram'))
+  assert.ok(c.missingKeywords.includes('zari'))
+  assert.ok(!c.missingKeywords.includes('mimosa'), 'their brand is not a keyword')
+  assert.deepEqual(c.missingSpecs, ['Border Details', 'Blouse Fabric'])
+  assert.deepEqual(rival.reviewTexts.map((r) => r.rating), [2, 5])
+  assert.deepEqual(c.painPoints.map((p) => p.name), ['Colour different from the photo', 'Fabric thin, see-through or cheap'])
+  assert.match(c.painPoints[0].quotes[0], /^Title Colour is different from the photo/)
+  assert.match(c.pricing[0], /50% above the competitors' average \(₹999\)/)
+  assert.match(c.pricing[1], /They show 80% off on average and you show 25%/)
+  assert.ok(c.gaps.some((g) => /Fill the details they have and you don't: Border Details, Blouse Fabric/.test(g)))
+  assert.ok(c.gaps.some((g) => /they have up to 7, you have 3/.test(g)))
+  assert.match(competitorText(c), /Fill the gaps:\n1\. /)
+})

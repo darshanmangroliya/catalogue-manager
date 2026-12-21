@@ -213,11 +213,33 @@ describe('New Catalogue', () => {
     expect(screen.getByText('7. What to fix, most important first')).toBeInTheDocument()
   })
 
+  test('Audit a live Flipkart listing compares your page with competitor pages', async () => {
+    setup()
+    await renderApp('/new-catalogue', { accounts: [account({ marketplace: 'Meesho' })] })
+    await user().click(await screen.findByRole('button', { name: /Audit a live Flipkart listing/ }))
+    const fkPage = (title, price, specs) => `<html><body><h1>${title}</h1><div>₹${price}</div><div>₹2,999</div><div>50% off</div>
+      <table>${specs.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('')}</table></body></html>`
+    expect(screen.queryByLabelText('Saved competitor product pages')).not.toBeInTheDocument()
+    await user().upload(screen.getByLabelText('Saved Flipkart product page'), new File([fkPage('Trendsphere Art Silk Saree', '1,499', [['Fabric', 'Art Silk']])], 'mine.html', { type: 'text/html' }))
+    await user().upload(await screen.findByLabelText('Saved competitor product pages'), [
+      new File([fkPage('Mimosa Kanjivaram Art Silk Saree', '999', [['Fabric', 'Art Silk'], ['Border Details', 'Zari']])], 'mimosa.html', { type: 'text/html' }),
+      new File([fkPage('Sareemall Banarasi Art Silk Saree', '1,099', [['Fabric', 'Art Silk']])], 'sareemall.html', { type: 'text/html' }),
+    ])
+    expect(await screen.findByText('Competitor analysis')).toBeInTheDocument()
+    expect(screen.getByText('mimosa.html')).toBeInTheDocument()
+    expect(screen.getByText('Your listing')).toBeInTheDocument()
+    expect(screen.getByText(/Details they fill and you don't: Border Details/)).toBeInTheDocument()
+    expect(screen.getByText('kanjivaram')).toBeInTheDocument()
+    expect(screen.getAllByText(/above the competitors' average/).length).toBeGreaterThan(0)
+    await user().click(screen.getByRole('button', { name: 'Remove mimosa.html' }))
+    expect(screen.queryByText('kanjivaram')).not.toBeInTheDocument()
+  })
+
   test('Audit a live Flipkart listing refuses a file that is not a web page', async () => {
     setup()
     await renderApp('/new-catalogue', { accounts: [account({ marketplace: 'Meesho' })] })
     await user().click(await screen.findByRole('button', { name: /Audit a live Flipkart listing/ }))
     await user().upload(screen.getByLabelText('Saved Flipkart product page'), new File(['just text'], 'notes.html', { type: 'text/html' }))
-    expect(await screen.findByText(/This is not a saved web page/)).toBeInTheDocument()
+    expect(await screen.findByText(/notes.html is not a saved web page/)).toBeInTheDocument()
   })
 })

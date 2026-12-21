@@ -127,6 +127,27 @@ function readImages(doc, product) {
   return Math.max(new Set(fromLd.map((u) => id(u) || u)).size, gallery.length, meta(doc, 'og:image') ? 1 : 0)
 }
 
+// The reviews shown on the page: each sits in a box that ends with the buyer's name and "Certified Buyer".
+// [{ rating, text }], rating null when it can't be read.
+function readReviews(doc) {
+  const out = []
+  const seen = new Set()
+  const marks = [...doc.querySelectorAll('body *')].filter((el) => el.textContent.trim().length < 60 && /certified buyer/i.test(textOf(el)) && ![...el.children].some((c) => /certified buyer/i.test(textOf(c))))
+  for (const mark of marks) {
+    // The review's box: the largest one around the mark that holds no other review (at most 8 levels up).
+    const one = (el) => (el.textContent.match(/certified buyer/gi) || []).length === 1
+    let box = mark
+    for (let k = 0; k < 8 && box.parentElement && box.parentElement !== doc.body && one(box.parentElement); k++) box = box.parentElement
+    if (!box || seen.has(box)) continue
+    seen.add(box)
+    const t = textOf(box)
+    const rating = /^([1-5])(?:\.0)?\b/.exec(t)
+    const text = t.replace(/^([1-5])(?:\.0)?\s*★?\s*/, '').replace(/\s*READ MORE\b/gi, '').replace(/\s+\S+(?:\s+\S+)?\s+Certified Buyer.*$/i, '').trim()
+    if (text) out.push({ rating: rating ? Number(rating[1]) : null, text })
+  }
+  return out.slice(0, 30)
+}
+
 /**
  * Reads a saved Flipkart product page (an HTML Document). Every field is null or empty when it isn't on the page.
  * { title, brand, price, mrp, discount, rating, ratings, reviews, images, specs: { label: value }, highlights: [],
@@ -163,6 +184,7 @@ export function readFlipkartPage(doc) {
   const desc = str(product?.description) || section(doc, 'Description').text || section(doc, 'Product Description').text
   const delivery = (/\bDelivery by\s*([^|]{3,30}?)(?=\s+(?:\||If ordered|View Details|\?)|$)/i.exec(text) || /\bDelivery by\s*(\d{1,2}\s+[A-Z][a-z]{2}(?:,\s*[A-Z][a-z]+)?)/.exec(text) || [])[1] || ''
 
+  const sold = /\b([\d,.]+\s?[kK]?\+?)\s+(?:people\s+)?bought\b/i.exec(text)
   return {
     title: str(title),
     brand: str(product?.brand?.name || product?.brand) || '',
@@ -182,6 +204,11 @@ export function readFlipkartPage(doc) {
     notDeliverable: /\b(not deliverable|cannot be delivered|delivery not available|does not deliver)\b/i.test(text),
     delivery: str(delivery),
     url: str(doc.querySelector('link[rel="canonical"]')?.getAttribute('href')) || meta(doc, 'og:url'),
+    // "1k+ bought in past month", when Flipkart shows it.
+    sold: sold ? str(sold[0]) : '',
+    reviewTexts: readReviews(doc),
+    // The "Ratings & Reviews" section's text, for complaint words in reviews the boxes above missed.
+    reviewSection: section(doc, 'Ratings (?:&|and) Reviews').text,
   }
 }
 
@@ -306,5 +333,148 @@ export function auditText(page, audit) {
   lines.push('4. Title and keyword gaps', ...(audit.missingKeywords.length ? audit.missingKeywords.map((k) => `- ${k}`) : ['- None found']), '')
   lines.push('5. Specification gaps', `- ${audit.specs.filled} of ${audit.specs.total} filled`, ...audit.specs.empty.map((h) => `- Empty: ${h}`), '')
   lines.push('6. Prioritised actions', ...audit.actions.map((a, k) => `${k + 1}. ${a}`))
+  return lines.join('\n')
+}
+
+// ------------------------------------------------------------------------------------------------------------------
+// Competitor analysis (Step 2 of the guide)
+
+const STOP = new Set(['saree', 'sarees', 'sari', 'with', 'and', 'for', 'women', 'woman', 'the', 'of', 'in', 'a', 'an', 'to', 'by', 'blouse', 'piece', 'pack', 'free', 'size', 'women\'s', 'womens', 'ladies', 'girls', 'new', 'latest', 'stylish'])
+const words = (t) => lower(t).replace(/[^a-z ]/g, ' ').split(/\s+/).filter((w) => w.length > 2 && !STOP.has(w))
+
+// What buyers complain about in saree reviews, by the words they use.
+export const PAIN_POINTS = [
+  ['Colour different from the photo', /colou?r (is |was )?(different|not same|not as|mismatch|faded|dull)|different colou?r|colou?r (bleed|fade)/i],
+  ['Fabric thin, see-through or cheap', /\b(thin|transparent|see[- ]?through|cheap (quality|fabric|material)|poor (quality|fabric|material)|low quality|bad quality|very light)\b/i],
+  ['Not like the photo', /\b(not (same|like|as) (in |shown in )?(the )?(photo|picture|image)|(photo|picture|image) (is )?(totally |completely )?different|fake)\b/i],
+  ['Blouse piece missing or poor', /\bblouse\b.{0,30}\b(missing|not (there|given|included|available)|short|different|poor|bad)\b|\b(no|without) blouse\b/i],
+  ['Length too short', /\b(length (is )?(short|less)|short length|too short)\b/i],
+  ['Damaged, torn or used', /\b(damaged|torn|hole|stain(ed)?|used product|defect(ive)?)\b/i],
+  ['Smell', /\b(smell|odou?r)\b/i],
+  ['Work, zari or print poor', /\b(zari|print|embroidery|work)\b.{0,25}\b(poor|bad|fading|faded|coming off|black(ened)?|dull)\b/i],
+  ['Late delivery', /\b(late delivery|delivery (was )?(late|delayed)|delayed)\b/i],
+]
+
+function painPoints(pages) {
+  const found = []
+  for (const [name, re] of PAIN_POINTS) {
+    const quotes = []
+    for (const p of pages) for (const r of p.reviewTexts || []) if ((r.rating === null || r.rating <= 3) && re.test(r.text)) quotes.push(r.text.length > 140 ? `${r.text.slice(0, 137)}…` : r.text)
+    const inText = pages.filter((p) => re.test(p.reviewSection || '')).length
+    if (quotes.length || inText) found.push({ name, quotes: quotes.slice(0, 2), listings: inText })
+  }
+  return found
+}
+
+const labelOf = (p, k) => p.brand || words(p.title)[0]?.replace(/^./, (c) => c.toUpperCase()) || `Competitor ${k + 1}`
+
+/**
+ * Compares your page with 2 or 3 competitors' pages (all read by readFlipkartPage), as Step 2 of the guide does.
+ * Returns { table, competitors: [{ name, strengths, weaknesses }], missingKeywords, missingSpecs, missingHighlights,
+ *   painPoints, pricing: [text], gaps: [text] }.
+ */
+export function compareCompetitors(mine, competitors, { template } = {}) {
+  const all = [mine, ...competitors]
+  const specCount = (p) => Object.keys(p.specs || {}).length
+  const names = ['Your listing', ...competitors.map(labelOf)]
+  const fmt = {
+    price: (p) => (p.price === null ? null : `₹${p.price.toLocaleString('en-IN')}`),
+    mrp: (p) => (p.mrp === null ? null : `₹${p.mrp.toLocaleString('en-IN')}`),
+    discount: (p) => (p.discount === null || p.discount === undefined ? null : `${p.discount}%`),
+    rating: (p) => (p.rating === null ? null : `${p.rating} ★`),
+    ratings: (p) => (p.ratings === null ? null : p.ratings.toLocaleString('en-IN')),
+    reviews: (p) => (p.reviews === null ? null : p.reviews.toLocaleString('en-IN')),
+    specs: (p) => specCount(p) || null,
+    highlights: (p) => (p.highlights || []).length || null,
+    images: (p) => p.images || null,
+    description: (p) => (p.description ? `${p.description.length} characters` : null),
+    sold: (p) => p.sold || null,
+    seller: (p) => (p.sellerRating === null ? null : `${p.sellerRating} ★`),
+  }
+  const table = [
+    ['Price', 'price'], ['MRP', 'mrp'], ['Discount', 'discount'], ['Rating', 'rating'], ['Ratings', 'ratings'], ['Reviews', 'reviews'],
+    ['Details filled (specifications)', 'specs'], ['Highlights', 'highlights'], ['Photos', 'images'], ['Description', 'description'], ['Units sold', 'sold'], ['Seller rating', 'seller'],
+  ].map(([label, key]) => ({ label, values: all.map((p) => fmt[key](p)) }))
+
+  // Strengths and weaknesses of each competitor, against your listing.
+  const better = (a, b) => a !== null && a !== undefined && (b === null || b === undefined || a > b)
+  const comp = competitors.map((c, k) => {
+    const strengths = []
+    const weaknesses = []
+    if (better(c.ratings, mine.ratings)) strengths.push(`${c.ratings.toLocaleString('en-IN')} ratings${c.rating !== null ? ` at ${c.rating} ★` : ''}`)
+    if (better(c.rating, mine.rating) && c.rating >= 4) strengths.push(`higher rating (${c.rating})`)
+    if (specCount(c) > specCount(mine)) strengths.push(`${specCount(c)} details filled (you: ${specCount(mine)})`)
+    if ((c.highlights || []).length > (mine.highlights || []).length) strengths.push(`${c.highlights.length} highlights`)
+    if (c.images > (mine.images || 0)) strengths.push(`${c.images} photos`)
+    if (c.price !== null && mine.price !== null && c.price < mine.price) strengths.push(`cheaper (₹${c.price.toLocaleString('en-IN')})`)
+    if (better(c.discount, mine.discount)) strengths.push(`bigger discount (${c.discount}% off)`)
+    if (c.sold) strengths.push(c.sold)
+    if (c.rating !== null && c.rating < 3.8) weaknesses.push(`low rating (${c.rating})`)
+    if (!c.description || c.description.length < 250) weaknesses.push('short or no description')
+    if ((c.highlights || []).length < 3) weaknesses.push('few highlights')
+    if (c.images && c.images < 4) weaknesses.push(`only ${c.images} photos`)
+    if (c.price !== null && mine.price !== null && c.price > mine.price) weaknesses.push(`dearer (₹${c.price.toLocaleString('en-IN')})`)
+    if (c.unavailable) weaknesses.push('sold out')
+    return { name: names[k + 1], title: c.title, strengths, weaknesses }
+  })
+
+  // Keywords: words in competitors' titles and highlights that your title, highlights, description and details don't
+  // have. Their brand names are left out. Words two competitors share come first.
+  const myWords = new Set(words([mine.title, ...(mine.highlights || []), mine.description, ...Object.values(mine.specs || {})].join(' ')))
+  const brands = new Set(competitors.flatMap((c) => words(c.brand || c.title.split(' ')[0])))
+  const tally = new Map()
+  for (const c of competitors) for (const w of new Set(words([c.title, ...(c.highlights || [])].join(' ')))) if (!myWords.has(w) && !brands.has(w)) tally.set(w, (tally.get(w) || 0) + 1)
+  const missingKeywords = [...tally.entries()].sort((a, b) => b[1] - a[1]).map(([w]) => w).slice(0, 12)
+
+  // Details (specifications) they fill and you don't.
+  const mineLabels = new Set(Object.keys(mine.specs || {}).map(normLabel))
+  const takes = template ? new Set(template.columns.map((c) => normLabel(c.header))) : null
+  const specTally = new Map()
+  for (const c of competitors) for (const k of Object.keys(c.specs || {})) if (!mineLabels.has(normLabel(k)) && (!takes || takes.has(normLabel(k)))) specTally.set(k, (specTally.get(k) || 0) + 1)
+  const missingSpecs = [...specTally.keys()]
+
+  // Highlights they have that say something yours don't.
+  const mineHl = new Set((mine.highlights || []).flatMap(words))
+  const missingHighlights = [...new Set(competitors.flatMap((c) => (c.highlights || []).filter((h) => words(h).some((w) => !mineHl.has(w) && !brands.has(w)))))].slice(0, 8)
+
+  // Pricing.
+  const pricing = []
+  const prices = competitors.map((c) => c.price).filter((p) => p !== null)
+  if (mine.price !== null && prices.length) {
+    const avg = Math.round(prices.reduce((a, b) => a + b, 0) / prices.length)
+    const diff = Math.round(((mine.price - avg) / avg) * 100)
+    if (diff > 15) pricing.push(`Your price (₹${mine.price.toLocaleString('en-IN')}) is ${diff}% above the competitors' average (₹${avg.toLocaleString('en-IN')}). Bring it closer, or show why it is worth more (fabric, work, blouse) in the title, highlights and photos.`)
+    else if (diff < -15) pricing.push(`Your price (₹${mine.price.toLocaleString('en-IN')}) is ${-diff}% below the competitors' average (₹${avg.toLocaleString('en-IN')}). There may be room to raise it a little once the listing has ratings.`)
+    else pricing.push(`Your price (₹${mine.price.toLocaleString('en-IN')}) is close to the competitors' average (₹${avg.toLocaleString('en-IN')}).`)
+  }
+  const discounts = competitors.map((c) => c.discount).filter((d) => d !== null && d !== undefined)
+  if (discounts.length && mine.discount !== null && mine.discount !== undefined) {
+    const avg = Math.round(discounts.reduce((a, b) => a + b, 0) / discounts.length)
+    if (mine.discount + 10 < avg) pricing.push(`They show ${avg}% off on average and you show ${mine.discount}%. Buyers compare the discount on search results.`)
+  }
+
+  // "Fill the gaps".
+  const pains = painPoints(competitors)
+  const gaps = []
+  if (missingKeywords.length) gaps.push(`Use these words they rank with, where true for your saree, in Search Keywords, Other Details and the description: ${missingKeywords.slice(0, 8).join(', ')}.`)
+  if (missingSpecs.length) gaps.push(`Fill the details they have and you don't: ${missingSpecs.join(', ')}.`)
+  if (missingHighlights.length) gaps.push('Add Other Details like theirs (see the list), with your own true facts.')
+  const maxImages = Math.max(0, ...competitors.map((c) => c.images || 0))
+  if (maxImages > (mine.images || 0)) gaps.push(`Add photos: they have up to ${maxImages}, you have ${mine.images || 0}. Include a zoomed view of the fabric and the blouse.`)
+  if (pains.length) gaps.push(`Answer what their buyers complain about (${pains.map((p) => p.name.toLowerCase()).join('; ')}) in your photos and description, truthfully.`)
+  const maxRatings = Math.max(0, ...competitors.map((c) => c.ratings || 0))
+  if (maxRatings > (mine.ratings || 0) * 3) gaps.push('They have many more ratings: get reviews on your first orders (a thank-you card in the parcel helps).')
+  gaps.push(...pricing.filter((p) => !/close to/.test(p)))
+
+  return { names, table, competitors: comp, missingKeywords, missingSpecs, missingHighlights, painPoints: pains, pricing, gaps }
+}
+
+/** The competitor analysis as plain text, added to the copied report. */
+export function competitorText(cmp) {
+  const lines = ['', 'Competitor analysis', `Compared: ${cmp.names.join(' | ')}`]
+  for (const row of cmp.table) lines.push(`- ${row.label}: ${row.values.map((v) => v ?? 'not found').join(' | ')}`)
+  for (const c of cmp.competitors) lines.push(`- ${c.name}: strengths ${c.strengths.join(', ') || 'none found'}; weaknesses ${c.weaknesses.join(', ') || 'none found'}`)
+  if (cmp.painPoints.length) lines.push('Buyer complaints in their reviews:', ...cmp.painPoints.map((p) => `- ${p.name}${p.quotes.length ? `: “${p.quotes[0]}”` : ''}`))
+  lines.push('Fill the gaps:', ...cmp.gaps.map((g, k) => `${k + 1}. ${g}`))
   return lines.join('\n')
 }
