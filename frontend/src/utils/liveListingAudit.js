@@ -261,7 +261,7 @@ export function auditLiveListing(page, { template } = {}) {
     if (page.title.length < 40) add('Medium', 'title', `The title is short (${page.title.length} characters), so it matches fewer searches.`, 'Fill Pattern, Occasion, Fabric and Type so Flipkart writes a fuller title.')
   }
   const missingKeywords = suggestKeywords(get).split(SEP).filter(Boolean).filter((k) => !k.split(' ').every((w) => has(allText, w)))
-  if (missingKeywords.length) add(missingKeywords.length >= 3 ? 'High' : 'Medium', 'title', `Search phrases buyers use for this saree are missing from the title, highlights and description: ${missingKeywords.map((k) => `“${k}”`).join(', ')}.`, 'Add them to Search Keywords (up to 5) and use them in the description and Other Details.')
+  if (missingKeywords.length) add(missingKeywords.length >= 3 ? 'High' : 'Medium', 'title', `Search phrases buyers use for this saree are missing from the title, highlights and description: ${missingKeywords.map((k) => `“${k}”`).join(', ')}.`, `Add ${missingKeywords.slice(0, 3).map((k) => `“${k}”`).join(', ')} to Search Keywords (up to 5) and use them in the description and Other Details.`)
 
   // Specifications.
   const counted = template
@@ -282,7 +282,7 @@ export function auditLiveListing(page, { template } = {}) {
   if (!page.description) add('High', 'content', 'No product description could be read from the page.', 'Write 3 to 5 lines about the fabric, work, border, blouse and occasion (New Catalogue’s “Fill empty details” writes one).')
   else {
     if (page.description.length < 250) add('Medium', 'content', `The description is short (${page.description.length} characters).`, 'Write at least 250 characters: fabric, work, border, blouse and occasion.')
-    if (PROMO.test(page.description)) add('High', 'content', `The description has offer or promotion words (“${PROMO.exec(page.description)[0]}”).`, 'Remove them: Flipkart doesn\'t allow offers or promotion text in the description.')
+    if (PROMO.test(page.description)) add('High', 'content', `The description has offer or promotion words (“${PROMO.exec(page.description)[0]}”).`, 'Remove the offer words from the description: Flipkart doesn\'t allow offers or promotion text there.')
     const notSaid = [['the fabric', d.fabric[0]], ['the colour', d.colour]].filter(([, w]) => w && !has(lower(page.description), w))
     if (notSaid.length) add('Low', 'content', `The description doesn't mention ${listText(notSaid.map(([n, w]) => `${n} (${w})`))}.`, 'Use the words buyers search with in the description.')
   }
