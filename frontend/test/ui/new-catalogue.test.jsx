@@ -199,4 +199,75 @@ describe('New Catalogue', () => {
     ])
     expect(builderApi.zipUrl).toHaveBeenCalledWith(['nb1', 'nb2'])
   })
+  test('Audit a live Flipkart listing reads a saved product page and shows the audit', async () => {
+    setup()
+    await renderApp('/new-catalogue', { accounts: [account({ marketplace: 'Meesho' })] })
+    await user().click(await screen.findByRole('button', { name: /Audit a live Flipkart listing/ }))
+    const html = `<html><body><h1>Trendsphere Saree</h1><div>₹749</div><div>₹749</div><div>Be the first to review this product</div>
+      <table><tr><td>Fabric</td><td><ul><li>Art Silk</li></ul></td></tr><tr><td>Type</td><td><ul><li>Banarasi</li></ul></td></tr></table></body></html>`
+    await user().upload(screen.getByLabelText('Saved Flipkart product page'), new File([html], 'saree.html', { type: 'text/html' }))
+    expect(await screen.findByText('1. Executive summary')).toBeInTheDocument()
+    expect(screen.getAllByText(/The listing has no ratings yet/).length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/doesn't have the fabric \(Art Silk\) and the type \(Banarasi\)/).length).toBeGreaterThan(0)
+    expect(screen.getByText('art silk saree for women')).toBeInTheDocument()
+    expect(screen.getByText('7. What to fix, most important first')).toBeInTheDocument()
+  })
+
+  test('Audit a live Flipkart listing compares your page with competitor pages', async () => {
+    setup()
+    await renderApp('/new-catalogue', { accounts: [account({ marketplace: 'Meesho' })] })
+    await user().click(await screen.findByRole('button', { name: /Audit a live Flipkart listing/ }))
+    const fkPage = (title, price, specs) => `<html><body><h1>${title}</h1><div>₹${price}</div><div>₹2,999</div><div>50% off</div>
+      <table>${specs.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('')}</table></body></html>`
+    expect(screen.queryByLabelText('Saved competitor product pages')).not.toBeInTheDocument()
+    await user().upload(screen.getByLabelText('Saved Flipkart product page'), new File([fkPage('Trendsphere Art Silk Saree', '1,499', [['Fabric', 'Art Silk']])], 'mine.html', { type: 'text/html' }))
+    await user().upload(await screen.findByLabelText('Saved competitor product pages'), [
+      new File([fkPage('Mimosa Kanjivaram Art Silk Saree', '999', [['Fabric', 'Art Silk'], ['Border Details', 'Zari']])], 'mimosa.html', { type: 'text/html' }),
+      new File([fkPage('Sareemall Banarasi Art Silk Saree', '1,099', [['Fabric', 'Art Silk']])], 'sareemall.html', { type: 'text/html' }),
+    ])
+    expect(await screen.findByText('Competitor analysis')).toBeInTheDocument()
+    expect(screen.getByText('mimosa.html')).toBeInTheDocument()
+    expect(screen.getByText('Your listing')).toBeInTheDocument()
+    expect(screen.getByText(/Details they fill and you don't: Border Details/)).toBeInTheDocument()
+    expect(screen.getByText('kanjivaram')).toBeInTheDocument()
+    expect(screen.getAllByText(/above the competitors' average/).length).toBeGreaterThan(0)
+    await user().click(screen.getByRole('button', { name: 'Remove mimosa.html' }))
+    expect(screen.queryByText('kanjivaram')).not.toBeInTheDocument()
+  })
+
+  test('a new saree can be compared with competitor pages from its Flipkart listing check', async () => {
+    const flipkartTemplate = {
+      id: 'tf', marketplace: 'Flipkart', name: 'Flipkart Sarees', fileName: 'C_sari_FK_REQ1.xlsx', maxRows: 50,
+      columns: [
+        { header: 'Seller SKU ID', source: 'row', rowField: 'sku', options: [], maxLength: 64 },
+        { header: 'Your selling price (INR)', source: 'row', rowField: 'price', options: [] },
+        { header: 'MRP (INR)', source: 'row', rowField: 'mrp', options: [] },
+        { header: 'Image 1', source: 'row', rowField: 'image1', options: [] },
+        { header: 'Fabric', source: 'row', options: ['Art Silk', 'Cotton'], recommended: true },
+      ],
+    }
+    setup({ templates: [flipkartTemplate] })
+    await renderApp('/new-catalogue', { accounts: [account({ marketplace: 'Flipkart', storeName: 'Banaras House' })] })
+    await user().click(await screen.findByRole('button', { name: 'Silk sarees' }))
+    const design = screen.getByRole('article', { name: 'Design 1' })
+    await user().type(within(design).getAllByText('Selling price (₹)', { selector: 'label' })[0].parentElement.querySelector('input'), '1499')
+    await user().click(within(design).getByRole('button', { name: /Compare with competitors/ }))
+    const dialog = await screen.findByText('Compare this saree with competitors')
+    expect(dialog).toBeInTheDocument()
+    const rival = `<html><body><h1>Mimosa Kanjivaram Art Silk Saree</h1><div>₹999</div><div>₹2,999</div><div>66% off</div>
+      <table><tr><td>Fabric</td><td>Art Silk</td></tr><tr><td>Border Details</td><td>Zari</td></tr></table></body></html>`
+    await user().upload(screen.getByLabelText('Saved competitor product pages'), new File([rival], 'mimosa.html', { type: 'text/html' }))
+    expect(await screen.findByText('Competitor analysis')).toBeInTheDocument()
+    expect(screen.getByText('This saree')).toBeInTheDocument()
+    expect(screen.getByText('kanjivaram')).toBeInTheDocument()
+    expect(screen.getAllByText(/above the competitors' average/).length).toBeGreaterThan(0)
+  })
+
+  test('Audit a live Flipkart listing refuses a file that is not a web page', async () => {
+    setup()
+    await renderApp('/new-catalogue', { accounts: [account({ marketplace: 'Meesho' })] })
+    await user().click(await screen.findByRole('button', { name: /Audit a live Flipkart listing/ }))
+    await user().upload(screen.getByLabelText('Saved Flipkart product page'), new File(['just text'], 'notes.html', { type: 'text/html' }))
+    expect(await screen.findByText(/notes.html is not a saved web page/)).toBeInTheDocument()
+  })
 })

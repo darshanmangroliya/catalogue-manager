@@ -13,9 +13,10 @@ const SCORE = (s) => (s >= 85 ? 'bg-emerald-100 text-emerald-800 ring-emerald-20
 /**
  * The frame of a listing check on New Catalogue (Flipkart or Meesho): score, problems by severity, and the
  * "Fill empty details" button. Platform-specific boxes go in `children`.
- *   audit: { score, grade, issues }, fill: { header: value } that the button writes, onFill(fill, true).
+ *   audit: { score, grade, issues }, fill: { header: value } that the button writes, onFill(fill, true),
+ *   stats: optional short text next to the score, e.g. "18 of 24 details filled".
  */
-export default function ListingCheckBox({ marketplace, audit, fill, onFill, scoreTitle, note, children }) {
+export default function ListingCheckBox({ marketplace, audit, fill, onFill, scoreTitle, note, stats, children }) {
   const [open, setOpen] = useState(true)
   const fillable = Object.keys(fill || {})
   const counts = ['Critical', 'High', 'Medium', 'Low'].map((s) => [s, audit.issues.filter((i) => i.severity === s).length]).filter(([, n]) => n)
@@ -28,6 +29,7 @@ export default function ListingCheckBox({ marketplace, audit, fill, onFill, scor
         <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ${SCORE(audit.score)}`} title={scoreTitle}>
           {audit.score}/100 · {audit.grade}
         </span>
+        {stats && <span className="text-xs font-medium text-slate-500" title="The saree's details (Fabric, Pattern, Occasion …) that are filled. The guide compares this with top listings.">{stats}</span>}
         {counts.map(([s, n]) => <span key={s} className={`rounded px-1.5 py-0.5 text-[11px] font-semibold ${CHIP[s]}`}>{n} {s}</span>)}
         <div className="ml-auto flex items-center gap-2">
           <button type="button" className="btn-secondary px-3 py-1.5 text-sm text-indigo-700" disabled={!fillable.length} onClick={() => onFill(fill, true)}

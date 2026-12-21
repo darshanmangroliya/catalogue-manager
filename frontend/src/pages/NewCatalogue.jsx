@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { AlertTriangle, Check, ChevronLeft, RefreshCw, CheckCircle2, Copy, Download, Eraser, ImagePlus, Link2, Palette, Plus, Trash2, UploadCloud, X } from 'lucide-react'
+import { AlertTriangle, Check, ChevronLeft, FileSearch, RefreshCw, CheckCircle2, Copy, Download, Eraser, ImagePlus, Link2, Palette, Plus, Trash2, UploadCloud, X } from 'lucide-react'
 import PageHeader from '../components/ui/PageHeader.jsx'
 import ConfirmDialog from '../components/ui/ConfirmDialog.jsx'
 import Spinner from '../components/ui/Spinner.jsx'
@@ -15,6 +15,7 @@ import { builderApi, flipkartFeesApi, photoHostingApi, templatesApi } from '../a
 import { FeeSettingsModal, SettlementPanel } from '../components/FlipkartSettlement.jsx'
 import FlipkartListingCheck from '../components/FlipkartListingCheck.jsx'
 import MeeshoListingCheck from '../components/MeeshoListingCheck.jsx'
+import LiveListingAudit from '../components/LiveListingAudit.jsx'
 import { normaliseFees } from '../utils/flipkartFees.js'
 import { sareeCategoriesApi } from '../api/sareeCategories.js'
 import { detailGaps } from '../utils/listingChecks.js'
@@ -186,6 +187,7 @@ export default function NewCatalogue() {
   const [templateIds, setTemplateIds] = useState(() => draft.templateIds || (draft.marketplace && draft.templateId ? { [draft.marketplace]: draft.templateId } : {}))
   const [accountFiles, setAccountFiles] = useState({}) // Flipkart: account id → its own template file name
   const [result, setResult] = useState(null) // { problems, duplicates } after a blocked save, by row
+  const [liveAudit, setLiveAudit] = useState(false) // Flipkart Listing Audit of a live listing is open
   const [saving, setSaving] = useState(false)
   const [uploadingKey, setUploadingKey] = useState(null)
   const [freshBusy, setFreshBusy] = useState(null) // account id, or 'Meesho', while its fresh template uploads
@@ -544,7 +546,12 @@ export default function NewCatalogue() {
 
   return (
     <div className="pb-24">
-      <PageHeader title="New Catalogue" subtitle="Tick any Meesho and Flipkart accounts together, pick the category, then type each saree once. Every account gets its own file." />
+      <PageHeader title="New Catalogue" subtitle="Tick any Meesho and Flipkart accounts together, pick the category, then type each saree once. Every account gets its own file."
+        actions={<button type="button" className="btn-secondary" onClick={() => setLiveAudit(true)} title="Check a saree that is already live on Flipkart: why it sells little or ranks low, and what to fix">
+          <FileSearch className="h-4 w-4" /> Audit a live Flipkart listing
+        </button>} />
+      <LiveListingAudit open={liveAudit} onClose={() => setLiveAudit(false)} template={templateOf('Flipkart') || templates.find((t) => t.marketplace === 'Flipkart')}
+        onCopied={(text) => toast(text, 'info')} />
 
       <ol>
         <Step n={1} done={chosen.length > 0} title="Seller accounts" hint="Tick any Meesho and Flipkart accounts together. The same sarees go to each of them.">

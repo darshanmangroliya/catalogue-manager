@@ -24,6 +24,10 @@ export const KEY_FEATURES = /^key features?$/i
 // Flipkart: "Please enter a maximum of 5 keywords".
 export const MAX_KEYWORDS = 5
 export const MIN_DESCRIPTION = 250
+// Flipkart's image sheet: "All the images should have minimum image resolution of 200x800" (width x height). Buyers
+// can only zoom in on photos that are large enough, so a photo under ZOOM_SIZE on its longer side gets a note.
+export const MIN_IMAGE = { width: 200, height: 800 }
+export const ZOOM_SIZE = 1000
 
 export const SEVERITIES = ['Critical', 'High', 'Medium', 'Low']
 const WEIGHT = { Critical: 25, High: 12, Medium: 6, Low: 2 }
@@ -155,6 +159,48 @@ export function suggestOtherDetails(get) {
   return points.length >= 3 ? points.slice(0, 5).join(SEP) : ''
 }
 
+/** 3 short Key Features (fabric, design, blouse or occasion), joined with "::". '' if too little is known. */
+export function suggestKeyFeatures(get) {
+  const d = detailsOf(get)
+  const points = []
+  if (d.fabric.length) points.push(`${d.fabric.join(' and ')} fabric${d.type ? ` ${d.type}` : ''} saree`)
+  const design = uniq([...d.print, ...d.pattern])
+  if (d.decorative.length || design.length) points.push(`${listText([...d.decorative.map((x) => `${x} work`), ...design.map((x) => x.toLowerCase())])} design`.replace(/^./, (c) => c.toUpperCase()))
+  if (d.border.length) points.push(`${listText(d.border)} border`)
+  if (blousePhrase(d.blouseType)) points.push(`With ${[d.blouseLength, blousePhrase(d.blouseType)].filter(Boolean).join(' ')}`)
+  if (d.occasion.length) points.push(`Ideal for ${listText(d.occasion.map((o) => o.toLowerCase()))}`)
+  return points.length >= 3 ? points.slice(0, 3).join(SEP) : ''
+}
+
+// The words of a keyword, lower case and sorted, so "saree silk" and "Silk Saree" count as the same keyword.
+const wordKey = (k) => lower(k).replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(Boolean).sort().join(' ')
+
+/** Search keywords that repeat an earlier one: [{ keyword, same }] (same words, any order or case). */
+export function repeatedKeywords(list) {
+  const seen = new Map()
+  const out = []
+  for (const k of list) {
+    const key = wordKey(k)
+    if (!key) continue
+    if (seen.has(key)) out.push({ keyword: k, same: seen.get(key) })
+    else seen.set(key, k)
+  }
+  return out
+}
+
+/**
+ * The saree's details (Flipkart's attributes: Fabric, Pattern, Occasion …) filled and empty, the way the guide
+ * compares "back-end attributes filled". Counts the template's dropdown and recommended details, not SKU, photos,
+ * price, account details or the listing text fields. { filled, total, empty: [header], emptyOptional: [header] }
+ */
+export function detailsFilled(template, get) {
+  const counted = (template?.columns || []).filter((c) => !c.hidden && !c.rowField && c.source !== 'account'
+    && !isDescriptionField(c.header) && !SEARCH_KEYWORDS.test(str(c.header)) && !OTHER_DETAILS.test(str(c.header)) && !KEY_FEATURES.test(str(c.header))
+    && (c.recommended || c.options?.length))
+  const empty = counted.filter((c) => !get(c.header))
+  return { filled: counted.length - empty.length, total: counted.length, empty: empty.map((c) => c.header), emptyOptional: empty.filter((c) => !c.recommended).map((c) => c.header) }
+}
+
 /** A plain description from the saree's details, naming colour 1 (each other colour gets its own colour names). '' if too little is known. */
 export function suggestDescription(get, { colourNote = false } = {}) {
   const d = detailsOf(get)
@@ -191,12 +237,14 @@ export function suggestDescription(get, { colourNote = false } = {}) {
 /**
  * The Flipkart check for one design: { score, grade, issues: [{ severity, message }] }, issues most serious first.
  *   template: the Flipkart template, category: the chosen saree category, design: the design on screen,
- *   price / mrp: its Flipkart price, imageSlots: photos the template takes.
+ *   price / mrp: its Flipkart price, imageSlots: photos the template takes,
+ *   imageSizes: { url: { width, height } } of the photos measured so far (photos not measured yet are skipped).
+ * Also returns details: { filled, total } of the saree's details.
  */
-export function auditDesign({ template, category, design, price, mrp, imageSlots = 8 }) {
+export function auditDesign({ template, category, design, price, mrp, imageSlots = 8, imageSizes = {} }) {
   const issues = []
   const add = (severity, message) => issues.push({ severity, message })
-  if (!template || !design) return { score: 0, grade: 'Poor', issues }
+  if (!template || !design) return { score: 0, grade: 'Poor', issues, details: { filled: 0, total: 0 } }
   const colour = design.colours?.[0] || { extra: {} }
   const get = valueReader({ template, category, design, colour })
   const d = detailsOf(get)
@@ -210,6 +258,12 @@ export function auditDesign({ template, category, design, price, mrp, imageSlots
     if (!n) add('Critical', `${label(c)} has no main photo. Listings without photos are not shown.`)
     else if (n < 4) add('High', `${label(c)} has only ${n} photo${n === 1 ? '' : 's'}. Add at least 4 (front, back, side, blouse); top listings use 5 or more.`)
     else if (n < Math.min(5, imageSlots)) add('Low', `${label(c)} has ${n} photos. A zoomed close-up of the fabric or border helps buyers decide (Flipkart takes up to ${imageSlots}).`)
+    const sized = (cz.images || []).map((url, k) => ({ k, size: imageSizes[url] })).filter((x) => x.size?.width && x.size?.height)
+    const tooSmall = sized.filter(({ size }) => size.width < MIN_IMAGE.width || size.height < MIN_IMAGE.height)
+    const noZoom = sized.filter(({ size }) => !tooSmall.some((t) => t.size === size) && Math.max(size.width, size.height) < ZOOM_SIZE)
+    const which = (list) => listText(list.map(({ k, size }) => `photo ${k + 1} (${size.width} × ${size.height})`))
+    if (tooSmall.length) add(tooSmall.some((x) => x.k === 0) ? 'Critical' : 'High', `${label(c)}: ${which(tooSmall)} ${tooSmall.length === 1 ? 'is' : 'are'} under Flipkart's minimum of ${MIN_IMAGE.width} × ${MIN_IMAGE.height} pixels and may be refused.`)
+    if (noZoom.length) add('Low', `${label(c)}: ${which(noZoom)} ${noZoom.length === 1 ? 'is' : 'are'} under ${ZOOM_SIZE} pixels on the longer side, so buyers can't zoom in on the fabric.`)
   })
 
   // Description.
@@ -233,6 +287,9 @@ export function auditDesign({ template, category, design, price, mrp, imageSlots
     else if (k.length < 3) add('Medium', `Only ${k.length} search keyword${k.length === 1 ? '' : 's'}. Flipkart takes 5: add more phrases buyers type.`)
     else if (k.length < MAX_KEYWORDS) add('Low', `${k.length} search keywords. Flipkart takes 5.`)
     if (k.length > MAX_KEYWORDS) add('Medium', `${k.length} search keywords. Flipkart takes at most 5; the rest may be ignored.`)
+    const repeats = repeatedKeywords(k)
+    if (repeats.length) add('Medium', `Search keyword${repeats.length === 1 ? '' : 's'} repeated: ${repeats.map((r) => (lower(r.keyword) === lower(r.same) ? `“${r.keyword}”` : `“${r.keyword}” (same words as “${r.same}”)`)).join(', ')}. Each of the ${MAX_KEYWORDS} keywords should bring different searches.`)
+    if (k.some((x) => PROMO.test(x))) add('Medium', 'Search Keywords have offer or promotion words. Use words buyers search for the saree itself.')
   }
 
   // Other details (shown to buyers on flipkart.com, so they count for search).
@@ -242,12 +299,20 @@ export function auditDesign({ template, category, design, price, mrp, imageSlots
     else if (o.length < 3) add('Medium', `Other Details have ${o.length} point${o.length === 1 ? '' : 's'}. Add at least 3.`)
     if (o.some((x) => PROMO.test(x))) add('High', 'Other Details have offer or promotion words. Flipkart doesn\'t allow them.')
   }
-  if (cols.keyFeatures && !parts(get(cols.keyFeatures.header)).length) add('Low', 'Key Features are empty. Add 3 short features.')
+  if (cols.keyFeatures) {
+    const f = parts(get(cols.keyFeatures.header))
+    if (!f.length) add('Low', 'Key Features are empty. Add 3 short features, or press “Fill empty details”.')
+    else if (f.length < 3) add('Low', `Key Features have ${f.length} point${f.length === 1 ? '' : 's'}. Add 3.`)
+    if (f.some((x) => PROMO.test(x))) add('High', 'Key Features have offer or promotion words. Flipkart doesn\'t allow them.')
+  }
 
   // Empty specifications: every filled detail counts for Flipkart's catalogue quality score and its filters.
   const textCols = new Set(Object.values(cols).filter(Boolean).map((c) => c.header))
   const empty = template.columns.filter((c) => c.recommended && !c.hidden && !textCols.has(c.header) && !isDescriptionField(c.header) && !get(c.header)).map((c) => c.header)
   if (empty.length) add(empty.length >= 3 ? 'High' : 'Medium', `${empty.length} detail${empty.length === 1 ? ' is' : 's are'} empty: ${empty.slice(0, 8).join(', ')}${empty.length > 8 ? '…' : ''}. Every filled detail raises Flipkart's catalogue quality score and puts the saree in more filters.`)
+  const details = detailsFilled(template, get)
+  const optional = details.emptyOptional
+  if (optional.length) add('Low', `${details.filled} of ${details.total} details filled. Optional ones still empty: ${optional.slice(0, 8).join(', ')}${optional.length > 8 ? '…' : ''}. Top listings fill them too.`)
 
   // MRP and discount.
   const p = Number(price)
@@ -263,12 +328,12 @@ export function auditDesign({ template, category, design, price, mrp, imageSlots
 
   issues.sort((a, b) => SEVERITIES.indexOf(a.severity) - SEVERITIES.indexOf(b.severity))
   const score = Math.max(0, 100 - issues.reduce((n, i) => n + WEIGHT[i.severity], 0))
-  return { score, grade: score >= 85 ? 'Good' : score >= 60 ? 'Needs work' : 'Poor', issues }
+  return { score, grade: score >= 85 ? 'Good' : score >= 60 ? 'Needs work' : 'Poor', issues, details: { filled: details.filled, total: details.total } }
 }
 
 /**
  * What "Fill empty details" writes for a design: { [header]: value } for the empty listing text fields it can
- * write (Search Keywords, Other Details, Description), from the saree's details. Fields already filled are left alone.
+ * write (Search Keywords, Other Details, Key Features, Description), from the saree's details. Fields already filled are left alone.
  */
 export function autoFill({ template, category, design }) {
   if (!template || !design) return {}
@@ -283,6 +348,10 @@ export function autoFill({ template, category, design }) {
   if (cols.otherDetails && !get(cols.otherDetails.header)) {
     const v = suggestOtherDetails(get)
     if (v) out[cols.otherDetails.header] = v
+  }
+  if (cols.keyFeatures && !get(cols.keyFeatures.header)) {
+    const v = suggestKeyFeatures(get)
+    if (v) out[cols.keyFeatures.header] = v
   }
   const descCol = template.columns.find((c) => isDescriptionField(c.header) && !c.hidden && c.source === 'row')
   if (descCol && !get(descCol.header)) {
