@@ -512,3 +512,31 @@ test('a saree can be left out of a catalogue without remaking; its SKU is freed'
   const AccountCatalogue = (await import('../src/models/AccountCatalogue.js')).default
   assert.equal(await AccountCatalogue.countDocuments({ account: f1.id, sellerSkuKey: SKUS[1] }), 0)
 })
+
+// Flipkart: "Please upload the same file that was downloaded from the seller portal from your account".
+// The seller key in a template's name (C_sari_<key>_…) is the account that downloaded it.
+test('a Flipkart account is never filled from another account\'s template', async () => {
+  const { f1, f2, ft, cat } = await setup()
+  const made = await agent.post('/api/catalogue-builder/generate-multi').send({ categoryId: cat.id, groups: [{ templateId: ft.id, accountIds: [f1.id], rows: flipkartRows() }] })
+  assert.equal(made.status, 201, JSON.stringify(made.body))
+  assert.equal(made.body.batches[0].downloadName, 'C_sari_aaaa1111_1012-1720FK_REQ1.xls')
+
+  // Without its own copy, Flipkart Store 2 would get Flipkart Store 1's shared file: stopped, nothing made.
+  assert.equal((await agent.delete(`/api/templates/${ft.id}/accounts/${f2.id}/file`)).status, 200)
+  const body = { categoryId: cat.id, groups: [{ templateId: ft.id, accountIds: [f2.id], rows: flipkartRows() }] }
+  const blocked = await agent.post('/api/catalogue-builder/generate-multi').send(body)
+  assert.equal(blocked.status, 409, JSON.stringify(blocked.body))
+  assert.match(blocked.body.accountProblems.find((p) => p.accountId === f2.id).message, /no Flipkart template of its own yet.*downloaded on Flipkart Store 1's Flipkart account \(seller aaaa1111\)/)
+  assert.equal((await agent.get('/api/catalogue-builder/batches')).body.batches.length, 1)
+
+  // Flipkart Store 1's file dropped in Flipkart Store 2's box is refused too.
+  const wrong = await agent.put(`/api/templates/${ft.id}/accounts/${f2.id}/file`).attach('file', await flipkartTemplate(), 'C_sari_aaaa1111_1312-1148FK_REQ7.xls')
+  assert.equal(wrong.status, 400)
+  assert.match(wrong.body.error.message, /This template \(C_sari_aaaa1111_1312-1148FK_REQ7\.xls\) was downloaded on Flipkart Store 1's/)
+
+  // Its own file works.
+  assert.equal((await agent.put(`/api/templates/${ft.id}/accounts/${f2.id}/file`).attach('file', await flipkartTemplate(), 'C_sari_bbbb2222_1312-1150FK_REQ8.xls')).status, 200)
+  const ok = await agent.post('/api/catalogue-builder/generate-multi').send(body)
+  assert.equal(ok.status, 201, JSON.stringify(ok.body))
+  assert.equal(ok.body.batches[0].downloadName, 'C_sari_bbbb2222_1312-1150FK_REQ8.xls')
+})

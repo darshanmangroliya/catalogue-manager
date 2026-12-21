@@ -12,6 +12,7 @@ import { buildFile, checkRows, findDuplicates, findLookalikes, isReturnDiscount,
 import { hostImage } from '../services/imageHosting.service.js'
 import { readQcResult } from '../services/qcResult.service.js'
 import { linkProducts } from '../services/productLink.service.js'
+import { wrongAccountProblem } from '../services/flipkartTemplateOwner.service.js'
 import { loadBlockedWords, loadMeeshoWords } from './meeshoWords.controller.js'
 
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
@@ -48,7 +49,11 @@ async function loadContext({ templateId, accountId, categoryId }, { withFile = f
   const own = await AccountTemplateFile.findOne({ template: template._id, account: account._id }).select(withFile ? '+file' : '')
   const effective = effectiveTemplate(template, own)
   const source = { file: own ? own.file : template.file, fileName: own ? own.fileName : template.fileName }
-  return { template, account, category, sources, effective, source }
+  // Flipkart takes a filled file only on the account that downloaded the template: never fill one account's
+  // file from another account's template (the shared one, or a wrong file in the Fresh template box).
+  const fileProblem = template.marketplace === 'Flipkart' ? await wrongAccountProblem(source.fileName, account, { as: own ? 'copy' : 'shared' }) : null
+  if (fileProblem && withFile) throw ApiError.badRequest(fileProblem)
+  return { template, account, category, sources, effective, source, fileProblem }
 }
 
 async function runChecks(body) {
@@ -498,6 +503,10 @@ async function templateFileProblems(contexts) {
   const out = []
   for (const ctx of contexts) {
     if (ctx.template.marketplace !== 'Flipkart') continue
+    if (ctx.fileProblem) {
+      out.push({ accountId: String(ctx.account._id), marketplace: 'Flipkart', message: ctx.fileProblem })
+      continue
+    }
     const name = marketplaceFileName('Flipkart', ctx.source.fileName, null)
     const used = name && await CatalogueBatch.findOne({ account: ctx.account._id, marketplace: 'Flipkart', downloadName: name }).select('batchCode createdAt').sort({ createdAt: -1 })
     if (used) {
