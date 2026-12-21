@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react'
 import { ClipboardCopy, FileSearch, UploadCloud } from 'lucide-react'
 import Modal from './ui/Modal.jsx'
 import MarketplaceTag from './ui/MarketplaceTag.jsx'
+import { TypeTag } from './wizard/parts.jsx'
 import { CompetitorPicker, CompetitorReport, Section, readPage } from './CompetitorCompare.jsx'
 import { auditLiveListing, auditText, compareCompetitors, competitorText } from '../utils/liveListingAudit.js'
 import { auditMeeshoLive, meeshoAuditText } from '../utils/meeshoLiveAudit.js'
@@ -22,8 +23,10 @@ const money = (n) => (n === null || n === undefined ? null : `₹${Number(n).toL
  * checked on title keywords, specifications, highlights, description, photos, price, ratings and delivery.
  *   template: the platform's template, so the details it takes are the ones counted (optional).
  *   market: 'Flipkart' (default) or 'Meesho'.
+ *   context: optional { type: 'existing', account, catalogue } from New Catalogue: the audit is of that seller account's
+ *   existing catalogue, and the result says so.
  */
-export default function LiveListingAudit({ open, onClose, template, onCopied, market = 'Flipkart' }) {
+export default function LiveListingAudit({ open, onClose, template, onCopied, market = 'Flipkart', context }) {
   const meesho = market === 'Meesho'
   const site = meesho ? 'meesho.com' : 'flipkart.com'
   const [file, setFile] = useState(null)
@@ -48,7 +51,7 @@ export default function LiveListingAudit({ open, onClose, template, onCopied, ma
 
   async function copy() {
     try {
-      await navigator.clipboard.writeText((meesho ? meeshoAuditText(page, audit) : auditText(page, audit)) + (cmp ? `\n${competitorText(cmp)}` : ''))
+      await navigator.clipboard.writeText((context?.account ? `${market} · ${context.type === 'new' ? 'New' : 'Existing'} catalogue · ${context.account}${context.catalogue ? ` · ${context.catalogue}` : ''}\n` : '') + (meesho ? meeshoAuditText(page, audit) : auditText(page, audit)) + (cmp ? `\n${competitorText(cmp)}` : ''))
       onCopied?.('Audit copied. Paste it into your notes or a chat.')
     } catch {
       onCopied?.('Copy is blocked in this browser. Select the report and copy it by hand.')
@@ -96,6 +99,8 @@ export default function LiveListingAudit({ open, onClose, template, onCopied, ma
         <div className="mt-4 border-t border-slate-200 pt-4">
           <div className="flex flex-wrap items-center gap-2">
             <MarketplaceTag marketplace={market} />
+            {context?.type && <TypeTag type={context.type} />}
+            {context?.account && <span className="text-xs font-medium text-slate-500">{context.account}{context.catalogue ? ` · ${context.catalogue}` : ''}</span>}
             <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ${SCORE(audit.score)}`}>{audit.score}/100 · {audit.grade}</span>
             <span className="text-xs font-medium text-slate-500">{audit.specs.filled} of {audit.specs.total} details filled</span>
           </div>

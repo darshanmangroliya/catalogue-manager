@@ -19,7 +19,7 @@ const fromLines = (text) => text.split('\n').join(SEP)
  * Search Keywords / Other Details saved on the category get a box here, so they can be written for this design.
  *   onFill({ header: value }, fromButton) sets the values on the design.
  */
-export default function FlipkartListingCheck({ template, category, design, price, mrp, imageSlots, onFill }) {
+export default function FlipkartListingCheck({ template, category, design, price, mrp, imageSlots, onFill, context }) {
   const imageSizes = useImageSizes(design?.colours?.flatMap((c) => c.images || []))
   const audit = useMemo(() => auditDesign({ template, category, design, price, mrp, imageSlots, imageSizes }), [template, category, design, price, mrp, imageSlots, imageSizes])
   const fill = useMemo(() => autoFill({ template, category, design }), [template, category, design])
@@ -37,7 +37,7 @@ export default function FlipkartListingCheck({ template, category, design, price
     cols.keyFeatures && { column: cols.keyFeatures, hint: '3 features, one per line', example: 'Soft art silk fabric' },
   ].filter((b) => b && b.column.source !== 'row')
   return (
-    <ListingCheckBox marketplace="Flipkart" audit={audit} fill={fill} onFill={onFill}
+    <ListingCheckBox context={context} marketplace="Flipkart" audit={audit} fill={fill} onFill={onFill}
       stats={audit.details?.total ? `${audit.details.filled} of ${audit.details.total} details filled` : ''}
       scoreTitle="Worked out from the Flipkart listing audit guide: filled details, description, keywords, key features, photos and their size, and price"
       note="Flipkart writes the title itself from these details, so filling every detail matters. Always read what “Fill empty details” wrote and correct anything that isn't true for this saree.">
