@@ -13,7 +13,7 @@ import { draftAsMeeshoPage } from '../utils/meeshoLiveAudit.js'
  * "Compare with competitors" against 2 or 3 saved Meesho product pages.
  *   onFill({ header: value }, fromButton) sets values on the design; onName(name) sets the product name.
  */
-export default function MeeshoListingCheck({ template, category, design, imageSlots, onFill, onName }) {
+export default function MeeshoListingCheck({ template, category, design, imageSlots, onFill, onName, context }) {
   const audit = useMemo(() => auditMeesho({ template, category, design, imageSlots }), [template, category, design, imageSlots])
   const fill = useMemo(() => autoFillMeesho({ template, category, design }), [template, category, design])
   const [comparing, setComparing] = useState(false)
@@ -24,7 +24,7 @@ export default function MeeshoListingCheck({ template, category, design, imageSl
   const suggested = audit.suggestedName
   const same = suggested && suggested.toLowerCase() === String(design.productName || '').trim().toLowerCase()
   return (
-    <ListingCheckBox marketplace="Meesho" audit={audit} fill={fill} onFill={onFill}
+    <ListingCheckBox context={context} marketplace="Meesho" audit={audit} fill={fill} onFill={onFill}
       scoreTitle="Worked out from the Meesho saree growth playbook: product name, details, description, photos, price and weight"
       note="Only true words: don't write “pure silk”, “handloom” or a regional weave unless it is one. Photos, colour accuracy, returns and dispatch speed can't be checked here: see the 1-minute check below and your Supplier Panel.">
       {suggested && !same && (

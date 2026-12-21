@@ -88,6 +88,7 @@ The same seller ID can't be added twice on one marketplace (case-insensitive che
 | `catalogueimages` | One processed photo: position (0 = main), file paths, size, width/height, `sha256` (exact copy) and `phash` (looks the same) | `{catalogue, sha256}` unique (same photo can't be added twice), `{catalogue, position}`, `phash`, `sha256` |
 | `photofingerprints` | What a photo link looks like, for the New Catalogue "same main photo" check: `url`, `phash` (shapes) and `colour` (4 × 4 colour grid). Saved when the app uploads a photo, or once from a typed-in link | `url` unique |
 | `accountcatalogues` | One record per catalogue per seller account: seller SKU, marketplace listing ID, listing status, source (app / imported) | `{account, catalogue}` unique, `{account, sellerSkuKey}` unique (case-insensitive), `{account, listingId}` unique when set. The same product can be in many accounts but never twice in one |
+| `cataloguedrafts` | New Catalogue wizard saved with *Save as draft*: `name`, `state` (marketplaces, account ids, New/Existing per marketplace, existing catalogue id, category, templates, designs with photo links), `summary` for the list. Added for the wizard; no other collection changed. Account ids are checked again when a draft is opened | `updatedAt` |
 | `counters` | Running numbers for the readable codes (atomic, so two saves never get the same number) | |
 
 `accountcatalogues` is written when you import or add existing listings and when you confirm a possible duplicate (Phase 4), and by uploads (Phase 5).
@@ -202,6 +203,8 @@ All responses are JSON. Errors are always `{ "error": { "message": "...", "field
 | POST | `/api/catalogue-builder/batches/:id/qc-result?dryRun=true` | ✓ | multipart `file`: the seller panel's QC result file. Preview, or save: live → Uploaded (+ FSN), refused → Rejected with reason |
 | PATCH | `/api/catalogue-builder/batches/:id/rows` | ✓ | `{ sku, productName, price, mrp, images, extra }`: fix one saree (not live; SKU fixed; main photo not another saree's) |
 | POST | `/api/catalogue-builder/batches/:id/retry` | ✓ | `{ acceptWarnings?, fill? }`: refused sarees into a new file (or the same file made again when all were refused) |
+| GET / POST | `/api/catalogue-drafts` | ✓ | New Catalogue drafts: list (newest first, without contents) / save a new one `{ name, state, summary }` (up to 50, 512 KB each) |
+| GET / PUT / DELETE | `/api/catalogue-drafts/:id` | ✓ | Open (with `state`) / save the same draft again / delete |
 | POST | `/api/duplicates/check` | ✓ | `{ catalogueIds, accountIds }`, optional header `Idempotency-Key` → saved run with a result per catalogue × account |
 | GET | `/api/duplicates/checks/:id` | ✓ | A saved run (kept 30 days) |
 | GET | `/api/listings?account=&catalogue=&q=&linked=yes\|no&source=&status=&page=&limit=` | ✓ | Existing listings |
@@ -254,7 +257,7 @@ from the first. `npm run setup:shared` updates `MONGODB_URI` / `UPLOADS_DIR` (af
 | Where | What | How |
 |---|---|---|
 | `frontend/test/*.test.js` | Logic used by the screens: designs and colours, platform fields, listing checks, Flipkart fees | Node's own test runner (`npm run test:logic -w frontend`) |
-| `frontend/test/ui/*.test.jsx` | The main screens as a person uses them: Login (first run, sign in, wrong password, backend offline), Dashboard (cards, filters, panels), New Catalogue (accounts, category, Save, draft kept, SKU clash), Upload History (upload, QC result, fix, retry, undo), Bulk Upload (all steps, blocked uploads) and Seller Accounts (add, edit, switch off, delete, API keys) | Vitest with jsdom and Testing Library. Every call to the backend is replaced by test data in `test/ui/setup.js`, so no backend or database is needed (`npm run test:screens -w frontend`, or `test:watch` while working) |
+| `frontend/test/ui/*.test.jsx` | The main screens as a person uses them: Login (first run, sign in, wrong password, backend offline), Dashboard (cards, filters, panels), New Catalogue wizard (steps lock until complete, New/Existing per marketplace, review and generate, Save as draft, browser copy kept, SKU clash), Upload History (upload, QC result, fix, retry, undo), Bulk Upload (all steps, blocked uploads) and Seller Accounts (add, edit, switch off, delete, API keys) | Vitest with jsdom and Testing Library. Every call to the backend is replaced by test data in `test/ui/setup.js`, so no backend or database is needed (`npm run test:screens -w frontend`, or `test:watch` while working) |
 | `backend/test/*.test.js` | Every API route, the duplicate engine, template reading and writing, QC result files, images, middleware and scripts | Node's test runner with supertest, against a temporary in-memory MongoDB (`npm test -w backend`) |
 
 A new screen gets a file in `frontend/test/ui/` that starts the whole app with `renderApp('/its-path', { accounts })` from `test/ui/render.jsx` and says what each backend call returns.
