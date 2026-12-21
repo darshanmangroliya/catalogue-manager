@@ -318,7 +318,7 @@ export function auditMeeshoLive(page, { template } = {}) {
   // Product details.
   const counted = template
     ? template.columns.filter((c) => !c.hidden && !c.rowField && c.source !== 'account' && !isDescriptionField(c.header) && (c.recommended || c.options?.length)
-      && !/^(gst|hsn|country of origin|variation|brand name)/i.test(str(c.header))).map((c) => c.header)
+      && !/^(gst|hsn|country of origin|variation|brand|group id|generic name|net quantity|net weight)/i.test(str(c.header))).map((c) => c.header)
     : MEESHO_DETAILS
   const emptySpecs = counted.filter((h) => !get(h))
   const specs = { filled: counted.length - emptySpecs.length, total: counted.length, empty: emptySpecs }

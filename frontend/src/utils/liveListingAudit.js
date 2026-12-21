@@ -341,7 +341,7 @@ export function auditText(page, audit) {
 // ------------------------------------------------------------------------------------------------------------------
 // Competitor analysis (Step 2 of the guide)
 
-const STOP = new Set(['saree', 'sarees', 'sari', 'with', 'and', 'for', 'women', 'woman', 'the', 'of', 'in', 'a', 'an', 'to', 'by', 'blouse', 'piece', 'pack', 'free', 'size', 'women\'s', 'womens', 'ladies', 'girls', 'new', 'latest', 'stylish', 'included', 'ideal', 'perfect', 'beautiful', 'lovely', 'rich', 'pure', 'comes', 'made', 'look', 'looks', 'very', 'best', 'quality', 'premium', 'fabric', 'design', 'soft']) // 'pure' and 'premium' are claims, not keywords
+const STOP = new Set(['saree', 'sarees', 'sari', 'with', 'and', 'for', 'women', 'woman', 'the', 'of', 'in', 'a', 'an', 'to', 'by', 'blouse', 'piece', 'pack', 'free', 'size', 'women\'s', 'womens', 'ladies', 'girls', 'new', 'latest', 'stylish', 'included', 'ideal', 'perfect', 'beautiful', 'lovely', 'rich', 'pure', 'comes', 'made', 'look', 'looks', 'very', 'best', 'quality', 'premium', 'fabric', 'design', 'soft', 'style', 'wear']) // 'pure' and 'premium' are claims, not keywords
 const words = (t) => lower(t).replace(/[^a-z ]/g, ' ').split(/\s+/).filter((w) => w.length > 2 && !STOP.has(w))
 
 // What buyers complain about in saree reviews, by the words they use.
@@ -368,7 +368,7 @@ export function painPoints(pages, { maxStars = 3 } = {}) {
   return found
 }
 
-const labelOf = (p, k) => p.brand || words(p.title)[0]?.replace(/^./, (c) => c.toUpperCase()) || `Competitor ${k + 1}`
+const labelOf = (p, k) => p.brand || (p.market === 'Meesho' && p.seller) || words(p.title)[0]?.replace(/^./, (c) => c.toUpperCase()) || `Competitor ${k + 1}`
 
 /**
  * Compares your page with 2 or 3 competitors' pages (all read by readFlipkartPage, or readMeeshoPage with
@@ -415,8 +415,8 @@ export function compareCompetitors(mine, competitors, { template, mineName = 'Yo
     if (better(c.discount, mine.discount)) strengths.push(`bigger discount (${c.discount}% off)`)
     if (c.sold) strengths.push(c.sold)
     if (c.rating !== null && c.rating < 3.8) weaknesses.push(`low rating (${c.rating})`)
-    if (!c.description || c.description.length < 250) weaknesses.push('short or no description')
-    if ((c.highlights || []).length < 3) weaknesses.push('few highlights')
+    if (!c.description || c.description.length < (meesho ? 150 : 250)) weaknesses.push('short or no description')
+    if (!meesho && (c.highlights || []).length < 3) weaknesses.push('few highlights')
     if (c.images && c.images < 4) weaknesses.push(`only ${c.images} photos`)
     if (c.price !== null && mine.price !== null && c.price > mine.price) weaknesses.push(`dearer (₹${c.price.toLocaleString('en-IN')})`)
     if (c.unavailable) weaknesses.push('sold out')
@@ -448,7 +448,7 @@ export function compareCompetitors(mine, competitors, { template, mineName = 'Yo
   if (mine.price !== null && prices.length) {
     const avg = Math.round(prices.reduce((a, b) => a + b, 0) / prices.length)
     const diff = Math.round(((mine.price - avg) / avg) * 100)
-    if (diff > 15) pricing.push(`Your price (₹${mine.price.toLocaleString('en-IN')}) is ${diff}% above the competitors' average (₹${avg.toLocaleString('en-IN')}). Bring it closer, or show why it is worth more (fabric, work, blouse) in the title, highlights and photos.`)
+    if (diff > 15) pricing.push(`Your price (₹${mine.price.toLocaleString('en-IN')}) is ${diff}% above the competitors' average (₹${avg.toLocaleString('en-IN')}). Bring it closer, or show why it is worth more (fabric, work, blouse) in the ${meesho ? 'product name, description' : 'title, highlights'} and photos.`)
     else if (diff < -15) pricing.push(`Your price (₹${mine.price.toLocaleString('en-IN')}) is ${-diff}% below the competitors' average (₹${avg.toLocaleString('en-IN')}). There may be room to raise it a little once the listing has ratings.`)
     else pricing.push(`Your price (₹${mine.price.toLocaleString('en-IN')}) is close to the competitors' average (₹${avg.toLocaleString('en-IN')}).`)
   }
