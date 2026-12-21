@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { UploadCloud, Users, X } from 'lucide-react'
 import { readFlipkartHtml } from '../utils/liveListingAudit.js'
+import { isMeeshoHtml, readMeeshoHtml } from '../utils/meeshoLiveAudit.js'
 
 export const MAX_COMPETITORS = 3
 
@@ -13,12 +14,14 @@ export function Section({ n, title, children }) {
   )
 }
 
-/** Reads a saved Flipkart product page file, or throws an error that says what to do. */
-export async function readPage(f) {
+/** Reads a saved Flipkart or Meesho product page file, or throws an error that says what to do. */
+export async function readPage(f, market = 'Flipkart') {
   const html = await f.text()
   if (!/<html|<body|<h1/i.test(html)) throw new Error(`${f.name} is not a saved web page. Save the product page as “Webpage, HTML only” and pick that file.`)
-  const read = readFlipkartHtml(html)
-  if (!read.title && !Object.keys(read.specs).length && read.price === null) throw new Error(`No Flipkart product could be read from ${f.name}. Open the product page itself on flipkart.com (not search results) and save it again.`)
+  const meesho = market === 'Meesho'
+  if (meesho && !isMeeshoHtml(html) && /flipkart/i.test(html.slice(0, 200000))) throw new Error(`${f.name} is a Flipkart page. Pick a page saved from meesho.com here.`)
+  const read = meesho ? readMeeshoHtml(html) : readFlipkartHtml(html)
+  if (!read.title && !Object.keys(read.specs).length && read.price === null) throw new Error(`No ${market} product could be read from ${f.name}. Open the product page itself on ${meesho ? 'meesho.com' : 'flipkart.com'} (not search results) and save it again.`)
   return read
 }
 
@@ -26,7 +29,7 @@ export async function readPage(f) {
  * Picks 2 or 3 saved competitor product pages (Step 2 of the Flipkart Listing Audit guide).
  *   rivals: [{ file, page }], onChange(next rivals), hint: how to save the pages.
  */
-export function CompetitorPicker({ rivals, onChange, hint = 'Save each product page the same way and pick the files here.' }) {
+export function CompetitorPicker({ rivals, onChange, market = 'Flipkart', hint = 'Save each product page the same way and pick the files here.' }) {
   const [rivalError, setRivalError] = useState('')
   const rivalInput = useRef(null)
   const setRivals = (fn) => onChange(fn(rivals))
@@ -39,7 +42,7 @@ export function CompetitorPicker({ rivals, onChange, hint = 'Save each product p
     const added = []
     for (const f of list.slice(0, Math.max(0, room))) {
       try {
-        added.push({ file: f.name, page: await readPage(f) })
+        added.push({ file: f.name, page: await readPage(f, market) })
       } catch (e) {
         setRivalError(e.message || `${f.name} could not be read.`)
       }
@@ -50,7 +53,7 @@ export function CompetitorPicker({ rivals, onChange, hint = 'Save each product p
   return (
     <div className="mt-4 rounded-md border border-slate-200 bg-slate-50/60 p-3">
       <p className="flex items-center gap-1.5 text-sm font-semibold text-slate-800"><Users className="h-4 w-4" /> Compare with competitors <span className="font-normal text-slate-500">(optional, 2 or 3)</span></p>
-      <p className="mt-1 text-sm text-slate-600">Search your main keyword on Flipkart and pick 2 or 3 similar sarees on page 1 or 2, with good ratings and a price close to yours. {hint}</p>
+      <p className="mt-1 text-sm text-slate-600">Search your main keyword on {market} and pick 2 or 3 similar sarees on {market === 'Meesho' ? 'the first screens' : 'page 1 or 2'}, with good ratings and a price close to yours. {hint}</p>
       <div className="mt-2 flex flex-wrap items-center gap-2">
         <input ref={rivalInput} type="file" multiple accept=".html,.htm,text/html" className="hidden" aria-label="Saved competitor product pages" onChange={(e) => { pickRivals(e.target.files || []); e.target.value = '' }} />
         {rivals.length < MAX_COMPETITORS && <button type="button" className="btn-secondary" onClick={() => rivalInput.current?.click()}><UploadCloud className="h-4 w-4" /> Pick competitor pages</button>}
@@ -99,7 +102,7 @@ export function CompetitorReport({ cmp }) {
         </ul>
       </Section>
       <Section n="B" title="Keywords and details they use that you don't">
-        {cmp.missingKeywords.length ? <ul className="flex flex-wrap gap-1.5">{cmp.missingKeywords.map((k) => <li key={k} className="rounded bg-slate-100 px-2 py-0.5">{k}</li>)}</ul> : <p>No keywords from their titles or highlights are missing from yours.</p>}
+        {cmp.missingKeywords.length ? <ul className="flex flex-wrap gap-1.5">{cmp.missingKeywords.map((k) => <li key={k} className="rounded bg-slate-100 px-2 py-0.5">{k}</li>)}</ul> : <p>No keywords from their {cmp.market === 'Meesho' ? 'product names' : 'titles or highlights'} are missing from yours.</p>}
         {cmp.missingSpecs.length > 0 && <p className="mt-2">Details they fill and you don't: {cmp.missingSpecs.join(', ')}.</p>}
         {cmp.missingHighlights.length > 0 && (
           <>
@@ -113,7 +116,7 @@ export function CompetitorReport({ cmp }) {
           <ul className="list-disc space-y-1 pl-5">
             {cmp.painPoints.map((p) => <li key={p.name}><span className="font-medium">{p.name}</span>{p.quotes.length ? <span className="text-slate-500">: “{p.quotes[0]}”</span> : ''}</li>)}
           </ul>
-        ) : <p>No complaints found in the reviews on their pages. Flipkart only shows a few reviews on the product page.</p>}
+        ) : <p>No complaints found in the reviews on their pages. {cmp.market === 'Meesho' ? 'Meesho' : 'Flipkart'} only shows a few reviews on the product page.</p>}
       </Section>
       <Section n="D" title="Price">
         {cmp.pricing.length ? <ul className="list-disc pl-5">{cmp.pricing.map((p) => <li key={p}>{p}</li>)}</ul> : <p>Prices could not be compared.</p>}

@@ -187,7 +187,7 @@ export default function NewCatalogue() {
   const [templateIds, setTemplateIds] = useState(() => draft.templateIds || (draft.marketplace && draft.templateId ? { [draft.marketplace]: draft.templateId } : {}))
   const [accountFiles, setAccountFiles] = useState({}) // Flipkart: account id → its own template file name
   const [result, setResult] = useState(null) // { problems, duplicates } after a blocked save, by row
-  const [liveAudit, setLiveAudit] = useState(false) // Flipkart Listing Audit of a live listing is open
+  const [liveAudit, setLiveAudit] = useState('') // '' or the platform whose Listing Audit of a live listing is open
   const [saving, setSaving] = useState(false)
   const [uploadingKey, setUploadingKey] = useState(null)
   const [freshBusy, setFreshBusy] = useState(null) // account id, or 'Meesho', while its fresh template uploads
@@ -547,10 +547,16 @@ export default function NewCatalogue() {
   return (
     <div className="pb-24">
       <PageHeader title="New Catalogue" subtitle="Tick any Meesho and Flipkart accounts together, pick the category, then type each saree once. Every account gets its own file."
-        actions={<button type="button" className="btn-secondary" onClick={() => setLiveAudit(true)} title="Check a saree that is already live on Flipkart: why it sells little or ranks low, and what to fix">
-          <FileSearch className="h-4 w-4" /> Audit a live Flipkart listing
-        </button>} />
-      <LiveListingAudit open={liveAudit} onClose={() => setLiveAudit(false)} template={templateOf('Flipkart') || templates.find((t) => t.marketplace === 'Flipkart')}
+        actions={<>
+          <button type="button" className="btn-secondary" onClick={() => setLiveAudit('Meesho')} title="Check a saree that is already live on Meesho: why it gets few orders or ranks low, and what to fix">
+            <FileSearch className="h-4 w-4" /> Audit a live Meesho listing
+          </button>
+          <button type="button" className="btn-secondary" onClick={() => setLiveAudit('Flipkart')} title="Check a saree that is already live on Flipkart: why it sells little or ranks low, and what to fix">
+            <FileSearch className="h-4 w-4" /> Audit a live Flipkart listing
+          </button>
+        </>} />
+      <LiveListingAudit key={liveAudit || 'closed'} open={!!liveAudit} market={liveAudit || 'Flipkart'} onClose={() => setLiveAudit('')}
+        template={templateOf(liveAudit || 'Flipkart') || templates.find((t) => t.marketplace === (liveAudit || 'Flipkart'))}
         onCopied={(text) => toast(text, 'info')} />
 
       <ol>
