@@ -151,3 +151,31 @@ test('competitor analysis: side-by-side table, strengths, keywords and details t
   assert.ok(c.gaps.some((g) => /they have up to 7, you have 3/.test(g)))
   assert.match(competitorText(c), /Fill the gaps:\n1\. /)
 })
+
+test('a saree being typed can be compared with competitors: its details, price, photos and likely title', async () => {
+  const { draftAsPage, compareCompetitors } = await import('../src/utils/liveListingAudit.js')
+  const template = { id: 'fk', columns: [
+    { header: 'Seller SKU ID', source: 'row', rowField: 'sku' },
+    { header: 'Fabric', source: 'category', recommended: true, options: ['Art Silk'] },
+    { header: 'Type', source: 'category', recommended: true, options: ['Banarasi'] },
+    { header: 'Occasion', source: 'category', options: ['Wedding & Festive'] },
+    { header: 'Pattern', source: 'category', options: ['Woven'] },
+    { header: 'Color', source: 'row', options: ['Maroon'] },
+    { header: 'Description', source: 'row' },
+    { header: 'Other Details', source: 'row' },
+  ] }
+  const category = { presets: [{ template: 'fk', values: { Fabric: 'Art Silk', Type: 'Banarasi', Occasion: 'Wedding & Festive', Pattern: 'Woven' } }] }
+  const design = { extra: { 'Other Details': 'Zari border::Unstitched blouse' }, colours: [{ sku: 'A', images: ['1', '2'], extra: { Color: 'Maroon' } }] }
+  const d = draftAsPage({ template, category, design, price: '1499', mrp: '1999' })
+  assert.equal(d.title, 'Woven Wedding Art Silk Banarasi Saree (Maroon)')
+  assert.deepEqual(d.specs, { Fabric: 'Art Silk', Type: 'Banarasi', Occasion: 'Wedding & Festive', Pattern: 'Woven', Color: 'Maroon' })
+  assert.deepEqual(d.highlights, ['Zari border', 'Unstitched blouse'])
+  assert.equal(d.discount, 25)
+  assert.equal(d.images, 2)
+  assert.equal(d.ratings, null)
+  const rival = read(page({ title: 'Mimosa Kanjivaram Art Silk Saree', specs: { Fabric: 'Art Silk', 'Blouse Fabric': 'Art Silk' }, photos: 6, price: '<div>₹999</div><div>₹2,999</div><div>66% off</div>' }))
+  const c = compareCompetitors(d, [rival], { mineName: 'This saree' })
+  assert.equal(c.names[0], 'This saree')
+  assert.ok(c.missingKeywords.includes('kanjivaram'))
+  assert.ok(c.gaps.some((g) => /they have up to 6, you have 2/.test(g)))
+})

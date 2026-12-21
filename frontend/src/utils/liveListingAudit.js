@@ -6,7 +6,7 @@
 // Flipkart's page has no fixed markup (class names change often), so the page is read from what is steady: the
 // product's JSON-LD data, meta tags, the <h1> title, specification tables, and the page text ("1,234 Ratings &
 // 120 Reviews", "75% off"). What can't be found is reported as "Not found", never guessed.
-import { detailsOf, suggestKeywords } from './flipkartAudit.js'
+import { detailsOf, listingTextColumns, suggestKeywords, valueReader } from './flipkartAudit.js'
 import { isDescriptionField } from './designs.js'
 
 const SEP = '::'
@@ -373,10 +373,10 @@ const labelOf = (p, k) => p.brand || words(p.title)[0]?.replace(/^./, (c) => c.t
  * Returns { table, competitors: [{ name, strengths, weaknesses }], missingKeywords, missingSpecs, missingHighlights,
  *   painPoints, pricing: [text], gaps: [text] }.
  */
-export function compareCompetitors(mine, competitors, { template } = {}) {
+export function compareCompetitors(mine, competitors, { template, mineName = 'Your listing' } = {}) {
   const all = [mine, ...competitors]
   const specCount = (p) => Object.keys(p.specs || {}).length
-  const names = ['Your listing', ...competitors.map(labelOf)]
+  const names = [mineName, ...competitors.map(labelOf)]
   const fmt = {
     price: (p) => (p.price === null ? null : `₹${p.price.toLocaleString('en-IN')}`),
     mrp: (p) => (p.mrp === null ? null : `₹${p.mrp.toLocaleString('en-IN')}`),
@@ -477,4 +477,33 @@ export function competitorText(cmp) {
   if (cmp.painPoints.length) lines.push('Buyer complaints in their reviews:', ...cmp.painPoints.map((p) => `- ${p.name}${p.quotes.length ? `: “${p.quotes[0]}”` : ''}`))
   lines.push('Fill the gaps:', ...cmp.gaps.map((g, k) => `${k + 1}. ${g}`))
   return lines.join('\n')
+}
+
+/**
+ * A saree being typed on New Catalogue, shaped like a page read by readFlipkartPage, so it can be compared with
+ * competitors before it is listed. The title is the one Flipkart is likely to write from the details (Pattern,
+ * Occasion, Fabric, Type, Colour; the brand comes from the account). It has no ratings yet.
+ */
+export function draftAsPage({ template, category, design, price, mrp }) {
+  const colour = design?.colours?.[0] || { extra: {} }
+  const get = valueReader({ template, category, design, colour })
+  const d = detailsOf(get)
+  const cols = listingTextColumns(template)
+  const specs = {}
+  for (const c of template?.columns || []) {
+    if (c.hidden || c.rowField || c.source === 'account' || isDescriptionField(c.header) || [cols.keywords, cols.otherDetails, cols.keyFeatures].some((x) => x?.header === c.header)) continue
+    const v = get(c.header)
+    if (v) specs[c.header] = v
+  }
+  const title = [d.pattern[0], d.occasion[0]?.split(/\s*&\s*/)[0], d.fabric[0], d.type && lower(d.type) !== lower(d.fabric[0]) ? d.type : '', 'Saree'].filter(Boolean).join(' ') + (d.colour ? ` (${d.colour})` : '')
+  const p = num(price)
+  const m = num(mrp)
+  const descCol = template?.columns.find((c) => isDescriptionField(c.header) && !c.hidden)
+  return {
+    title, brand: '', price: p, mrp: m, discount: p !== null && m ? Math.round(((m - p) / m) * 100) : null,
+    rating: null, ratings: null, reviews: null, images: colour.images?.length || 0, specs,
+    highlights: cols.otherDetails ? get(cols.otherDetails.header).split(SEP).map(str).filter(Boolean) : [],
+    description: descCol ? get(descCol.header) : '', seller: '', sellerRating: null, unavailable: false, notDeliverable: false,
+    delivery: '', url: '', sold: '', reviewTexts: [], reviewSection: '',
+  }
 }

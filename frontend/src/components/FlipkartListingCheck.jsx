@@ -1,4 +1,8 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
+import { Users } from 'lucide-react'
+import Modal from './ui/Modal.jsx'
+import { CompetitorPicker, CompetitorReport } from './CompetitorCompare.jsx'
+import { compareCompetitors, draftAsPage } from '../utils/liveListingAudit.js'
 import ListingCheckBox from './ListingCheckBox.jsx'
 import useImageSizes from '../hooks/useImageSizes.js'
 import { auditDesign, autoFill, listingTextColumns, MAX_KEYWORDS } from '../utils/flipkartAudit.js'
@@ -19,6 +23,10 @@ export default function FlipkartListingCheck({ template, category, design, price
   const imageSizes = useImageSizes(design?.colours?.flatMap((c) => c.images || []))
   const audit = useMemo(() => auditDesign({ template, category, design, price, mrp, imageSlots, imageSizes }), [template, category, design, price, mrp, imageSlots, imageSizes])
   const fill = useMemo(() => autoFill({ template, category, design }), [template, category, design])
+  const [comparing, setComparing] = useState(false)
+  const [rivals, setRivals] = useState([]) // saved competitor pages: [{ file, page }]
+  const draft = useMemo(() => (comparing && template && design ? draftAsPage({ template, category, design, price, mrp }) : null), [comparing, template, category, design, price, mrp])
+  const cmp = useMemo(() => (draft && rivals.length ? compareCompetitors(draft, rivals.map((r) => r.page), { template, mineName: 'This saree' }) : null), [draft, rivals, template])
   if (!template) return null
   const cols = listingTextColumns(template)
   const categoryValues = category?.presets?.find((p) => p.template === template.id)?.values || {}
@@ -33,6 +41,22 @@ export default function FlipkartListingCheck({ template, category, design, price
       stats={audit.details?.total ? `${audit.details.filled} of ${audit.details.total} details filled` : ''}
       scoreTitle="Worked out from the Flipkart listing audit guide: filled details, description, keywords, key features, photos and their size, and price"
       note="Flipkart writes the title itself from these details, so filling every detail matters. Always read what “Fill empty details” wrote and correct anything that isn't true for this saree.">
+      <div className="mt-3">
+        <button type="button" className="btn-secondary px-3 py-1.5 text-sm" onClick={() => setComparing(true)}
+          title="Pick 2 or 3 saved Flipkart pages of similar sarees and see the keywords, details, photos and price they have that this saree doesn't">
+          <Users className="h-4 w-4" /> Compare with competitors{rivals.length ? ` (${rivals.length})` : ''}
+        </button>
+      </div>
+      <Modal open={comparing} onClose={() => setComparing(false)} size="xl" title="Compare this saree with competitors"
+        subtitle="Before you list it: what top-ranking similar sarees on Flipkart have that this one doesn't."
+        footer={<button type="button" className="btn-primary" onClick={() => setComparing(false)}>Close</button>}>
+        {draft && (
+          <p className="text-sm text-slate-600">Flipkart will likely title it <b>“{draft.title}”</b> after your brand. Ratings, reviews and units sold show only for the competitors, as this saree isn't live yet.</p>
+        )}
+        <CompetitorPicker rivals={rivals} onChange={setRivals}
+          hint="On flipkart.com, open each product page, right-click, choose Save as… and Webpage, HTML only, then pick the files here. They stay on this computer." />
+        {cmp && <CompetitorReport cmp={cmp} />}
+      </Modal>
       {boxes.length > 0 && (
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           {boxes.map(({ column, hint, example }) => {

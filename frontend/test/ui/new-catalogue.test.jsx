@@ -235,6 +235,34 @@ describe('New Catalogue', () => {
     expect(screen.queryByText('kanjivaram')).not.toBeInTheDocument()
   })
 
+  test('a new saree can be compared with competitor pages from its Flipkart listing check', async () => {
+    const flipkartTemplate = {
+      id: 'tf', marketplace: 'Flipkart', name: 'Flipkart Sarees', fileName: 'C_sari_FK_REQ1.xlsx', maxRows: 50,
+      columns: [
+        { header: 'Seller SKU ID', source: 'row', rowField: 'sku', options: [], maxLength: 64 },
+        { header: 'Your selling price (INR)', source: 'row', rowField: 'price', options: [] },
+        { header: 'MRP (INR)', source: 'row', rowField: 'mrp', options: [] },
+        { header: 'Image 1', source: 'row', rowField: 'image1', options: [] },
+        { header: 'Fabric', source: 'row', options: ['Art Silk', 'Cotton'], recommended: true },
+      ],
+    }
+    setup({ templates: [flipkartTemplate] })
+    await renderApp('/new-catalogue', { accounts: [account({ marketplace: 'Flipkart', storeName: 'Banaras House' })] })
+    await user().click(await screen.findByRole('button', { name: 'Silk sarees' }))
+    const design = screen.getByRole('article', { name: 'Design 1' })
+    await user().type(within(design).getAllByText('Selling price (₹)', { selector: 'label' })[0].parentElement.querySelector('input'), '1499')
+    await user().click(within(design).getByRole('button', { name: /Compare with competitors/ }))
+    const dialog = await screen.findByText('Compare this saree with competitors')
+    expect(dialog).toBeInTheDocument()
+    const rival = `<html><body><h1>Mimosa Kanjivaram Art Silk Saree</h1><div>₹999</div><div>₹2,999</div><div>66% off</div>
+      <table><tr><td>Fabric</td><td>Art Silk</td></tr><tr><td>Border Details</td><td>Zari</td></tr></table></body></html>`
+    await user().upload(screen.getByLabelText('Saved competitor product pages'), new File([rival], 'mimosa.html', { type: 'text/html' }))
+    expect(await screen.findByText('Competitor analysis')).toBeInTheDocument()
+    expect(screen.getByText('This saree')).toBeInTheDocument()
+    expect(screen.getByText('kanjivaram')).toBeInTheDocument()
+    expect(screen.getAllByText(/above the competitors' average/).length).toBeGreaterThan(0)
+  })
+
   test('Audit a live Flipkart listing refuses a file that is not a web page', async () => {
     setup()
     await renderApp('/new-catalogue', { accounts: [account({ marketplace: 'Meesho' })] })
