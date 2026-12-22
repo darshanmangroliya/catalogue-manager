@@ -1,0 +1,38 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { changedPart, openItems, splitSarees, toPlan } from '../src/utils/qcFix.js'
+
+const ask = { row: 6, kind: 'ask', details: { Description: 'Care: wash' }, asks: [{ header: 'Description', value: 'Care: wash', mustChange: true, avoid: ['Care'] }] }
+const answer = (values, more = {}) => ({ values, confirmed: false, skip: false, ...more })
+
+test('an answer counts only when it changes the value and drops the refused word', () => {
+  assert.deepEqual(openItems(ask), ['Description'])
+  assert.deepEqual(openItems(ask, answer({ Description: 'care: cold wash' })), ['Description'])
+  assert.deepEqual(openItems(ask, answer({ Description: 'Cold wash' })), [])
+})
+
+test('an unknown reason needs a tick or a correction', () => {
+  const s = { row: 7, kind: 'confirm', asks: [], confirm: 'Sorted', details: { Stock: '5' } }
+  assert.deepEqual(openItems(s), ['confirm'])
+  assert.deepEqual(openItems(s, answer({ Stock: '5' })), ['confirm'])
+  assert.deepEqual(openItems(s, answer({ Stock: '6' })), [])
+  assert.deepEqual(openItems(s, answer({}, { confirmed: true })), [])
+})
+
+test('duplicates are never sent, whatever was typed', () => {
+  const dup = { row: 5, kind: 'duplicate', asks: [] }
+  const ready = { row: 8, kind: 'ready', asks: [] }
+  const groups = splitSarees([dup, ask, ready], { 5: answer({ Color: 'Red' }, { confirmed: true }), 8: answer({}) })
+  assert.deepEqual([groups.duplicates, groups.waiting, groups.send].map((g) => g.map((s) => s.row)), [[5], [6], [8]])
+  assert.deepEqual(splitSarees([ready], { 8: answer({}, { skip: true }) }).skipped, [ready])
+  assert.deepEqual(toPlan([ready]), [{ row: 8, values: {}, confirmed: false }])
+})
+
+test('a long text shows only the part that changes', () => {
+  const text = (w) => `${'Soft saree with a border. '.repeat(8)}${w}: cold water wash only. ${'Pair it with jewellery. '.repeat(8)}`
+  const { from, to } = changedPart(text('Care'), text('Washing'))
+  assert.match(from, /^….*Care: cold.*…$/)
+  assert.match(to, /^….*Washing: cold.*…$/)
+  assert.ok(to.length < 90)
+  assert.deepEqual(changedPart('', '38'), { from: '', to: '38' })
+})

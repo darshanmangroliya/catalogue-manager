@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
   LayoutDashboard, Store, Package, UploadCloud, ScanSearch, History, Settings,
-  Menu, X, Bell, LogOut, ChevronDown, Search, ListChecks, Tags, FilePlus2, FileSpreadsheet, Undo2,
+  Menu, X, Bell, LogOut, ChevronDown, Search, ListChecks, Tags, FilePlus2, FileSpreadsheet, Undo2, FileWarning,
 } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
@@ -28,6 +28,7 @@ const nav = [
       { to: '/bulk-upload', label: 'Bulk Upload', icon: UploadCloud },
       { to: '/duplicates', label: 'Duplicate Check', icon: ScanSearch },
       { to: '/history', label: 'Upload History', icon: History },
+      { to: '/failed-qc', label: 'Failed QC', icon: FileWarning },
     ],
   },
   { section: 'System', items: [{ to: '/settings', label: 'Settings', icon: Settings }] },
