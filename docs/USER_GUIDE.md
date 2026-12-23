@@ -695,7 +695,7 @@ Sidebar: **Marketplaces → Failed QC**. Use this page for any refused file, of 
 1. On the seller panel, download the result file of the upload that failed.
 2. On Failed QC, press **Choose files** (or drop the files). You can add files of several accounts together; each gets its own card.
 3. Check the account on the card. A Flipkart file says itself which account it belongs to. A Meesho file is matched by the brand and address in it, so change the account if it is wrong.
-4. Read the reason under each saree. **Ready to fix** needs nothing from you; **Needs your answer** asks for the detail only you know; **Already listed** can't be sent again.
+4. Read the reason under each saree. **Ready to fix** needs nothing from you; **Needs your answer** asks for the detail only you know; **Already listed** can't be sent again. If nothing in the file can be corrected, a green **Nothing to fix** message at the top of the card says why, and there is no Fix button.
 5. For Flipkart, add a freshly downloaded template if the card asks for one. Flipkart takes each downloaded template only once.
 6. Press **Fix**. The corrected file downloads, made for that same account, with only the sarees that can be sent again.
 7. Upload it on the seller panel, signed in to the account named on the card.

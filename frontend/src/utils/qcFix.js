@@ -30,6 +30,21 @@ export function splitSarees(sarees, answers = {}) {
   return out
 }
 
+/** The message for a file that has nothing to fix: { title, text }. Null when at least one saree can be corrected. */
+export function nothingToFix({ sarees, counts }) {
+  if (!sarees.length) {
+    return counts.waiting
+      ? { title: 'Nothing to fix yet', text: 'No saree in this file is refused so far. Some are still waiting for a result, so download the file again after QC.' }
+      : { title: 'Nothing to fix', text: 'No saree in this file was refused.' }
+  }
+  if (sarees.some((s) => s.kind !== 'duplicate')) return null
+  const one = sarees.length === 1
+  return {
+    title: `Nothing to fix: ${one ? 'the refused saree is' : `all ${sarees.length} refused sarees are`} already listed on this account`,
+    text: `You don't need to upload ${one ? 'it' : 'them'} again, so there is no Fix button. To use the new photo, price or stock, update the live ${one ? 'listing' : 'listings'} shown below.`,
+  }
+}
+
 export const toPlan = (sarees, answers = {}) =>
   sarees.map((s) => ({ row: s.row, values: answers[s.row]?.values || {}, confirmed: Boolean(answers[s.row]?.confirmed) }))
 

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Download, ExternalLink, Wrench, X } from 'lucide-react'
+import { CircleCheck, Download, ExternalLink, Wrench, X } from 'lucide-react'
 import MarketplaceTag from '../ui/MarketplaceTag.jsx'
 import Select from '../ui/Select.jsx'
 import Spinner from '../ui/Spinner.jsx'
@@ -12,7 +12,7 @@ import { useToast } from '../../context/ToastContext.jsx'
 import { qcFixApi } from '../../api/qcFix.js'
 import { templatesApi } from '../../api/templates.js'
 import { apiError } from '../../api/client.js'
-import { emptyAnswer, splitSarees, toBlob, toPlan } from '../../utils/qcFix.js'
+import { emptyAnswer, nothingToFix, splitSarees, toBlob, toPlan } from '../../utils/qcFix.js'
 
 const sarees = (n) => `${n} saree${n === 1 ? '' : 's'}`
 
@@ -92,6 +92,7 @@ export default function FailedFile({ file, onRemove }) {
   const panel = SELLER_PANELS[market]
   const choices = accounts.filter((a) => a.marketplace === market)
   const canSend = groups && groups.send.length + groups.waiting.length > 0
+  const nothing = data?.template && data.account && !done ? nothingToFix(data) : null
   const tracked = data?.sarees.some((s) => s.madeIn)
 
   return (
@@ -114,6 +115,16 @@ export default function FailedFile({ file, onRemove }) {
         {busy === 'read' && <p className="flex items-center gap-2 text-sm text-slate-500"><Spinner className="h-4 w-4" /> Finding out why each saree was refused…</p>}
         {error && <p role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
 
+        {nothing && (
+          <div role="status" className="mb-4 flex gap-3 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-green-900">
+            <CircleCheck className="mt-0.5 h-5 w-5 shrink-0 text-green-600" />
+            <div>
+              <p className="font-semibold">{nothing.title}</p>
+              <p className="mt-0.5 text-sm">{nothing.text}</p>
+            </div>
+          </div>
+        )}
+
         {data && !done && !data.account?.sure && (
           <div className="mb-4 max-w-md">
             <label className="label" htmlFor={`account-${file.name}`}>Seller account</label>
@@ -127,7 +138,6 @@ export default function FailedFile({ file, onRemove }) {
 
         {done ? <Done data={data} done={done} panel={panel} /> : data?.template && data.account && (
           <>
-            {data.sarees.length === 0 && <p className="text-sm text-slate-700">No saree in this file was refused.</p>}
             <ul className="divide-y divide-slate-200">
               {data.sarees.map((s) => (
                 <RefusedSaree key={s.row} saree={s} marketplace={market} panel={panel} columns={data.columns} answer={answers[s.row] || emptyAnswer()}

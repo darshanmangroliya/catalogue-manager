@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { changedPart, openItems, splitSarees, toPlan } from '../src/utils/qcFix.js'
+import { changedPart, nothingToFix, openItems, splitSarees, toPlan } from '../src/utils/qcFix.js'
 
 const ask = { row: 6, kind: 'ask', details: { Description: 'Care: wash' }, asks: [{ header: 'Description', value: 'Care: wash', mustChange: true, avoid: ['Care'] }] }
 const answer = (values, more = {}) => ({ values, confirmed: false, skip: false, ...more })
@@ -26,6 +26,16 @@ test('duplicates are never sent, whatever was typed', () => {
   assert.deepEqual([groups.duplicates, groups.waiting, groups.send].map((g) => g.map((s) => s.row)), [[5], [6], [8]])
   assert.deepEqual(splitSarees([ready], { 8: answer({}, { skip: true }) }).skipped, [ready])
   assert.deepEqual(toPlan([ready]), [{ row: 8, values: {}, confirmed: false }])
+})
+
+test('a file with nothing to fix says so, and only then', () => {
+  const dup = { row: 5, kind: 'duplicate', asks: [] }
+  const file = (sarees, waiting = 0) => ({ sarees, counts: { waiting } })
+  assert.match(nothingToFix(file([dup, dup])).title, /all 2 refused sarees are already listed/)
+  assert.match(nothingToFix(file([dup])).title, /the refused saree is already listed/)
+  assert.equal(nothingToFix(file([])).title, 'Nothing to fix')
+  assert.equal(nothingToFix(file([], 3)).title, 'Nothing to fix yet')
+  assert.equal(nothingToFix(file([dup, ask])), null)
 })
 
 test('a long text shows only the part that changes', () => {
