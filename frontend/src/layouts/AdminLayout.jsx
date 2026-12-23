@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
   LayoutDashboard, Store, Package, UploadCloud, ScanSearch, History, Settings,
-  Menu, X, Bell, LogOut, ChevronDown, Search, ListChecks, Tags, FilePlus2, FileSpreadsheet, Undo2,
+  Menu, X, Bell, LogOut, ChevronDown, Search, ListChecks, Tags, FilePlus2, FileSpreadsheet, Undo2, PlugZap,
 } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
@@ -30,6 +30,7 @@ const nav = [
       { to: '/history', label: 'Upload History', icon: History },
     ],
   },
+  { section: 'Flipkart API', items: [{ to: '/flipkart-api', label: 'API Dashboard', icon: PlugZap }] },
   { section: 'System', items: [{ to: '/settings', label: 'Settings', icon: Settings }] },
 ]
 
