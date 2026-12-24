@@ -4,7 +4,8 @@ import { isDescriptionHeader } from './templateImport.service.js'
 // Works out, for each saree QC refused, why it was refused in plain words and what can honestly be done about it:
 //   changes  what Fix writes by itself (a value from your own saved settings, the right spelling of a listed value,
 //            a Meesho word swap, colours split into groups)
-//   asks     what only the seller knows (a price, a photo, the true fabric …)
+//   asks     what only the seller knows (a price, a photo, the true fabric …). mayKeep: the value in the file can be
+//            right already, because sellers also correct the result file in Excel before adding it here
 //   confirm  nothing to change in the file: something to sort out on the seller panel first
 //   duplicate  the saree is on the account already: it is left out. It is never reworded to get past that check.
 // The messages were taken from real Flipkart result files. Meesho's are matched by the same general wording.
@@ -154,7 +155,7 @@ export function planRow({ template, values, reason, configured = new Map(), word
   }
   const ask = (c, why, extra = {}) => {
     if (!c || asks.some((a) => a.header === c.header)) return
-    asks.push({ header: c.header, value: str(now[c.header]), options: c.options || [], multi: Boolean(c.multi), maxLength: c.maxLength || null, maxValues: c.maxValues || null, why, mustChange: false, image: /^image/.test(c.rowField || ''), long: isDescriptionHeader(c.header), ...extra })
+    asks.push({ header: c.header, value: str(now[c.header]), options: c.options || [], multi: Boolean(c.multi), maxLength: c.maxLength || null, maxValues: c.maxValues || null, why, mustChange: false, mayKeep: false, mayKeepWord: false, image: /^image/.test(c.rowField || ''), long: isDescriptionHeader(c.header), ...extra })
   }
   const add = (type, title, text, help) => issues.push({ type, title, text, help })
   const saved = (c) => {
@@ -178,7 +179,7 @@ export function planRow({ template, values, reason, configured = new Map(), word
         fsn: /\bFSN:\s*([A-Z0-9]{10,20})/i.exec(text)?.[1]?.toUpperCase() || null,
       }
       add(type, live.sku ? `Already listed on this account as ${live.sku}` : 'Already listed on this account', text,
-        `${marketplace} allows one listing per product, so a second one is refused whatever its SKU. Fix leaves it out of the new file. To use the new photo, price or stock, update the live listing.`)
+        `${marketplace} allows one listing per product, so a second one is refused. A new description, photo or SKU doesn't make it a new product. Change the live listing instead.`)
     } else if (type === 'group') {
       add(type, 'Two sarees of one colour share a Group ID', text, 'A Group ID may hold each colour once. Fix puts the repeated colours into groups of their own.')
     } else if (type === 'approval') {
@@ -192,28 +193,30 @@ export function planRow({ template, values, reason, configured = new Map(), word
       else confirm = `${marketplace} has approved the brand for this account now`
     } else if (type === 'words') {
       const said = [...text.matchAll(/([\p{L}\p{N}' &-]+?)\s*\((?:warning|error)\)\s*detected/giu)].map((m) => m[1].trim())
+      // "Aqua(Warning) … You can keep warning keywords except for brands / prohibited listings"
+      const warning = said.length > 0 && !/\(error\)\s*detected/i.test(text) && /can keep warning keywords/i.test(text)
       const targets = (fields.length ? fields : columns).filter((c) => isDescriptionHeader(c.header) || c.rowField === 'productName')
       let swapped = false
       for (const c of targets) {
         const to = marketplace === 'Meesho' ? replaceWords(str(now[c.header]), words.meesho || []) : str(now[c.header])
         if (to !== str(now[c.header])) { change(c.header, to, 'words replaced from Settings → Listing words'); swapped = true }
         const left = findWords(now[c.header], said)
-        if (left.length) ask(c, `Take out “${left.join('”, “')}”`, { mustChange: true, avoid: left })
+        if (left.length) ask(c, `Take out “${left.join('”, “')}”`, { mustChange: true, avoid: left, mayKeep: warning, mayKeepWord: warning })
       }
-      if (!swapped && !asks.length) targets.forEach((c) => ask(c, 'Take out the word it names', { mustChange: true }))
-      add(type, said.length ? `${marketplace} doesn't allow “${said.join('”, “')}”` : `${marketplace} doesn't allow a word in the text`, text, asks.length ? 'Rewrite the text without the word.' : 'Fix replaces the word.')
+      if (!swapped && !asks.length) targets.forEach((c) => ask(c, 'Take out the word it names', { mustChange: true, mayKeep: true }))
+      add(type, warning ? `${marketplace} gives a warning for the word “${said.join('”, “')}”` : said.length ? `${marketplace} doesn't allow “${said.join('”, “')}”` : `${marketplace} doesn't allow a word in the text`, text, !asks.length ? 'Fix replaces the word.' : warning ? `It is a warning, not an error. The sure way is another true word, such as a different name for the colour. ${marketplace} lets you keep the word if it isn't a brand or a prohibited item, but may show the warning again.` : 'Rewrite the text without the word.')
     } else if (type === 'missing') {
       const empty = fields.filter((c) => !str(now[c.header]))
       const need = empty.length ? empty : fields
       for (const c of need) {
         if (!str(now[c.header]) && saved(c)) change(c.header, saved(c), 'from your saved settings')
-        else ask(c, 'Compulsory', { mustChange: true })
+        else ask(c, 'Compulsory', { mustChange: true, mayKeep: Boolean(str(now[c.header])) })
       }
       add(type, need.length ? `${need.map((c) => c.header).join(', ')} ${need.length === 1 ? 'is' : 'are'} missing` : 'A compulsory detail is missing', text, 'Every compulsory detail needs a value.')
     } else if (type === 'image') {
       const targets = columns.filter((c) => /^image/.test(c.rowField || '') && (str(now[c.header]) || c.rowField === 'image1'))
       const named = targets.filter((c) => fields.includes(c))
-      for (const c of (named.length ? named : targets).slice(0, 1)) ask(c, 'Add a photo that meets the rule', { mustChange: true })
+      for (const c of (named.length ? named : targets).slice(0, 1)) ask(c, 'Add a photo that meets the rule', { mustChange: true, mayKeep: Boolean(str(now[c.header])) })
       add(type, 'The photo was refused', text, 'Upload a clean photo: no watermark, text or logo, sharp, and large enough.')
     } else if (type === 'price') {
       for (const f of ['price', 'mrp']) ask(columns.find((c) => c.rowField === f), 'Check the amount')
@@ -223,7 +226,7 @@ export function planRow({ template, values, reason, configured = new Map(), word
       for (const c of fields) {
         const right = listedValue(c, now[c.header])
         if (right && right !== str(now[c.header])) change(c.header, right, 'spelled as the template lists it')
-        else ask(c, c.options?.length ? 'Pick a value from the list' : 'Correct this value', { mustChange: true })
+        else ask(c, c.options?.length ? 'Pick a value from the list' : 'Correct this value', { mustChange: true, mayKeep: Boolean(right) })
       }
       add(type, `${fields.map((c) => c.header).join(', ')} ${fields.length === 1 ? "isn't" : "aren't"} accepted`, text, 'Give the true value in the form the template accepts.')
     } else {

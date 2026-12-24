@@ -12,7 +12,7 @@ import { useToast } from '../../context/ToastContext.jsx'
 import { qcFixApi } from '../../api/qcFix.js'
 import { templatesApi } from '../../api/templates.js'
 import { apiError } from '../../api/client.js'
-import { emptyAnswer, nothingToFix, splitSarees, toBlob, toPlan } from '../../utils/qcFix.js'
+import { emptyAnswer, nothingToFix, openItems, splitSarees, toBlob, toPlan } from '../../utils/qcFix.js'
 
 const sarees = (n) => `${n} saree${n === 1 ? '' : 's'}`
 
@@ -35,6 +35,7 @@ export default function FailedFile({ file, onRemove }) {
   const [answers, setAnswers] = useState({})
   const [problems, setProblems] = useState([])
   const [done, setDone] = useState(null)
+  const [full, setFull] = useState(true)
 
   const read = useCallback(async (accountId) => {
     setBusy('read'); setError(null)
@@ -74,10 +75,13 @@ export default function FailedFile({ file, onRemove }) {
   }
 
   const groups = data ? splitSarees(data.sarees, answers) : null
+  const rest = data?.rest || []
+  const withRest = full && rest.length > 0
+  const inFile = groups ? groups.send.length + (withRest ? rest.length : 0) : 0
   const fix = async () => {
     setBusy('fix'); setError(null); setProblems([])
     try {
-      const res = await qcFixApi.fix(file, data.account.id, toPlan(groups.send, answers))
+      const res = await qcFixApi.fix(file, data.account.id, toPlan(groups.send, answers), withRest)
       setDone(res)
       if (res.file) save(res.file)
     } catch (err) {
@@ -105,7 +109,7 @@ export default function FailedFile({ file, onRemove }) {
           </h2>
           <p className="mt-0.5 text-sm break-all text-slate-500">{file.name}</p>
           {data && <p className="mt-1 text-sm text-slate-700">
-            {sarees(data.counts.total)}: {data.counts.refused} refused{data.counts.live > 0 && `, ${data.counts.live} passed`}{data.counts.waiting > 0 && `, ${data.counts.waiting} without a result yet`}
+            {sarees(data.counts.total)}: {data.counts.refused} refused{data.counts.live > 0 && `, ${data.counts.live} passed`}{data.counts.waiting > 0 && (market === 'Meesho' ? `, ${data.counts.waiting} with no problem shown` : `, ${data.counts.waiting} without a result yet`)}
           </p>}
         </div>
         <button type="button" className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600" aria-label={`Close ${file.name}`} onClick={onRemove}><X className="h-5 w-5" /></button>
@@ -136,7 +140,7 @@ export default function FailedFile({ file, onRemove }) {
           <p className="text-sm text-slate-700">There is no {market} template in the app yet. Add it on <Link className="text-indigo-600 underline" to="/templates">Platform Templates</Link>, then add this file again.</p>
         )}
 
-        {done ? <Done data={data} done={done} panel={panel} /> : data?.template && data.account && (
+        {done ? <Done data={data} done={done} panel={panel} full={withRest} /> : data?.template && data.account && (
           <>
             <ul className="divide-y divide-slate-200">
               {data.sarees.map((s) => (
@@ -153,19 +157,34 @@ export default function FailedFile({ file, onRemove }) {
               </div>
             )}
 
+            {canSend && rest.length > 0 && (
+              <fieldset className="mt-4 rounded-lg border border-slate-200 p-3 text-sm text-slate-700">
+                <legend className="px-1 font-medium text-slate-900">What goes in the new file?</legend>
+                <label className="flex items-start gap-2"><input type="radio" className="mt-1 h-4 w-4" name={`full-${file.name}`} checked={full} onChange={() => setFull(true)} />
+                  <span><b className="font-medium">Full file:</b> the corrected sarees and the {rest.length} other{rest.length === 1 ? '' : 's'} with no problem.<br /><span className="text-slate-500">Cancel the old upload on {market} before you upload this one, or these sarees may be listed twice.</span></span></label>
+                <label className="mt-2 flex items-start gap-2"><input type="radio" className="mt-1 h-4 w-4" name={`full-${file.name}`} checked={!full} onChange={() => setFull(false)} />
+                  <span><b className="font-medium">Only the corrected sarees:</b> choose this when the others are live or in QC already.</span></label>
+              </fieldset>
+            )}
+
             {data.sarees.length > 0 && (
               <div className="mt-4 flex flex-col gap-3 border-t border-slate-200 pt-4 sm:flex-row sm:items-center sm:justify-between">
-                <p className="text-sm text-slate-600">
-                  {[
+                <div className="text-sm text-slate-600">
+                  <p>{[
                     groups.send.length && `${sarees(groups.send.length)} ready to send again`,
                     groups.waiting.length && `${groups.waiting.length} still need${groups.waiting.length === 1 ? 's' : ''} your answer`,
                     groups.duplicates.length && `${groups.duplicates.length} already listed, left out`,
                     groups.skipped.length && `${groups.skipped.length} left out by you`,
-                  ].filter(Boolean).join(' · ')}
-                </p>
+                  ].filter(Boolean).join(' · ')}</p>
+                  {groups.waiting.length > 0 && (
+                    <ul className="mt-1 list-disc pl-5 text-amber-800" aria-label="Still needed for Fix">
+                      {groups.waiting.map((s) => <li key={s.row}>{s.sku}: {openItems(s, answers[s.row]).map((h) => (h === 'confirm' ? 'tick the box' : `correct ${h}`)).join(', ')}</li>)}
+                    </ul>
+                  )}
+                </div>
                 {canSend ? (
                   <button type="button" className="btn-primary shrink-0" onClick={fix} disabled={Boolean(busy) || !groups.send.length || Boolean(data.template.problem)}>
-                    {busy === 'fix' ? <Spinner className="h-4 w-4 text-white" /> : <Wrench className="h-4 w-4" />} Fix {sarees(groups.send.length)}
+                    {busy === 'fix' ? <Spinner className="h-4 w-4 text-white" /> : <Wrench className="h-4 w-4" />} {withRest && groups.send.length ? `Fix and download all ${inFile}` : `Fix ${sarees(groups.send.length)}`}
                   </button>
                 ) : tracked ? (
                   <button type="button" className="btn-primary shrink-0" onClick={fix} disabled={Boolean(busy)}>
@@ -181,7 +200,7 @@ export default function FailedFile({ file, onRemove }) {
   )
 }
 
-function Done({ data, done, panel }) {
+function Done({ data, done, panel, full }) {
   const duplicates = done.leftOut.filter((x) => x.duplicate)
   const others = done.leftOut.filter((x) => !x.duplicate)
   return (
@@ -192,6 +211,7 @@ function Done({ data, done, panel }) {
           <ol className="list-decimal space-y-3 pl-5">
             <li><button type="button" className="btn-secondary px-2.5 py-1.5" onClick={() => save(done.file)}><Download className="h-4 w-4" /> Download again</button>
               {data.marketplace === 'Flipkart' && <p className="mt-1 text-xs text-slate-500">Keep the name <b className="break-all">{done.file.name}</b>. Flipkart takes it only under this name.</p>}</li>
+            {full && <li>Cancel the old upload on {data.marketplace}, so these sarees aren't listed twice.</li>}
             <li><a className="btn-secondary px-2.5 py-1.5" href={panel.url} target="_blank" rel="noreferrer"><ExternalLink className="h-4 w-4" /> Open {panel.name}</a>
               <p className="mt-1">Sign in to <b>{data.account.label}</b> and upload the file there.</p></li>
             <li>{done.batch

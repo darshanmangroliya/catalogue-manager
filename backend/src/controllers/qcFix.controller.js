@@ -7,7 +7,7 @@ import SellerAccount from '../models/SellerAccount.js'
 import { nextSequence } from '../models/Counter.js'
 import ApiError from '../utils/ApiError.js'
 import { fromMap, toMap } from '../utils/mapKeys.js'
-import { buildFile, valuesFor } from '../services/catalogueBuilder.service.js'
+import { buildFile, findWords, valuesFor } from '../services/catalogueBuilder.service.js'
 import { ownerOf, wrongAccountProblem } from '../services/flipkartTemplateOwner.service.js'
 import { readFailedFile, withoutSarees } from '../services/qcFile.service.js'
 import { asRowTemplate, planRow, problemsWith, splitReasons, toRow } from '../services/qcPlan.service.js'
@@ -113,6 +113,15 @@ function plansFor(ctx) {
   })
 }
 
+// Meesho takes or refuses a file as a whole: one flagged saree holds back the others, which come back without a
+// result. They go into the corrected file too, unless this app knows that they are live already.
+async function restOf(ctx) {
+  if (ctx.file.marketplace !== 'Meesho') return []
+  const rows = ctx.file.rows.filter((r) => !r.result)
+  const live = await AccountCatalogue.find({ account: ctx.account._id, status: 'Uploaded', sellerSkuKey: { $in: rows.map((r) => r.skuKey) } }).select('sellerSkuKey').lean()
+  return rows.filter((r) => !live.some((l) => l.sellerSkuKey === r.skuKey))
+}
+
 const photosOf = (template, values) => toRow(template, values).images
 
 // POST /api/qc-fix/analyse  (multipart: file, accountId?)  — why each saree was refused. Changes nothing.
@@ -126,9 +135,11 @@ export async function analyse(req, res) {
     account: ctx.account ? { id: String(ctx.account._id), label: ctx.account.label, storeName: ctx.account.storeName, how: ctx.how, sure: ctx.sure } : null,
     template: ctx.template ? { id: String(ctx.template._id), name: ctx.template.name, fileName: ctx.templateFileName, problem: ctx.templateProblem } : null,
     sarees: [],
+    rest: [], // the other sarees of the file that can go along
   }
   if (!ctx.account || !ctx.template) return res.json(out)
 
+  out.rest = (await restOf(ctx)).map((r) => r.sku)
   const plans = plansFor(ctx)
   // What this app knows about the live listings the duplicates match.
   const liveKeys = plans.map((p) => p.plan.live?.sku?.toUpperCase()).filter(Boolean)
@@ -160,12 +171,14 @@ export async function analyse(req, res) {
 }
 
 // POST /api/qc-fix/fix  (multipart: file, accountId, plan)
-// plan: { sarees: [{ row, values: { header: value }, confirmed }] }, the sarees to send again. Duplicates can't be.
+// plan: { sarees: [{ row, values: { header: value }, confirmed }], full }, the sarees to send again. Duplicates can't
+// be. full: the file's other sarees go along, unchanged (Meesho).
 // Saves the QC result on the files this app made, and returns the corrected file for the same account.
 export async function fix(req, res) {
   let wanted
+  let full = false
   try {
-    wanted = JSON.parse(req.body?.plan || '{}').sarees
+    ({ sarees: wanted, full = false } = JSON.parse(req.body?.plan || '{}'))
   } catch { /* reported below */ }
   if (!Array.isArray(wanted) || wanted.some((w) => !Number.isInteger(w?.row) || (w.values && typeof w.values !== 'object'))) throw ApiError.badRequest('The answers could not be read. Reload the page and try again.')
   const ctx = await prepare(req)
@@ -193,8 +206,8 @@ export async function fix(req, res) {
     }
     const changed = Object.keys({ ...values, ...row.values }).filter((h) => str(values[h]) !== str(row.values[h]))
     for (const a of plan.asks) {
-      if (a.mustChange && str(values[a.header]) === a.value) problem(`${a.header}: ${a.why}.`, a.header)
-      else if (a.avoid?.some((x) => str(values[a.header]).toLowerCase().includes(x.toLowerCase()))) problem(`${a.header}: ${a.why}.`, a.header)
+      if (a.mustChange && str(values[a.header]) === a.value && !(a.mayKeep && w.confirmed)) problem(`${a.header}: ${a.why}.`, a.header)
+      else if (!(a.mayKeepWord && w.confirmed) && findWords(values[a.header], a.avoid).length) problem(`${a.header}: ${a.why}.`, a.header)
     }
     if (plan.confirm && !w.confirmed && !changed.length) problem(`Tick “${plan.confirm}”, or correct a detail, before sending ${row.sku} again.`)
     for (const p of problemsWith(ctx.effective, values, ctx.words)) if (!problems.some((x) => x.row === row.row && x.header === p.header)) problem(p.message, p.header)
@@ -204,6 +217,13 @@ export async function fix(req, res) {
       if (clash) problem(clash, ctx.effective.columns.find((c) => c.rowField === 'image1')?.header)
     }
     chosen.push({ row, plan, values, changed })
+  }
+  if (full && chosen.length) {
+    for (const row of await restOf(ctx)) {
+      for (const p of problemsWith(ctx.effective, row.values, ctx.words)) problems.push({ row: row.row, sku: row.sku, header: p.header, message: `${row.sku}: ${p.message}` })
+      chosen.push({ row, plan: null, values: { ...row.values }, changed: [] })
+    }
+    chosen.sort((a, b) => a.row.row - b.row.row)
   }
   if (problems.length) return res.status(409).json({ error: { message: `Not made yet: ${problems[0].message}`, code: 'CHECK' }, problems })
   if (chosen.length && ctx.templateProblem) return res.status(409).json({ error: { message: ctx.templateProblem, code: 'FRESH_TEMPLATE' }, problems: [] })
@@ -257,6 +277,7 @@ async function record(ctx, chosen, rows, file, user) {
   if (!chosen.length || !chosen.every((c) => ctx.batchOf.has(c.row.skuKey)) || !ctx.category) return { batch: null, recorded }
 
   const keys = new Set(chosen.map((c) => c.row.skuKey))
+  const fixed = chosen.filter((c) => c.plan).length
   const newRows = chosen.map(({ row, changed, values }, i) => {
     const old = ctx.batchOf.get(row.skuKey).rows.find((r) => r.skuKey === row.skuKey)
     const extra = fromMap(old.extra)
@@ -282,13 +303,13 @@ async function record(ctx, chosen, rows, file, user) {
     file,
     createdBy: user._id,
     // A file whose sarees all moved here is gone from the list, so its history comes along.
-    events: [...emptied.flatMap(eventsOf).sort((a, b) => new Date(a.at) - new Date(b.at)), { at: new Date(), type: 'fixed', text: `${sareeCount(newRows.length)} refused at QC in ${sources.map((b) => b.batchCode).join(', ')}, corrected in this new file` }].slice(-50),
+    events: [...emptied.flatMap(eventsOf).sort((a, b) => new Date(a.at) - new Date(b.at)), { at: new Date(), type: 'fixed', text: `${sareeCount(fixed)} refused at QC in ${sources.map((b) => b.batchCode).join(', ')}, corrected in this new file${fixed < newRows.length ? `, with ${sareeCount(newRows.length - fixed)} that had no problem` : ''}` }].slice(-50),
   })
   for (const b of sources) {
     if (emptied.includes(b)) { await b.deleteOne(); continue }
     b.rows = b.rows.filter((r) => !keys.has(r.skuKey))
     b.rejected = (b.rejected || []).filter((x) => !keys.has(x.skuKey))
-    addEvent(b, 'retried', `${sareeCount(newRows.length)} corrected and moved to ${batchCode}`)
+    addEvent(b, 'retried', fixed < newRows.length ? `${sareeCount(newRows.length)} moved to ${batchCode}, ${fixed} of them corrected` : `${sareeCount(newRows.length)} corrected and moved to ${batchCode}`)
     await b.save()
   }
   await AccountCatalogue.updateMany({ account: ctx.account._id, source: 'app', sellerSkuKey: { $in: [...keys] }, status: { $in: ['Rejected', 'Processing'] } }, { $set: { status: 'Pending' } })

@@ -695,18 +695,19 @@ Sidebar: **Marketplaces → Failed QC**. Use this page for any refused file, of 
 1. On the seller panel, download the result file of the upload that failed.
 2. On Failed QC, press **Choose files** (or drop the files). You can add files of several accounts together; each gets its own card.
 3. Check the account on the card. A Flipkart file says itself which account it belongs to. A Meesho file is matched by the brand and address in it, so change the account if it is wrong.
-4. Read the reason under each saree. **Ready to fix** needs nothing from you; **Needs your answer** asks for the detail only you know; **Already listed** can't be sent again. If nothing in the file can be corrected, a green **Nothing to fix** message at the top of the card says why, and there is no Fix button.
+4. Read the reason under each saree. **Ready to fix** needs nothing from you; **Needs your answer** asks for the detail only you know; **Already listed** can't be sent again. If nothing in the file can be corrected, a green **Nothing to fix** message at the top of the card says why, and there is no Fix button. If you already corrected a detail in the Excel file, tick **I corrected this in the file already**.
 5. For Flipkart, add a freshly downloaded template if the card asks for one. Flipkart takes each downloaded template only once.
-6. Press **Fix**. The corrected file downloads, made for that same account, with only the sarees that can be sent again.
-7. Upload it on the seller panel, signed in to the account named on the card.
+6. For Meesho, choose what goes in the new file. **Full file** holds the corrected sarees and the others that had no problem: cancel the old upload on Meesho first, or they may be listed twice. **Only the corrected sarees** is for when the others are live or in QC already.
+7. Press **Fix**. The corrected file downloads, made for that same account. If the button is grey, the list beside it says what is still needed. Sarees that are already listed always stay out.
+8. Upload it on the seller panel, signed in to the account named on the card.
 
 | Reason | What Fix does |
 | --- | --- |
-| Already listed (matches an existing product of yours) | Leaves the saree out and shows the live SKU and FSN with the new photo, price and stock, so you can update the live listing. It never rewords a saree to get past this check. |
+| Already listed (matches an existing product of yours) | Leaves the saree out and shows the live SKU and FSN with the new photo, price and stock, so you can update the live listing. A new description, photo or SKU doesn't bring the Fix button back: press **Change the description**, copy the text and paste it into the live listing. It never rewords a saree to get past this check. |
 | A compulsory detail is missing (such as parcel size) | Fills it from your saved settings, or asks you. |
 | Grouping failed | Puts repeated colours into groups of their own. |
 | Not approved for the brand | Uses the brand saved for the account if the file had another one. Otherwise get the approval first, then tick the box. |
-| Refused word (Meesho) | Replaces it from Settings → Listing words, or asks you to rewrite the text. |
+| Refused word (Meesho) | Replaces it from Settings → Listing words, or asks you to rewrite the text. A word marked *Warning* may stay if it isn't a brand or a prohibited item: tick the box. |
 | Photo, price or a value not accepted | Asks for the right one. |
 | No error given ("0 errors found") | Sends the saree again: another saree of its colour group was refused. |
 | Anything else | Shows the marketplace's own words. Correct the detail, or sort it out on the panel and tick the box. |

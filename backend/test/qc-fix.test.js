@@ -225,8 +225,58 @@ test('Meesho: the account comes from the details in the file; the refused word i
   assert.equal(out.get(5).get('B')?.value ?? null, null)
   assert.equal([...out].filter(([r, c]) => r >= 5 && (c.get('AN') || c.get('AM'))?.value).length, 1)
   assert.equal(done.body.batch.account.id, m2.id)
+  // Text corrected in Excel first: nothing left to replace, so a tick is enough. "Carefully" isn't "Care".
+  const edited = await writeCells(failed, sheet, new Map([[5, new Map([[description, 'Soft saree. Wash carefully in cold water.']])]]))
+  const again = (await analyse(edited, 'result.xlsx', m2.id)).body.sarees[0]
+  assert.ok(again.asks.length && again.asks.every((x) => x.mayKeep))
+  assert.equal((await fix(edited, 'result.xlsx', m2.id, [{ row: 5 }])).status, 409)
+  const kept = await fix(edited, 'result.xlsx', m2.id, [{ row: 5, confirmed: true }])
+  assert.equal(kept.status, 200, JSON.stringify(kept.body))
+  assert.equal((await cellsOf(kept.body.file.base64, sheet)).get(5).get(description).value, 'Soft saree. Wash carefully in cold water.')
   // The other account's file is untouched.
   assert.equal((await listing(m1.id, rows[0].sku.toUpperCase())).status, 'Pending')
+})
+
+test('Meesho: a warned word, and the full file with the sarees that had no problem', async () => {
+  const acc = (await agent.post('/api/accounts').send({ marketplace: 'Meesho', storeName: 'Meesho One', sellerId: 'MS-1', email: 'm@example.com' })).body.account
+  const t = (await agent.post('/api/templates').attach('file', await meeshoTemplate(), 'Sarees.xlsx')).body.template
+  await agent.patch(`/api/templates/${t.id}`).send({ columns: Object.entries(meeshoOnceValues).map(([header, fixedValue]) => ({ header, fixedValue })) })
+  await agent.put(`/api/templates/${t.id}/accounts/${acc.id}`).send({ values: accountValues })
+  const cat = (await agent.get('/api/saree-categories')).body.categories.find((c) => c.name === 'Jamdani')
+  await agent.put(`/api/templates/${t.id}/categories/${cat.id}`).send({ values: categoryValues })
+  const made = await agent.post('/api/catalogue-builder/generate').send({ templateId: t.id, accountId: acc.id, categoryId: cat.id, rows: [saree(1, { Color: 'Blue' }), saree(2, { Color: 'Red' }), saree(3)] })
+  assert.equal(made.status, 201, JSON.stringify(made.body))
+  const sheet = 'Sarees-Fill this'
+  const file = (await agent.get(`/api/catalogue-builder/batches/${made.body.batch.id}/file`).buffer(true).parse(binary)).body
+  const col = (re) => t.columns.find((c) => re.test(c.header)).col
+  const [name, sku] = [col(/^product name$/i), col(/^sku id$/i)]
+  const AQUA = CARE.replace('Care', 'Aqua').replace('DESCRIPTION', 'NAME')
+  const failed = await writeCells(file, sheet, new Map([[6, new Map([['B', 'INVALID'], ['C', AQUA], [name, 'Saree Cream & Aqua Blue']])]]))
+  const a = (await analyse(failed, 'r.xlsx')).body
+  assert.equal(a.rest.length, 2)
+  assert.match(a.sarees[0].issues[0].title, /warning for the word “Aqua”/)
+  assert.deepEqual(a.sarees[0].asks.map((x) => [x.header, x.mayKeepWord]), [['Product Name', true]])
+  assert.equal((await fix(failed, 'r.xlsx', acc.id, [{ row: 6 }])).status, 409)
+
+  const names = async (res) => [...await cellsOf(res.body.file.base64, sheet)].filter(([r, c]) => r >= 5 && c.get(sku)?.value).map(([, c]) => c.get(name).value)
+  const before = [...(await readSheet(await openWorkbook(file), sheet)).rows].filter(([r]) => r >= 5 && r <= 7).map(([, c]) => c.get(name).value)
+  const send = (plan) => agent.post('/api/qc-fix/fix').attach('file', failed, 'r.xlsx').field('accountId', acc.id).field('plan', JSON.stringify(plan))
+  // Nothing corrected: no full file either.
+  assert.equal((await send({ sarees: [], full: true })).body.file, null)
+  const done = await send({ sarees: [{ row: 6, values: { 'Product Name': 'Saree Cream & Teal' } }], full: true })
+  assert.equal(done.status, 200, JSON.stringify(done.body))
+  assert.deepEqual(await names(done), [before[0], 'Saree Cream & Teal', before[2]])
+  assert.equal([...await cellsOf(done.body.file.base64, sheet)].filter(([r, c]) => r >= 5 && c.get('B')?.value).length, 0)
+  // The whole old file is replaced by the new one on Upload History.
+  const { batches } = (await agent.get('/api/catalogue-builder/uploads')).body
+  assert.deepEqual(batches.map((b) => [b.batchCode, b.rows.length]), [[done.body.batch.batchCode, 3]])
+  // A saree that is live already never goes along; "only the corrected" and keeping a warned word work too.
+  const { default: AccountCatalogue } = await import('../src/models/AccountCatalogue.js')
+  await AccountCatalogue.updateOne({ account: acc.id, sellerSkuKey: made.body.batch.rows[2].sku.toUpperCase() }, { $set: { status: 'Uploaded' } })
+  assert.equal((await analyse(failed, 'r.xlsx')).body.rest.length, 1)
+  const only = await send({ sarees: [{ row: 6, confirmed: true }] })
+  assert.equal(only.status, 200, JSON.stringify(only.body))
+  assert.deepEqual(await names(only), ['Saree Cream & Aqua Blue'])
 })
 
 test('files that are not a QC result are explained', async () => {

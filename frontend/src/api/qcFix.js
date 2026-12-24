@@ -12,5 +12,6 @@ export const qcFixApi = {
   // Why each saree was refused and what can be done. Changes nothing.
   analyse: (file, accountId) => send('analyse', file, { accountId }),
   // sarees: [{ row, values: { header: value }, confirmed }] to send again → the corrected file.
-  fix: (file, accountId, sarees) => send('fix', file, { accountId, plan: JSON.stringify({ sarees }) }),
+  // full: with the other sarees of the file, unchanged.
+  fix: (file, accountId, sarees, full = false) => send('fix', file, { accountId, plan: JSON.stringify({ sarees, full }) }),
 }

@@ -204,7 +204,7 @@ All responses are JSON. Errors are always `{ "error": { "message": "...", "field
 | PATCH | `/api/catalogue-builder/batches/:id/rows` | ✓ | `{ sku, productName, price, mrp, images, extra }`: fix one saree (not live; SKU fixed; main photo not another saree's) |
 | POST | `/api/catalogue-builder/batches/:id/retry` | ✓ | `{ acceptWarnings?, fill? }`: refused sarees into a new file (or the same file made again when all were refused) |
 | POST | `/api/qc-fix/analyse` | ✓ | multipart `file`, `accountId?`: any refused result file. Finds its account, the reason for each saree and what can be done. Changes nothing |
-| POST | `/api/qc-fix/fix` | ✓ | multipart `file`, `accountId`, `plan` (`{ sarees: [{ row, values, confirmed }] }`): the corrected file (base64) on that account's template. Duplicates are refused. Updates Upload History for sarees made here |
+| POST | `/api/qc-fix/fix` | ✓ | multipart `file`, `accountId`, `plan` (`{ sarees: [{ row, values, confirmed }], full }`; `full` adds the file's unflagged sarees, Meesho only): the corrected file (base64) on that account's template. Duplicates are refused. Updates Upload History for sarees made here |
 | GET / POST | `/api/catalogue-drafts` | ✓ | New Catalogue drafts: list (newest first, without contents) / save a new one `{ name, state, summary }` (up to 50, 512 KB each) |
 | GET / PUT / DELETE | `/api/catalogue-drafts/:id` | ✓ | Open (with `state`) / save the same draft again / delete |
 | POST | `/api/duplicates/check` | ✓ | `{ catalogueIds, accountIds }`, optional header `Idempotency-Key` → saved run with a result per catalogue × account |

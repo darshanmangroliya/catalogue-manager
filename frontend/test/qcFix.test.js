@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { changedPart, nothingToFix, openItems, splitSarees, toPlan } from '../src/utils/qcFix.js'
+import { changedPart, nothingToFix, openItems, splitSarees, toPlan, wordsLeft } from '../src/utils/qcFix.js'
 
 const ask = { row: 6, kind: 'ask', details: { Description: 'Care: wash' }, asks: [{ header: 'Description', value: 'Care: wash', mustChange: true, avoid: ['Care'] }] }
 const answer = (values, more = {}) => ({ values, confirmed: false, skip: false, ...more })
@@ -9,6 +9,18 @@ test('an answer counts only when it changes the value and drops the refused word
   assert.deepEqual(openItems(ask), ['Description'])
   assert.deepEqual(openItems(ask, answer({ Description: 'care: cold wash' })), ['Description'])
   assert.deepEqual(openItems(ask, answer({ Description: 'Cold wash' })), [])
+})
+
+test('only whole refused words count', () => {
+  assert.deepEqual(openItems(ask, answer({ Description: 'Wash carefully' })), [])
+  assert.deepEqual(wordsLeft('Take CARE.', ['Care']), ['Care'])
+})
+
+test('a value corrected in the file already can stay, once ticked', () => {
+  const s = { row: 9, kind: 'ask', details: { 'Length (CM)': '38' }, asks: [{ header: 'Length (CM)', value: '38', mustChange: true, mayKeep: true }] }
+  assert.deepEqual(openItems(s), ['Length (CM)'])
+  assert.deepEqual(openItems(s, answer({}, { confirmed: true })), [])
+  assert.deepEqual(openItems(ask, answer({}, { confirmed: true })), ['Description'])
 })
 
 test('an unknown reason needs a tick or a correction', () => {

@@ -4,13 +4,19 @@ export const emptyAnswer = () => ({ values: {}, confirmed: false, skip: false })
 
 const same = (a, b) => String(a ?? '').trim() === String(b ?? '').trim()
 
+const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+/** The refused words still in a text. Whole words only: "carefully" doesn't hold "care". */
+export const wordsLeft = (text, words = []) =>
+  words.filter((w) => new RegExp(`(?<![\\p{L}\\p{N}])${escapeRe(w)}(?![\\p{L}\\p{N}])`, 'iu').test(String(text ?? '')))
+
 /** What still stops one saree: a list of headers to answer, or ['confirm']. Empty when it can be sent. */
 export function openItems(saree, answer = emptyAnswer()) {
   if (saree.kind === 'duplicate') return ['duplicate']
   const open = saree.asks.filter((a) => {
     const v = String(answer.values[a.header] ?? a.value ?? '')
-    if (a.mustChange && same(v, a.value)) return true
-    return (a.avoid || []).some((w) => v.toLowerCase().includes(w.toLowerCase()))
+    if (a.mustChange && same(v, a.value) && !(a.mayKeep && answer.confirmed)) return true
+    return !(a.mayKeepWord && answer.confirmed) && wordsLeft(v, a.avoid).length > 0
   }).map((a) => a.header)
   const edited = Object.entries(answer.values).some(([h, v]) => !same(v, saree.details?.[h]))
   if (saree.confirm && !answer.confirmed && !edited) open.push('confirm')
@@ -41,7 +47,7 @@ export function nothingToFix({ sarees, counts }) {
   const one = sarees.length === 1
   return {
     title: `Nothing to fix: ${one ? 'the refused saree is' : `all ${sarees.length} refused sarees are`} already listed on this account`,
-    text: `You don't need to upload ${one ? 'it' : 'them'} again, so there is no Fix button. To use the new photo, price or stock, update the live ${one ? 'listing' : 'listings'} shown below.`,
+    text: `There is no Fix button, because changing the description, photo or SKU doesn't get ${one ? 'this saree' : 'these sarees'} accepted a second time. Put your new details on the live ${one ? 'listing' : 'listings'} instead, as shown below.`,
   }
 }
 

@@ -7,7 +7,7 @@ import FieldInput from '../FieldInput.jsx'
 import { useToast } from '../../context/ToastContext.jsx'
 import { builderApi } from '../../api/templates.js'
 import { apiError } from '../../api/client.js'
-import { changedPart, openItems } from '../../utils/qcFix.js'
+import { changedPart, openItems, wordsLeft } from '../../utils/qcFix.js'
 
 const shown = (v) => String(v || '').split('::').join(', ')
 const rupees = (n) => `₹${Number(n).toLocaleString('en-IN')}`
@@ -27,6 +27,12 @@ export default function RefusedSaree({ saree, marketplace, panel, columns, answe
   const setValue = (h, v) => onChange({ values: { ...answer.values, [h]: v } })
   const asked = new Set(saree.asks.map((a) => a.header))
   const duplicate = saree.kind === 'duplicate'
+  const wordError = (a) => {
+    const left = answer.values[a.header] === undefined || (a.mayKeepWord && answer.confirmed) ? [] : wordsLeft(answer.values[a.header], a.avoid)
+    return left.length ? `Still has “${left.join('”, “')}”.` : null
+  }
+  // Corrected in Excel already: the value can stay as it is in the file.
+  const tick = saree.confirm || (saree.asks.some((a) => a.mayKeepWord) && 'Keep the word: it is not a brand or a prohibited item') || (saree.asks.some((a) => a.mayKeep) && 'I corrected this in the file already: send it as it is')
   return (
     <li className="flex gap-4 py-5 first:pt-0">
       <Thumb src={saree.images[0]} alt={saree.sku} />
@@ -61,7 +67,7 @@ export default function RefusedSaree({ saree, marketplace, panel, columns, answe
             {saree.asks.length > 0 && (
               <div className="grid gap-3 sm:grid-cols-2">
                 {saree.asks.map((a) => (
-                  <Answer key={a.header} field={a} hint={a.why} value={answer.values[a.header] ?? a.value} error={problems.find((p) => p.header === a.header)?.message} onChange={(v) => setValue(a.header, v)}
+                  <Answer key={a.header} field={a} hint={a.why} value={answer.values[a.header] ?? a.value} error={problems.find((p) => p.header === a.header)?.message || wordError(a)} onChange={(v) => setValue(a.header, v)}
                     onForAll={onForAll && !a.image && !a.long && sharedWith(a.header) > 1 ? () => onForAll(a.header, answer.values[a.header] ?? a.value) : null} />
                 ))}
               </div>
@@ -74,14 +80,14 @@ export default function RefusedSaree({ saree, marketplace, panel, columns, answe
                 })}
               </div>
             )}
-            {saree.confirm && (
-              <label className="flex items-start gap-2 text-sm text-slate-700"><input type="checkbox" className="mt-1 h-4 w-4" checked={answer.confirmed} onChange={(e) => onChange({ confirmed: e.target.checked })} /> {saree.confirm}</label>
+            {tick && (
+              <label className="flex items-start gap-2 text-sm text-slate-700"><input type="checkbox" className="mt-1 h-4 w-4" checked={answer.confirmed} onChange={(e) => onChange({ confirmed: e.target.checked })} /> {tick}</label>
             )}
             {problems.filter((p) => !p.header || (!asked.has(p.header) && !adding.includes(p.header))).map((p) => <p key={p.message} className="text-sm text-red-700">{p.message}</p>)}
           </>
         )}
 
-        {saree.notes.length > 0 && (
+        {!duplicate && saree.notes.length > 0 && (
           <div className="text-sm text-amber-800">
             <p className="font-medium">Also check this. It isn't why the saree was refused:</p>
             <ul className="list-disc pl-5">{saree.notes.map((n) => <li key={n}>{n}</li>)}</ul>
@@ -150,6 +156,8 @@ function Answer({ field, hint, value, error, onChange, onForAll }) {
 function LiveListing({ saree, marketplace, panel }) {
   const toast = useToast()
   const { live } = saree
+  const described = Object.entries(saree.details).find(([h, v]) => /description$/i.test(h) && v)?.[1]
+  const [text, setText] = useState(described || '')
   const copy = async (text, what) => {
     try {
       await navigator.clipboard.writeText(text)
@@ -176,6 +184,20 @@ function LiveListing({ saree, marketplace, panel }) {
         {saree.stock && <Row label="Stock">{saree.stock}</Row>}
         {saree.images.length > 0 && <Row label={saree.images.length === 1 ? 'Photo' : `${saree.images.length} photos`} value={saree.images.join('\n')}><a className="text-indigo-600 underline" href={saree.images[0]} target="_blank" rel="noreferrer">Open the photo</a></Row>}
       </dl>
+      {described && (
+        <details className="mt-2">
+          <summary className="cursor-pointer font-medium text-indigo-600">Change the description</summary>
+          <p className="mt-2 max-w-[75ch] text-slate-600">Correct the text here, copy it, and paste it into the live listing. The app can't change the listing on {marketplace} for you.</p>
+          <textarea className="input mt-2" aria-label={`Description of ${saree.sku}`} rows={6} value={text} onChange={(e) => setText(e.target.value)} />
+          <button type="button" className="btn-secondary mt-2 px-2.5 py-1.5" onClick={() => copy(text, 'Description')}><Copy className="h-4 w-4" /> Copy the description</button>
+        </details>
+      )}
+      {saree.notes.length > 0 && (
+        <div className="mt-3 text-amber-800">
+          <p className="font-medium">The description in this file has mistakes. Correct them on the live listing if it has the same text:</p>
+          <ul className="list-disc pl-5">{saree.notes.map((n) => <li key={n}>{n}</li>)}</ul>
+        </div>
+      )}
       <div className="mt-3 flex flex-wrap gap-2">
         <a className="btn-secondary px-2.5 py-1.5" href={panel.url} target="_blank" rel="noreferrer"><ExternalLink className="h-4 w-4" /> Open {panel.name}</a>
         {live.url && <a className="btn-ghost px-2.5 py-1.5" href={live.url} target="_blank" rel="noreferrer">See it on {marketplace}</a>}
