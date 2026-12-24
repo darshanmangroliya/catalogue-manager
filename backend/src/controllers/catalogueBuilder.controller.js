@@ -69,7 +69,7 @@ export async function check(req, res) {
   res.json({ ok, problems, duplicates })
 }
 
-const safeName = (s) => s.replace(/[^a-z0-9 _-]+/gi, '').trim().replace(/\s+/g, '-')
+export const safeName = (s) => s.replace(/[^a-z0-9 _-]+/gi, '').trim().replace(/\s+/g, '-')
 
 // Flipkart only takes a filled template back under the exact name it was downloaded with ("The uploaded file
 // is incorrect. Please download a new template and upload without changing the name."), so Flipkart files are
@@ -84,14 +84,14 @@ const downloadName = (b, template) => b.downloadName || marketplaceFileName(b.ma
 
 
 // Catalogues made before upload tracking have no events: their "made" event is their creation time.
-function eventsOf(b) {
+export function eventsOf(b) {
   const events = (b.events || []).map((e) => ({ at: e.at, type: e.type, text: e.text || '' }))
   if (!events.some((e) => e.type === 'made')) events.unshift({ at: b.createdAt, type: 'made', text: `${b.rows.length} saree${b.rows.length === 1 ? '' : 's'}` })
   return events
 }
-const sareeCount = (n) => `${n} saree${n === 1 ? '' : 's'}`
+export const sareeCount = (n) => `${n} saree${n === 1 ? '' : 's'}`
 
-function serializeBatch(b, { account, category, template } = {}) {
+export function serializeBatch(b, { account, category, template } = {}) {
   const acc = account || b.account
   const cat = category || b.category
   const tpl = template || b.template
@@ -648,6 +648,45 @@ export async function uploads(req, res) {
 
 // ---- QC results, fixing and retrying (Phase 5) ------------------------------------------------------
 
+// What a read result file says about the sarees of one made file.
+export function qcSummary(b, parsed) {
+  const liveNow = new Set(b.liveSkus || [])
+  const summary = { marketplace: parsed.marketplace, live: [], rejected: [], noResult: [], alreadyLive: [], notInFile: [], otherRows: parsed.unmatched }
+  for (const r of b.rows) {
+    const hit = parsed.found.get(r.skuKey)
+    if (!hit) summary.notInFile.push(r.sku)
+    else if (liveNow.has(r.skuKey)) summary.alreadyLive.push(r.sku)
+    else if (hit.result === 'live') summary.live.push({ sku: r.sku, fsn: hit.fsn })
+    else if (hit.result === 'rejected') summary.rejected.push({ sku: r.sku, reason: hit.reason })
+    else summary.noResult.push(r.sku)
+  }
+  return summary
+}
+
+// Saves it: live and refused sarees on the made file and on the account's listing records.
+export async function saveQcSummary(b, summary) {
+  const liveKeys = summary.live.map((x) => skuKey(x.sku))
+  const refused = new Map(summary.rejected.map((x) => [skuKey(x.sku), x.reason]))
+  b.liveSkus = [...new Set([...(b.liveSkus || []), ...liveKeys])]
+  const at = new Date()
+  b.rejected = [
+    ...(b.rejected || []).filter((x) => !refused.has(x.skuKey) && !liveKeys.includes(x.skuKey)),
+    ...[...refused].map(([key, reason]) => ({ skuKey: key, reason: reason.slice(0, 2000), at })),
+  ]
+  // A file with a QC result was uploaded, even if it wasn't marked.
+  if (!b.uploadedAt && (liveKeys.length || refused.size)) b.uploadedAt = at
+  addEvent(b, 'qc-result', [`${liveKeys.length} live`, `${refused.size} refused`, summary.noResult.length ? `${summary.noResult.length} without a result yet` : ''].filter(Boolean).join(', '))
+  await b.save()
+  const accountId = b.account._id || b.account
+  for (const x of summary.live) {
+    const set = { status: 'Uploaded', lastSyncedAt: at }
+    await AccountCatalogue.updateOne({ account: accountId, source: 'app', sellerSkuKey: skuKey(x.sku) }, { $set: set })
+    // The FSN (Flipkart's product ID) once Flipkart made the product; never replaces one already recorded.
+    if (x.fsn) await AccountCatalogue.updateOne({ account: accountId, source: 'app', sellerSkuKey: skuKey(x.sku), marketplaceProductId: null }, { $set: { marketplaceProductId: x.fsn.slice(0, 100) } })
+  }
+  if (refused.size) await AccountCatalogue.updateMany({ account: accountId, source: 'app', sellerSkuKey: { $in: [...refused.keys()] } }, { $set: { status: 'Rejected', lastSyncedAt: at } })
+}
+
 // POST /api/catalogue-builder/batches/:id/qc-result?dryRun=true  (multipart: file)
 // Reads the result file the seller panel gives back after QC (the template with Flipkart's "Catalog QC Status" /
 // "QC Failed Reason" or Meesho's "ERROR STATUS" / "ERROR MESSAGE" filled in) and marks each saree of this file live
@@ -668,39 +707,17 @@ export async function importQcResult(req, res) {
   if (!parsed.found.size) {
     throw ApiError.badRequest(`None of the ${b.rows.length} SKUs of ${b.batchCode} are in this file. Is it the result of another file?`)
   }
-  const liveNow = new Set(b.liveSkus || [])
-  const summary = { marketplace: parsed.marketplace, live: [], rejected: [], noResult: [], alreadyLive: [], notInFile: [], otherRows: parsed.unmatched }
-  for (const r of b.rows) {
-    const hit = parsed.found.get(r.skuKey)
-    if (!hit) summary.notInFile.push(r.sku)
-    else if (liveNow.has(r.skuKey)) summary.alreadyLive.push(r.sku)
-    else if (hit.result === 'live') summary.live.push({ sku: r.sku, fsn: hit.fsn })
-    else if (hit.result === 'rejected') summary.rejected.push({ sku: r.sku, reason: hit.reason })
-    else summary.noResult.push(r.sku)
-  }
+  const summary = qcSummary(b, parsed)
   if (req.query.dryRun === 'true') return res.json({ summary })
-
-  const liveKeys = summary.live.map((x) => skuKey(x.sku))
-  const refused = new Map(summary.rejected.map((x) => [skuKey(x.sku), x.reason]))
-  b.liveSkus = [...new Set([...(b.liveSkus || []), ...liveKeys])]
-  const at = new Date()
-  b.rejected = [
-    ...(b.rejected || []).filter((x) => !refused.has(x.skuKey) && !liveKeys.includes(x.skuKey)),
-    ...[...refused].map(([key, reason]) => ({ skuKey: key, reason: reason.slice(0, 2000), at })),
-  ]
-  // A file with a QC result was uploaded, even if it wasn't marked.
-  if (!b.uploadedAt && (liveKeys.length || refused.size)) b.uploadedAt = at
-  addEvent(b, 'qc-result', [`${liveKeys.length} live`, `${refused.size} refused`, summary.noResult.length ? `${summary.noResult.length} without a result yet` : ''].filter(Boolean).join(', '))
-  await b.save()
-  const accountId = b.account._id
-  for (const x of summary.live) {
-    const set = { status: 'Uploaded', lastSyncedAt: at }
-    await AccountCatalogue.updateOne({ account: accountId, source: 'app', sellerSkuKey: skuKey(x.sku) }, { $set: set })
-    // The FSN (Flipkart's product ID) once Flipkart made the product; never replaces one already recorded.
-    if (x.fsn) await AccountCatalogue.updateOne({ account: accountId, source: 'app', sellerSkuKey: skuKey(x.sku), marketplaceProductId: null }, { $set: { marketplaceProductId: x.fsn.slice(0, 100) } })
-  }
-  if (refused.size) await AccountCatalogue.updateMany({ account: accountId, source: 'app', sellerSkuKey: { $in: [...refused.keys()] } }, { $set: { status: 'Rejected', lastSyncedAt: at } })
+  await saveQcSummary(b, summary)
   res.json({ summary, batch: serializeBatch(b) })
+}
+
+// A new main photo must not be the main photo of another saree (the same link). Returns the problem, or null.
+export async function mainPhotoClash(main, key) {
+  const clash = await CatalogueBatch.findOne({ rows: { $elemMatch: { 'images.0': main, skuKey: { $ne: key } } } }).select('batchCode rows.sku rows.skuKey rows.images').lean()
+  const other = clash?.rows.find((r) => r.images?.[0] === main && r.skuKey !== key)
+  return other ? `That main photo is already the main photo of ${other.sku} (${clash.batchCode}). Put a different photo first.` : null
 }
 
 // PATCH /api/catalogue-builder/batches/:id/rows  { sku, productName, price, mrp, images, extra }
@@ -714,11 +731,9 @@ export async function fixRow(req, res) {
   if ((b.liveSkus || []).includes(key)) throw ApiError.badRequest(`${row.sku} is live already. Change a live listing on the seller panel.`)
   const main = String(req.body.images[0] || '').trim()
   if (!main) throw ApiError.badRequest('Keep at least one photo: the first one is the main photo.', { images: 'Add a photo' })
-  // A new main photo must not be the main photo of another saree (the same link).
   if (main !== String(row.images?.[0] || '')) {
-    const clash = await CatalogueBatch.findOne({ 'rows.images.0': main }).select('batchCode rows.sku rows.skuKey rows.images').lean()
-    const other = clash?.rows.find((r) => r.images?.[0] === main && r.skuKey !== key)
-    if (other) throw ApiError.badRequest(`That main photo is already the main photo of ${other.sku} (${clash.batchCode}). Put a different photo first.`, { images: 'Same main photo as another saree' })
+    const clash = await mainPhotoClash(main, key)
+    if (clash) throw ApiError.badRequest(clash, { images: 'Same main photo as another saree' })
   }
   const changed = []
   if (req.body.productName !== row.productName) changed.push('name')

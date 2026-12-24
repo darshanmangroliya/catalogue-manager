@@ -20,6 +20,7 @@ vi.mock('../../src/api/templates.js')
 vi.mock('../../src/api/sareeCategories.js')
 vi.mock('../../src/api/reports.js')
 vi.mock('../../src/api/drafts.js')
+vi.mock('../../src/api/qcFix.js')
 
 // Things a real browser has and jsdom does not.
 window.scrollTo = () => {}
