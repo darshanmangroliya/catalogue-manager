@@ -12,6 +12,7 @@ import sareeCategoryRoutes from './sareeCategories.routes.js'
 import templateRoutes from './templates.routes.js'
 import reportRoutes from './reports.routes.js'
 import draftRoutes from './drafts.routes.js'
+import flipkartApiRoutes from '../flipkartApi/routes.js'
 import qcFixRoutes from './qcFix.routes.js'
 import { builderRouter, settingsRouter } from './catalogueBuilder.routes.js'
 
@@ -35,6 +36,7 @@ router.use('/catalogue-builder', builderRouter)
 router.use('/catalogue-drafts', draftRoutes)
 router.use('/qc-fix', qcFixRoutes)
 router.use('/settings', settingsRouter)
+router.use('/flipkart-api', flipkartApiRoutes)
 // Product images from backend/uploads, for signed-in users only. File names are random and never reused,
 // so the browser may cache them for a long time.
 router.use('/uploads', requireAuth, express.static(paths.uploads, { index: false, dotfiles: 'deny', maxAge: '30d', immutable: true }))

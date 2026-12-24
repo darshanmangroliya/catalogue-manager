@@ -1,0 +1,50 @@
+# Flipkart API module
+
+Connects each Flipkart seller account to Flipkart's official Seller API. It is separate from the Excel workflow,
+which works the same with or without it. Meesho is not involved.
+
+Built so far: **account connections**. Fetching listings, prices, stock and orders come in later phases.
+
+## Connect a store
+
+Do this once per Flipkart store, signed in to that store's own Seller Dashboard.
+
+1. In the Flipkart Seller Dashboard open **Manage Profile**, then **Developer Access**.
+2. Create a new access and copy the **Application ID** and **Application Secret**.
+3. In Catalogue Manager open **Flipkart API**, then **Connections**.
+4. Enter both under the same store and press **Save and test**.
+5. Check that the store shows **Connected** and that **Seller ID from Flipkart** belongs to that store.
+
+Never send the keys to anyone. Flipkart can deactivate a seller account whose keys are shared.
+
+| Message | What to do |
+| --- | --- |
+| Flipkart did not accept these keys | Copy both keys again from Developer Access |
+| Flipkart accepted the keys but does not let them read listings | Check the application in Developer Access |
+| ... has the same Application ID | Each store needs its own application |
+| These keys belong to the store already connected as ... | You were signed in to the other store. Create the keys in this store's dashboard |
+| The connection has expired | Press **Test connection** |
+| The saved keys can't be read on this computer | `CREDENTIALS_KEY` in `backend/.env` differs from the computer that saved them. Enter the keys again |
+
+## How it works
+
+- Code: `backend/src/flipkartApi/` and `frontend/src/flipkartApi/`. Collection: `flipkartconnections`.
+- The keys use the existing encrypted storage on the seller account. The module reads them and never changes the account.
+- Only `client.js` calls Flipkart, and only the calls listed in it. A test makes two: get a token, then read one page of active listings. Nothing is changed on Flipkart and no listing is saved.
+- Keys and tokens are encrypted in the database and never sent to the browser or written to the log.
+- Each account has its own token. Replacing or removing keys makes the old token unusable in the app.
+- Two accounts can't connect with the same Application ID or to the same Flipkart seller. When a store has no active listings, Flipkart doesn't say which seller the keys belong to, so only the Application ID is compared.
+- The app stops at 900 requests an hour per account. Flipkart's limit is 1,000.
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/api/flipkart-api/connections` | Every Flipkart account and its connection |
+| POST | `/api/flipkart-api/connections/:accountId/test` | Test the saved keys and connect |
+| POST | `/api/flipkart-api/connections/:accountId/disconnect` | Forget the token, keep the keys |
+
+## Cost
+
+Checked on 23 December 2026: clause 11.1 of Flipkart's
+[API licence agreement](https://seller.flipkart.com/api-docs/_static/images/APILicAgreement.pdf) says "All Flipkart
+Seller APIs are free". Flipkart can introduce fees later, so check it again before adding calls. The
+[Reports APIs are paid](https://seller.flipkart.com/api-docs/reports-api-docs/RMAPIOverview.html) and must not be added.

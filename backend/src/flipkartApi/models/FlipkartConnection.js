@@ -1,0 +1,33 @@
+import mongoose from 'mongoose'
+
+export const CONNECTION_STATUSES = ['not_connected', 'connected', 'error']
+
+// The Flipkart API connection of one seller account. The Application ID and Secret stay on the seller account
+// (SellerAccount.credentialsEncrypted); this record only holds what the API module works out from them.
+const flipkartConnectionSchema = new mongoose.Schema(
+  {
+    account: { type: mongoose.Schema.Types.ObjectId, ref: 'SellerAccount', required: true, immutable: true },
+    status: { type: String, enum: CONNECTION_STATUSES, default: 'not_connected' },
+    message: { type: String, default: null }, // why the last test failed, in plain words
+    // Encrypted JSON (AES-256-GCM). Never sent to the browser.
+    tokenEncrypted: { type: String, default: null, select: false },
+    tokenExpiresAt: { type: Date, default: null },
+    // When the keys this connection was made with were saved. Replaced or removed keys no longer match it, so an
+    // old token is never used with new keys.
+    keysSavedAt: { type: Date, default: null },
+    // The seller Flipkart says these keys belong to. Two accounts can't be connected to the same one.
+    flipkartSellerId: { type: String, default: null },
+    lastTestedAt: { type: Date, default: null },
+    // When each request of the last hour was sent, for Flipkart's hourly limit.
+    requestTimes: { type: [Date], default: [], select: false },
+  },
+  { timestamps: true },
+)
+
+flipkartConnectionSchema.index({ account: 1 }, { unique: true })
+flipkartConnectionSchema.index(
+  { flipkartSellerId: 1 },
+  { unique: true, partialFilterExpression: { flipkartSellerId: { $type: 'string' } } },
+)
+
+export default mongoose.model('FlipkartConnection', flipkartConnectionSchema)
