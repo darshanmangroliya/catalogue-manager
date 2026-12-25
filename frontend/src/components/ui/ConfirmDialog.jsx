@@ -30,11 +30,11 @@ export default function ConfirmDialog({
         </>
       }
     >
-      <div className="flex gap-3">
-        <div className={`rounded-full p-2 ${danger ? 'bg-red-50 text-red-600' : 'bg-amber-50 text-amber-600'}`}>
+      <div className="flex gap-4">
+        <div className={`h-10 w-10 shrink-0 rounded-full p-2.5 ${danger ? 'bg-red-100 text-red-600' : 'bg-amber-100 text-amber-600'}`}>
           <AlertTriangle className="h-5 w-5" />
         </div>
-        <div className="text-sm text-slate-600">{message}</div>
+        <div className="min-w-0 self-center text-sm text-slate-600">{message}</div>
       </div>
     </Modal>
   )

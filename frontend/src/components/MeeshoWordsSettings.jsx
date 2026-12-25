@@ -39,7 +39,7 @@ function ReplaceWords() {
   if (!words) return <Spinner className="h-5 w-5" />
   return (
     <div>
-      <h2 className="font-semibold text-slate-900">Words Meesho refuses</h2>
+      <h2 className="text-base font-semibold text-slate-900">Words Meesho refuses</h2>
       <p className="mb-4 text-sm text-slate-500">
         Meesho's QC refuses some words in the product name and description as “Error keywords”, for example “navy” (a brand name).
         When a Meesho file is made, each word on the left is replaced by the word on the right, so the file passes QC.
@@ -95,7 +95,7 @@ function BlockedWords() {
   if (!words) return <Spinner className="h-5 w-5" />
   return (
     <div>
-      <h2 className="font-semibold text-slate-900">Words never allowed (both platforms)</h2>
+      <h2 className="text-base font-semibold text-slate-900">Words never allowed (both platforms)</h2>
       <p className="mb-4 text-sm text-slate-500">
         Meesho and Flipkart block listings, and can block the account, when a saree claims to be a copy (“replica”, “first copy”, “inspired by”)
         or names another brand or designer. If a product name or description has one of these words, nothing is made until you take it out.

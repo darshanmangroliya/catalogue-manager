@@ -181,7 +181,7 @@ export default function Products() {
                       <p>{dash(p.fabric)}</p>
                       {p.colour && (
                         <p className="flex items-center gap-1.5 text-xs text-slate-500">
-                          <span className="h-3 w-3 rounded-full ring-1 ring-black/10" style={{ background: p.colourHex || '#cbc1cf' }} /> {p.colour}
+                          <span className="h-3 w-3 rounded-full ring-1 ring-black/10" style={{ background: p.colourHex || '#d5d7da' }} /> {p.colour}
                         </p>
                       )}
                     </td>
@@ -189,7 +189,7 @@ export default function Products() {
                       {p.price ? (
                         <>
                           <p className="font-medium text-slate-900">{formatINR(p.price)}</p>
-                          {p.mrp && <p className="text-xs text-slate-500"><s>{formatINR(p.mrp)}</s> · {discountPct(p.price, p.mrp)}% off</p>}
+                          {p.mrp && <p className="text-xs whitespace-nowrap text-slate-500"><s>{formatINR(p.mrp)}</s> · {discountPct(p.price, p.mrp)}% off</p>}
                         </>
                       ) : <span className="text-xs text-slate-400">Not set</span>}
                     </td>
@@ -197,7 +197,7 @@ export default function Products() {
                       {p.catalogue ? (
                         <div>
                           <Badge status={p.catalogue.status} />
-                          <p className="mt-0.5 font-mono text-[11px] text-slate-500">{p.catalogue.catalogueCode} · {p.catalogue.imageCount} img</p>
+                          <p className="mt-0.5 font-mono text-[11px] whitespace-nowrap text-slate-500">{p.catalogue.catalogueCode} · {p.catalogue.imageCount} img</p>
                         </div>
                       ) : p.origin === 'newCatalogue' ? <span className="text-xs text-slate-500">From New Catalogue</span> : '—'}
                     </td>
@@ -214,7 +214,7 @@ export default function Products() {
                         })}
                       </div>
                     </td>
-                    <td className="td text-slate-500">{formatDate(p.createdAt)}</td>
+                    <td className="td whitespace-nowrap text-slate-500">{formatDate(p.createdAt)}</td>
                     <td className="td">
                       <div className="flex justify-end gap-1">
                         <button className="btn-ghost px-2" title="View" onClick={() => setViewing(p)}><Eye className="h-4 w-4" /></button>

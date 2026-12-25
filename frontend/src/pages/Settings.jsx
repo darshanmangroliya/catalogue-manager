@@ -110,7 +110,7 @@ export default function Settings() {
       <div className="grid gap-6 lg:grid-cols-[240px_1fr]">
         <nav className="card h-fit p-2">
           {TABS.map(([k, label, Icon]) => (
-            <button key={k} onClick={() => setTab(k)} className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium ${tab === k ? 'bg-indigo-50 text-indigo-700' : 'text-slate-600 hover:bg-slate-50'}`}>
+            <button key={k} onClick={() => setTab(k)} className={`flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-sm font-semibold ${tab === k ? 'bg-slate-100 text-slate-900 [&>svg]:text-indigo-600' : 'text-slate-600 hover:bg-slate-50 [&>svg]:text-slate-400'}`}>
               <Icon className="h-4 w-4" /> {label}
             </button>
           ))}
@@ -119,7 +119,7 @@ export default function Settings() {
         <div className="card p-5">
           {tab === 'profile' && (
             <>
-              <h2 className="font-semibold text-slate-900">Profile</h2>
+              <h2 className="text-base font-semibold text-slate-900">Profile</h2>
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
                 <div>
                   <label className="label">Name</label>
@@ -137,7 +137,7 @@ export default function Settings() {
                   {saving ? <Spinner className="h-4 w-4 text-white" /> : <Save className="h-4 w-4" />} Save profile
                 </button>
               </div>
-              <h2 className="mt-8 font-semibold text-slate-900">Change password</h2>
+              <h2 className="mt-8 text-base font-semibold text-slate-900">Change password</h2>
               <p className="mt-1 text-sm text-slate-500">Optional. Leave these empty if you only want to change your name or email.</p>
               <div className="mt-4 grid gap-4 sm:grid-cols-3">
                 {[['current', 'Current password', 'current-password'], ['next', 'New password', 'new-password'], ['confirm', 'Confirm new password', 'new-password']].map(([k, l, ac]) => (
@@ -169,14 +169,14 @@ export default function Settings() {
 
           {tab === 'integrations' && (
             <>
-              <h2 className="font-semibold text-slate-900">Marketplace integrations</h2>
+              <h2 className="text-base font-semibold text-slate-900">Marketplace integrations</h2>
               <p className="mt-1 text-sm text-slate-500">The app will only connect through official, permitted channels. Neither marketplace lets an app create new listings, so you upload the Excel files yourself and track them on Upload History.</p>
               <div className="mt-4 space-y-3">
                 {[
                   ['Flipkart', 'Checked: can’t create listings', 'Flipkart’s free Seller API only works on listings that already exist (price, stock, on/off). Every new saree still goes through the Excel template upload in Seller Hub.', 'bg-blue-50 text-blue-700'],
                   ['Meesho', 'Checked: no seller API', 'Meesho offers no API to ordinary suppliers. Catalogues are uploaded as the Excel template in the Supplier Panel.', 'bg-fuchsia-50 text-fuchsia-700'],
                 ].map(([m, status, desc, cls]) => (
-                  <div key={m} className="rounded-md border border-slate-200 p-4">
+                  <div key={m} className="rounded-lg border border-slate-200 p-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className={`rounded-md px-2 py-0.5 text-sm font-semibold ${cls}`}>{m}</span>
                       <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-800 ring-1 ring-amber-200">{status}</span>
@@ -191,7 +191,7 @@ export default function Settings() {
 
           {tab === 'duplicates' && (
             <>
-              <h2 className="font-semibold text-slate-900">Duplicate rules</h2>
+              <h2 className="text-base font-semibold text-slate-900">Duplicate rules</h2>
               <p className="mt-1 text-sm text-slate-500">Fixed and strict. Each seller account is checked on its own, automatically before every upload and whenever you click Check now.</p>
               <Row title="Same SKU" desc="The account already has a listing with this catalogue's SKU as its seller SKU (letter case ignored). Upload blocked."><span className="text-sm font-medium text-red-700">Always blocks</span></Row>
               <Row title="Same main photo" desc="The main (first) photo is the same picture as the main photo of a catalogue already listed. The other photos may be reused, so one design can be listed again with another photo first. Blocked."><span className="text-sm font-medium text-red-700">Always blocks</span></Row>
@@ -201,7 +201,7 @@ export default function Settings() {
 
           {tab === 'images' && (
             <>
-              <h2 className="font-semibold text-slate-900">Image processing</h2>
+              <h2 className="text-base font-semibold text-slate-900">Image processing</h2>
               <p className="mt-1 text-sm text-slate-500">Done on your computer with Sharp (free, open source). Images are stored in a local folder.</p>
               <Row title="Resize longest side to" desc="Pixels"><input className="input w-32" value={s.maxWidth} onChange={set('maxWidth')} /></Row>
               <Row title={`Compression quality: ${s.quality}`} desc="Lower means smaller files"><input type="range" min="50" max="100" value={s.quality} onChange={(e) => set('quality')(Number(e.target.value))} className="w-48 accent-indigo-600" /></Row>
@@ -213,7 +213,7 @@ export default function Settings() {
 
           {tab === 'notifications' && (
             <>
-              <h2 className="font-semibold text-slate-900">Notifications</h2>
+              <h2 className="text-base font-semibold text-slate-900">Notifications</h2>
               <p className="mt-1 text-sm text-slate-500">Shown inside the app (no email service needed).</p>
               <Row title="Failed or rejected uploads"><Toggle checked={s.notifyFailed} onChange={set('notifyFailed')} /></Row>
               <Row title="Uploads waiting for confirmation"><Toggle checked={s.notifyPending} onChange={set('notifyPending')} /></Row>
@@ -224,7 +224,7 @@ export default function Settings() {
 
           {tab === 'data' && (
             <>
-              <h2 className="font-semibold text-slate-900">Data & backup</h2>
+              <h2 className="text-base font-semibold text-slate-900">Data & backup</h2>
               <Row title="Automatic daily backup" desc="Copies the local database and images to a folder"><Toggle checked={s.autoBackup} onChange={set('autoBackup')} /></Row>
               <Row title="Backup folder"><input className="input w-72 font-mono text-xs" value={s.backupPath} onChange={set('backupPath')} /></Row>
               <Row title="Backup now" desc="Built in a later phase. Until then, copy the backend\\uploads folder and use mongodump."><button className="btn-secondary" disabled><Download className="h-4 w-4" /> Create backup</button></Row>

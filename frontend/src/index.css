@@ -1,113 +1,187 @@
 @import "tailwindcss";
 
 /*
-  Look and feel: a Kanjivaram saree with a contrasting border.
-  The app's frame (sidebar, login panel) is the border: deep aubergine; the login panel carries a gold zari band.
-  The working area is the body: a soft lilac-grey cotton with peacock-green actions.
-  One type family everywhere: Mukta, with headings in its bold weight.
+  Look and feel: Untitled UI (https://www.untitledui.com), the free Figma kit's design language: white pages, grey
+  hairlines, small soft shadows, one purple brand colour and the Inter typeface. No Untitled UI code is used, only
+  its colour, shadow and spacing values, written here by hand.
 
-  The stock Tailwind "slate" and "indigo" scales are re-dyed here, so every page that uses
-  them picks up the new palette without touching its markup:
-    slate  -> aubergine-tinted neutrals (text, borders, surfaces)
-    indigo -> peacock green (primary actions, links, focus)
+  Every page uses Tailwind's stock colour names, and this file gives them Untitled UI's values:
+    slate          -> Gray (text, borders, surfaces)
+    indigo         -> Brand (main buttons, links, focus). To change the app's colour, change only this scale.
+    green, emerald -> Success    red -> Error    amber, yellow -> Warning
+    sky            -> Blue light    blue, fuchsia, rose, orange, violet -> the same names in Untitled UI
 */
 @theme {
-  --font-sans: "Mukta", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-sans: "Inter Variable", "Inter", "Nirmala UI", "Segoe UI", system-ui, -apple-system, sans-serif;
+  /* Untitled UI's heaviest interface weight is semibold. */
+  --font-weight-bold: 600;
 
-  --color-slate-50: #f7f5f8;
-  --color-slate-100: #efebf1;
-  --color-slate-200: #e2dbe5;
-  --color-slate-300: #cbc1cf;
-  --color-slate-400: #9d91a3;
-  --color-slate-500: #74687a;
-  --color-slate-600: #594e5f;
-  --color-slate-700: #44394a;
-  --color-slate-800: #33263a;
-  --color-slate-900: #26192c;
-  --color-slate-950: #170e1b;
+  --color-slate-50: #fafafa;
+  --color-slate-100: #f5f5f5;
+  --color-slate-200: #e9eaeb;
+  --color-slate-300: #d5d7da;
+  --color-slate-400: #a4a7ae;
+  --color-slate-500: #717680;
+  --color-slate-600: #535862;
+  --color-slate-700: #414651;
+  --color-slate-800: #252b37;
+  --color-slate-900: #181d27;
+  --color-slate-950: #0a0d12;
+  /* Text is one step darker than the scale, so hints and small print stay easy to read on white. */
+  --text-color-slate-400: #717680;
+  --text-color-slate-500: #535862;
+  /* Lines between rows: gray 100 is too faint on a white page. */
+  --border-color-slate-100: #e9eaeb;
 
-  --color-indigo-50: #ecf6f4;
-  --color-indigo-100: #d3ebe7;
-  --color-indigo-200: #a7d6cf;
-  --color-indigo-300: #72bbb2;
-  --color-indigo-400: #3f9c93;
-  --color-indigo-500: #1d8077;
-  --color-indigo-600: #0f6a62;
-  --color-indigo-700: #0c5650;
-  --color-indigo-800: #0a4641;
-  --color-indigo-900: #093a36;
-  --color-indigo-950: #04201e;
+  --color-indigo-50: #f9f5ff;
+  --color-indigo-100: #f4ebff;
+  --color-indigo-200: #e9d7fe;
+  --color-indigo-300: #d6bbfb;
+  --color-indigo-400: #b692f6;
+  --color-indigo-500: #9e77ed;
+  --color-indigo-600: #7f56d9;
+  --color-indigo-700: #6941c6;
+  --color-indigo-800: #53389e;
+  --color-indigo-900: #42307d;
+  --color-indigo-950: #2c1c5f;
 
-  --color-zari-200: #f0dfae;
-  --color-zari-300: #e3c67a;
-  --color-zari-400: #d2ab4f;
-  --color-zari-500: #b98f32;
-  --color-zari-600: #957024;
+  --color-green-50: #ecfdf3;
+  --color-green-100: #dcfae6;
+  --color-green-200: #abefc6;
+  --color-green-300: #75e0a7;
+  --color-green-400: #47cd89;
+  --color-green-500: #17b26a;
+  --color-green-600: #079455;
+  --color-green-700: #067647;
+  --color-green-800: #085d3a;
+  --color-green-900: #074d31;
+  --color-emerald-50: #ecfdf3;
+  --color-emerald-100: #dcfae6;
+  --color-emerald-200: #abefc6;
+  --color-emerald-300: #75e0a7;
+  --color-emerald-400: #47cd89;
+  --color-emerald-500: #17b26a;
+  --color-emerald-600: #079455;
+  --color-emerald-700: #067647;
+  --color-emerald-800: #085d3a;
+  --color-emerald-900: #074d31;
+
+  --color-red-50: #fef3f2;
+  --color-red-100: #fee4e2;
+  --color-red-200: #fecdca;
+  --color-red-300: #fda29b;
+  --color-red-400: #f97066;
+  --color-red-500: #f04438;
+  --color-red-600: #d92d20;
+  --color-red-700: #b42318;
+  --color-red-800: #912018;
+  --color-red-900: #7a271a;
+
+  --color-amber-50: #fffaeb;
+  --color-amber-100: #fef0c7;
+  --color-amber-200: #fedf89;
+  --color-amber-300: #fec84b;
+  --color-amber-400: #fdb022;
+  --color-amber-500: #f79009;
+  --color-amber-600: #dc6803;
+  --color-amber-700: #b54708;
+  --color-amber-800: #93370d;
+  --color-amber-900: #7a2e0e;
+  --color-yellow-50: #fffaeb;
+  --color-yellow-200: #fedf89;
+  --color-yellow-700: #b54708;
+  --color-yellow-800: #93370d;
+
+  --color-orange-50: #fef6ee;
+  --color-orange-500: #ef6820;
+  --color-orange-600: #e04f16;
+  --color-sky-50: #f0f9ff;
+  --color-sky-200: #b9e6fe;
+  --color-sky-600: #0086c9;
+  --color-sky-700: #026aa2;
+  --color-sky-800: #065986;
+  --color-blue-50: #eff8ff;
+  --color-blue-100: #d1e9ff;
+  --color-blue-200: #b2ddff;
+  --color-blue-500: #2e90fa;
+  --color-blue-600: #1570ef;
+  --color-blue-700: #175cd3;
+  --color-fuchsia-50: #fdf4ff;
+  --color-fuchsia-100: #fbe8ff;
+  --color-fuchsia-200: #f6d0fe;
+  --color-fuchsia-500: #d444f1;
+  --color-fuchsia-600: #ba24d5;
+  --color-fuchsia-700: #9f1ab1;
+  --color-rose-50: #fff1f3;
+  --color-rose-200: #fecdd6;
+  --color-rose-700: #c01048;
+  --color-rose-900: #89123e;
+  --color-violet-50: #f5f3ff;
+  --color-violet-600: #7839ee;
+
+  --shadow-xs: 0 1px 2px rgb(10 13 18 / 0.05);
+  --shadow-sm: 0 1px 3px rgb(10 13 18 / 0.1), 0 1px 2px -1px rgb(10 13 18 / 0.1);
+  --shadow-md: 0 4px 6px -1px rgb(10 13 18 / 0.1), 0 2px 4px -2px rgb(10 13 18 / 0.06);
+  --shadow-lg: 0 12px 16px -4px rgb(10 13 18 / 0.08), 0 4px 6px -2px rgb(10 13 18 / 0.03), 0 2px 2px -1px rgb(10 13 18 / 0.04);
+  --shadow-xl: 0 20px 24px -4px rgb(10 13 18 / 0.08), 0 8px 8px -4px rgb(10 13 18 / 0.03), 0 3px 3px -1.5px rgb(10 13 18 / 0.04);
+  /* Buttons: a soft inner edge, slightly darker at the bottom. */
+  --shadow-button: 0 1px 2px rgb(10 13 18 / 0.05), inset 0 0 0 1px rgb(10 13 18 / 0.18), inset 0 -2px 0 rgb(10 13 18 / 0.05);
+  --shadow-button-solid: 0 1px 2px rgb(10 13 18 / 0.05), inset 0 0 0 1px rgb(10 13 18 / 0.18), inset 0 0 0 2px rgb(255 255 255 / 0.12), inset 0 -2px 0 rgb(10 13 18 / 0.05);
 }
 
 html { -webkit-font-smoothing: antialiased; }
-body { font-size: 15px; line-height: 1.55; }
+body { font-size: 14px; line-height: 1.5; }
 
-:focus-visible { outline: 2px solid var(--color-zari-500); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--color-indigo-500); outline-offset: 2px; }
 
-/*
-  The zari band: a woven temple-border strip (small gold triangles between two fine lines).
-  Used once, on the login panel — nowhere else.
-*/
-@utility zari-band {
-  background-color: var(--color-slate-900);
-  background-image:
-    linear-gradient(var(--color-zari-400), var(--color-zari-400)),
-    linear-gradient(var(--color-zari-400), var(--color-zari-400)),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='12' viewBox='0 0 10 12'%3E%3Cpath d='M1 0 L9 6 L1 12 Z' fill='%23d2ab4f'/%3E%3Ccircle cx='3.2' cy='6' r='1.1' fill='%2326192c'/%3E%3C/svg%3E");
-  background-size: 1px 100%, 1px 100%, 10px 12px;
-  background-position: 1px 0, calc(100% - 1px) 0, center 0;
-  background-repeat: repeat-y;
-}
-@utility zari-band-x {
-  background-color: var(--color-slate-900);
-  background-image:
-    linear-gradient(var(--color-zari-400), var(--color-zari-400)),
-    linear-gradient(var(--color-zari-400), var(--color-zari-400)),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='10' viewBox='0 0 12 10'%3E%3Cpath d='M0 9 L6 1 L12 9 Z' fill='%23d2ab4f'/%3E%3Ccircle cx='6' cy='6.8' r='1.1' fill='%2326192c'/%3E%3C/svg%3E");
-  background-size: 100% 1px, 100% 1px, 12px 10px;
-  background-position: 0 1px, 0 calc(100% - 1px), 0 center;
-  background-repeat: repeat-x;
+/* Checkboxes and radio buttons. In the base layer, so a size class on one still wins. */
+@layer base {
+  input[type="checkbox"], input[type="radio"] {
+    appearance: none;
+    flex-shrink: 0;
+    width: 1rem;
+    height: 1rem;
+    border: 1px solid var(--color-slate-300);
+    border-radius: 4px;
+    background: #fff center / 100% 100% no-repeat;
+    vertical-align: -0.1875rem;
+    cursor: pointer;
+  }
+  input[type="radio"] { border-radius: 50%; }
+  input[type="checkbox"]:checked, input[type="radio"]:checked { border-color: var(--color-indigo-600); background-color: var(--color-indigo-600); }
+  input[type="checkbox"]:checked { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M11 4 5.5 9.8 3 7.3'/%3E%3C/svg%3E"); }
+  input[type="radio"]:checked { background-image: radial-gradient(circle, #fff 0 3px, transparent 3.5px); }
+  input[type="checkbox"]:disabled, input[type="radio"]:disabled { cursor: not-allowed; opacity: 0.5; }
 }
 
 /* Reusable component classes (Tailwind v4 @utility syntax) */
-@utility card { @apply rounded-lg border border-slate-200 bg-white; }
-@utility btn { @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-md px-3.5 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50; }
-@utility btn-primary { @apply btn bg-indigo-600 text-white hover:bg-indigo-700; }
-@utility btn-secondary { @apply btn border border-slate-300 bg-white text-slate-700 hover:border-slate-400 hover:bg-slate-50; }
-@utility btn-danger { @apply btn bg-red-700 text-white hover:bg-red-800; }
-@utility btn-ghost { @apply btn text-slate-600 hover:bg-slate-100; }
-@utility input { @apply w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 focus:outline-none; }
-@utility input-error { @apply border-red-400 focus:border-red-500 focus:ring-red-100; }
-@utility label { @apply mb-1 block text-sm font-medium text-slate-700; }
-@utility th { @apply px-4 py-2.5 text-left text-[13px] font-semibold text-slate-500 bg-slate-50; }
-@utility td { @apply px-4 py-3 text-sm text-slate-700; }
-@utility page-title { @apply font-bold tracking-tight text-[1.75rem] leading-tight text-slate-900 sm:text-[2rem]; }
+@utility card { @apply rounded-xl border border-slate-200 bg-white shadow-xs; }
+@utility btn { @apply inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3.5 py-2.5 text-sm leading-5 font-semibold transition-colors duration-100 disabled:cursor-not-allowed disabled:opacity-50; }
+@utility btn-primary { @apply btn bg-indigo-600 text-white shadow-button-solid hover:bg-indigo-700; }
+@utility btn-secondary { @apply btn bg-white text-slate-700 shadow-button hover:bg-slate-50 hover:text-slate-800; }
+@utility btn-danger { @apply btn bg-red-600 text-white shadow-button-solid hover:bg-red-700; }
+@utility btn-ghost { @apply btn text-slate-600 hover:bg-slate-50 hover:text-slate-700; }
+@utility input { @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm leading-[22px] text-slate-900 shadow-xs placeholder:text-slate-400 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500; }
+@utility input-error { @apply border-red-300 focus:border-red-500 focus:ring-red-500; }
+@utility label { @apply mb-1.5 block text-sm font-medium text-slate-700; }
+@utility th { @apply bg-slate-50 px-4 py-3 text-left text-xs font-semibold whitespace-nowrap text-slate-500; }
+@utility td { @apply px-4 py-3.5 text-sm text-slate-600; }
+@utility page-title { @apply text-2xl leading-8 font-semibold tracking-[-0.01em] text-slate-900 sm:text-[1.875rem] sm:leading-[2.375rem]; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
 
 /*
-  New Catalogue. The steps are joined by a zari thread (a fine gold dashed line), and each colour of a design is a
-  strip of cloth dyed in that colour (the swatch). A colour not picked yet is undyed cloth: a fine diagonal weave.
+  New Catalogue: each colour of a design shows as a small swatch in the saree's own colour. A colour not picked yet
+  is a fine diagonal weave.
 */
-@utility zari-thread {
-  background-image: linear-gradient(var(--color-zari-400) 60%, transparent 0);
-  background-size: 2px 7px;
-  background-repeat: repeat-y;
-}
 @utility swatch {
-  @apply inline-flex shrink-0 justify-center items-center rounded-[3px] font-semibold leading-none;
-  box-shadow: inset 0 -3px 0 var(--color-zari-400), inset 0 0 0 1px rgb(38 25 44 / 0.12);
+  @apply inline-flex shrink-0 items-center justify-center rounded-[4px] leading-none font-semibold;
+  box-shadow: inset 0 0 0 1px rgb(10 13 18 / 0.12);
 }
 @utility swatch-empty {
   background-color: var(--color-slate-100);
   background-image: repeating-linear-gradient(135deg, transparent 0 3px, var(--color-slate-200) 3px 4px);
-  color: var(--color-slate-500);
+  color: var(--color-slate-600);
 }

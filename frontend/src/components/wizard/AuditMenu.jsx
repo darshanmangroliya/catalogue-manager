@@ -24,7 +24,7 @@ export default function AuditMenu({ onPick }) {
         <FileSearch className="h-4 w-4" /> Audit a live listing <ChevronDown className="h-4 w-4 text-slate-400" />
       </button>
       {open && (
-        <div role="menu" className="absolute right-0 z-40 mt-1.5 w-72 overflow-hidden rounded-lg border border-slate-200 bg-white py-1 shadow-[0_12px_32px_-12px_rgb(38_25_44/0.35)]">
+        <div role="menu" className="absolute right-0 z-40 mt-1.5 w-72 overflow-hidden rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
           {['Meesho', 'Flipkart'].map((m) => (
             <button key={m} type="button" role="menuitem" aria-label={`Audit a live ${m} listing`} onClick={() => pick(m)}
               className="flex w-full items-start gap-3 px-3 py-2.5 text-left hover:bg-slate-50 focus:bg-slate-50 focus:outline-none">

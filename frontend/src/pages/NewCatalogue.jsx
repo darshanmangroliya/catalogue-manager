@@ -629,14 +629,14 @@ export default function NewCatalogue() {
                   </SelectCard>
                 ))}
               </div>
-            ) : <p className="text-sm text-slate-500">No active {m} accounts. <Link className="text-indigo-600 hover:underline" to="/accounts">Add one in Seller Accounts</Link>.</p>}
+            ) : <p className="text-sm text-slate-500">No active {m} accounts. <Link className="font-medium text-indigo-700 hover:underline" to="/accounts">Add one in Seller Accounts</Link>.</p>}
           </StepSection>
         ))}
         {!activeAccounts.length && (
-          <p className="text-sm text-slate-500">No active seller accounts. <Link className="text-indigo-600 hover:underline" to="/accounts">Add one in Seller Accounts</Link>.</p>
+          <p className="text-sm text-slate-500">No active seller accounts. <Link className="font-medium text-indigo-700 hover:underline" to="/accounts">Add one in Seller Accounts</Link>.</p>
         )}
         {sel.chosen.length > 0 && (
-          <div className="rounded-md border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">
+          <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">
             <span className="font-semibold">Selected: </span>
             {w.platforms.filter((m) => chosenBy[m].length).map((m, k) => <span key={m}>{k > 0 && ' · '}<b>{m}</b> → {accountLine(m)}</span>)}
           </div>
@@ -711,7 +711,7 @@ export default function NewCatalogue() {
                   <div className="flex flex-wrap gap-2">
                     {activeCategories.map((c) => <Choice key={c.id} active={w.categoryId === c.id} onClick={() => update({ categoryId: c.id })}>{c.name}</Choice>)}
                   </div>
-                ) : <p className="text-sm text-slate-500"><Link className="text-indigo-600 hover:underline" to="/categories">Add a saree category</Link> first.</p>}
+                ) : <p className="text-sm text-slate-500"><Link className="font-medium text-indigo-700 hover:underline" to="/categories">Add a saree category</Link> first.</p>}
               </div>
               {platforms.filter((m) => templatesOf(m).length > 1).map((m) => (
                 <div key={m}>
@@ -843,14 +843,14 @@ export default function NewCatalogue() {
           )}
           {both && (
             <div className="grid gap-3 md:grid-cols-2">
-              <div className="rounded-md border border-fuchsia-100 bg-fuchsia-50/30 p-3">
+              <div className="rounded-lg border border-fuchsia-100 bg-fuchsia-50/30 p-3">
                 <p className="mb-2"><MarketplaceTag marketplace="Meesho" /></p>
                 <div className="grid grid-cols-2 gap-3">
                   <div><label className="label">Selling price (₹)</label><input className="input" inputMode="decimal" value={dz.price} onChange={(e) => setDesign(d, { price: e.target.value })} /></div>
                   <div><label className="label">MRP (₹)</label><input className="input" inputMode="decimal" value={dz.mrp} onChange={(e) => setDesign(d, { mrp: e.target.value })} /></div>
                 </div>
               </div>
-              <div className="rounded-md border border-blue-100 bg-blue-50/30 p-3">
+              <div className="rounded-lg border border-blue-100 bg-blue-50/30 p-3">
                 <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                   <MarketplaceTag marketplace="Flipkart" />
                   <label className="inline-flex items-center gap-2 text-sm text-slate-600">
@@ -999,7 +999,7 @@ export default function NewCatalogue() {
   const serverBanners = (
     <>
       {result?.warnings?.length > 0 && (
-        <div className="mb-4 flex gap-3 rounded-md border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+        <div className="mb-4 flex gap-3 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
           <AlertTriangle className="h-5 w-5 shrink-0" />
           <div>
             <p className="font-semibold">{result.warnings.length} photo listing{result.warnings.length === 1 ? '' : 's'} may be refused as the same product</p>
@@ -1013,7 +1013,7 @@ export default function NewCatalogue() {
         </div>
       )}
       {blocked && (
-        <div className="mb-4 flex gap-3 rounded-md border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+        <div className="mb-4 flex gap-3 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800">
           <AlertTriangle className="h-5 w-5 shrink-0" />
           <div>
             <p className="font-semibold">Nothing was made for any account{both ? ', on Meesho or Flipkart' : ''}.</p>
@@ -1040,7 +1040,7 @@ export default function NewCatalogue() {
                   <p className="mt-0.5 text-sm text-slate-500">These sarees go to <b>{chosenNew.map((a) => a.storeName).join(', ')}</b> with the same SKUs and photos. Each account gets its own file{hasF ? ', and each Flipkart file keeps that account\'s template name' : ''}.</p>
                 )}
               </div>
-              <button className="inline-flex items-center gap-1.5 rounded-md border border-red-300 bg-white px-3 py-1.5 text-sm font-semibold text-red-700 transition-colors hover:border-red-500 hover:bg-red-50" onClick={() => setClearing(true)}><Eraser className="h-4 w-4" /> Clear form</button>
+              <button className="inline-flex items-center gap-1.5 rounded-lg border border-red-300 bg-white px-3 py-1.5 text-sm font-semibold text-red-700 transition-colors hover:border-red-500 hover:bg-red-50" onClick={() => setClearing(true)}><Eraser className="h-4 w-4" /> Clear form</button>
             </div>
             {serverBanners}
             <div className="space-y-4">{designs.map(renderDesign)}</div>
@@ -1075,7 +1075,7 @@ export default function NewCatalogue() {
         <div className="card p-5">
           <p className="flex items-center gap-2 text-lg font-semibold text-emerald-800"><CheckCircle2 className="h-5 w-5" /> {finished.batches.length + finished.remade.length} file{finished.batches.length + finished.remade.length === 1 ? '' : 's'} ready</p>
           <p className="mt-1 text-sm text-slate-600">They are downloading now. Upload each one on its own account's seller panel, then record it under <b>Catalogues made here</b> below or on <Link className="text-indigo-700 underline" to="/history">Upload History</Link>.</p>
-          <ul className="mt-3 divide-y divide-slate-100 rounded-md border border-slate-200">
+          <ul className="mt-3 divide-y divide-slate-100 rounded-lg border border-slate-200">
             {[...finished.batches.map((b) => ['new', b]), ...finished.remade.map((b) => ['existing', b])].map(([t, b]) => (
               <li key={`${t}:${b.id}`} className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm">
                 <span className="font-semibold">{b.batchCode}</span>
@@ -1094,7 +1094,7 @@ export default function NewCatalogue() {
       ) : (
         <div className="space-y-5">
           {issues.some((x) => x.length) ? (
-            <div className="rounded-md border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+            <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
               <p className="font-semibold">Fix these before the file can be made</p>
               <ul className="mt-1 space-y-1">
                 {issues.flatMap((x, i) => x.map((y) => [i, y])).slice(0, 12).map(([i, y], k) => (
@@ -1103,7 +1103,7 @@ export default function NewCatalogue() {
               </ul>
             </div>
           ) : (
-            <p className="flex items-center gap-2 rounded-md border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"><CheckCircle2 className="h-4 w-4" /> Every required detail is filled in. {canFinish ? `Press ${finalLabel} to make the file${existingToMake.length + chosenNew.length > 1 ? 's' : ''}.` : ''}</p>
+            <p className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"><CheckCircle2 className="h-4 w-4" /> Every required detail is filled in. {canFinish ? `Press ${finalLabel} to make the file${existingToMake.length + chosenNew.length > 1 ? 's' : ''}.` : ''}</p>
           )}
           {serverBanners}
 
@@ -1177,7 +1177,7 @@ export default function NewCatalogue() {
           )}
 
           {platforms.length > 0 && (gaps.defaults.length > 0 || gapGroups.length > 0) && (
-            <div className="space-y-3 rounded-md border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+            <div className="space-y-3 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
               {gaps.defaults.length > 0 && category && (
                 <div>
                   <p className="font-semibold">Check these match the {category.name} fabric</p>

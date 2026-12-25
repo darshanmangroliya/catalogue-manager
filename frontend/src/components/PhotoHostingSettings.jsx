@@ -37,7 +37,7 @@ export default function PhotoHostingSettings() {
 
   return (
     <>
-      <h2 className="font-semibold text-slate-900">Photo hosting (Cloudinary)</h2>
+      <h2 className="text-base font-semibold text-slate-900">Photo hosting (Cloudinary)</h2>
       <p className="mt-1 text-sm text-slate-500">
         Meesho and Flipkart need each photo as a web link. The app uploads your photos to your own free Cloudinary account and puts the links in the file for you.
       </p>
@@ -45,7 +45,7 @@ export default function PhotoHostingSettings() {
       {status === null ? (
         <div className="py-6"><Spinner /></div>
       ) : status.configured && !editing ? (
-        <div className="mt-4 rounded-md border border-green-200 bg-green-50 p-4 text-sm text-green-800">
+        <div className="mt-4 rounded-lg border border-green-200 bg-green-50 p-4 text-sm text-green-800">
           <p className="flex items-center gap-2 font-medium"><CheckCircle2 className="h-4 w-4" /> Connected to Cloudinary</p>
           <p className="mt-1">Cloud name: <b>{status.cloudName}</b> · API Key: {status.apiKeyHint}</p>
           <button className="btn-secondary mt-3" onClick={() => setEditing(true)}>Change keys</button>
@@ -53,7 +53,7 @@ export default function PhotoHostingSettings() {
       ) : (
         <>
           <ol className="mt-4 list-decimal space-y-1 rounded-md bg-slate-50 p-4 pl-8 text-sm text-slate-700">
-            <li>Open <a className="inline-flex items-center gap-1 font-medium text-indigo-600 hover:underline" href="https://cloudinary.com/users/register_free" target="_blank" rel="noreferrer">cloudinary.com/users/register_free <ExternalLink className="h-3 w-3" /></a> and sign up (free, no card needed).</li>
+            <li>Open <a className="inline-flex items-center gap-1 font-medium text-indigo-700 hover:underline" href="https://cloudinary.com/users/register_free" target="_blank" rel="noreferrer">cloudinary.com/users/register_free <ExternalLink className="h-3 w-3" /></a> and sign up (free, no card needed).</li>
             <li>After signing in, open <b>Settings</b> (gear icon, bottom left) → <b>API Keys</b>. Your <b>Cloud name</b> is shown at the top of that page.</li>
             <li>Copy the <b>Cloud name</b>, the <b>API Key</b> and the <b>API Secret</b> (click the eye icon to show it) into the boxes below, then press Connect.</li>
           </ol>
