@@ -75,14 +75,14 @@ test('the description is one box for both, unless the design has its own text fo
 })
 
 test('each other colour gets its own keywords, name and last sentence, only while its colour is the same', () => {
-  const colours = [{ name: 'Red', keywords: ['silk saree', 'red saree', 'lal sadi'], productName: 'Red Wedding Saree', line: 'Lal rang shaadi ke liye.' }]
+  const colours = [{ name: 'Red', keywords: ['silk saree', 'red saree', 'lal sadi'], productName: 'Red Wedding Saree', line: 'Lal rang shaadi ke liye.', flipkartLine: 'This red saree suits weddings.' }]
   const d = { ...design, ...textPatch({ design, content: { ...content, colours }, platforms: ['Meesho', 'Flipkart'], used }) }
   const rows = (x) => [platformRows([x], 'Meesho', Meesho, { separatePrice: true }), platformRows([x], 'Flipkart', Flipkart, { separatePrice: true })]
   let [m, f] = rows(d)
   assert.deepEqual(m.map((r) => r.productName), ['Blue Saree with Gold Border', 'Red Wedding Saree'])
   assert.deepEqual(m.map((r) => r.extra['Product Description']), ['Meesho words, blue.', 'Meesho words, red. Lal rang shaadi ke liye.'])
   assert.deepEqual(f.map((r) => r.extra['Search Keywords']), ['1::2::3::4::5', 'silk saree::red saree::lal sadi'])
-  assert.deepEqual(f.map((r) => r.extra.Description), ['Flipkart words, blue.', 'Flipkart words, red.'])
+  assert.deepEqual(f.map((r) => r.extra.Description), ['Flipkart words, blue.', 'Flipkart words, red. This red saree suits weddings.'])
   assert.deepEqual(d.colours.map(({ sku, images, extra }) => ({ sku, images, extra })), design.colours.map(({ sku, images, extra }) => ({ sku, images, extra })))
   assert.ok(!JSON.stringify([m, f]).includes('append')) // never sent with the sarees
   // Kept in a draft.
@@ -98,10 +98,16 @@ test('each other colour gets its own keywords, name and last sentence, only whil
   assert.deepEqual(replacedParts(d, textPatch({ design: d, content: { ...content, colours: [{ ...colours[0], line: 'New.' }] }, platforms: ['Meesho', 'Flipkart'], used })).at(-1), 'text of the other colours')
 })
 
+test('30 keywords: the first 5 go to the file', () => {
+  const keywords = Array.from({ length: 30 }, (_, i) => `k${i}`)
+  const p = textPatch({ design, content: { ...content, colours: [{ name: 'Red', keywords }] }, platforms: ['Flipkart'], used })
+  assert.equal(p.colours[1].text.extra['Search Keywords'], 'k0::k1::k2::k3::k4')
+})
+
 test('seven colours share out the states, and every one gets Hindi', () => {
   const all = LANGUAGES.map(([id]) => id)
   const sets = Array.from({ length: 7 }, (_, i) => languagesFor(all, i))
-  assert.ok(sets.every((s) => s[0] === 'hi' && s.length === 2))
+  assert.ok(sets.every((s) => s[0] === 'hi' && new Set(s).size === all.length))
   assert.equal(new Set(sets.map((s) => s[1])).size, 7)
   assert.deepEqual(languagesFor(['ta'], 3), ['ta'])
   assert.deepEqual(languagesFor([], 3), [])

@@ -55,6 +55,7 @@ export function TextField({ section, field, values, warnings, busy, disabled, on
       <div className="flex flex-wrap items-center justify-between gap-x-2">
         <label className="label mb-0" htmlFor={id}>{label}{kind === 'list' && <span className="font-normal text-slate-400"> (one per line)</span>}</label>
         <div className="flex items-center">
+          {kind === 'list' && text.trim() && <span className="mr-1 text-xs text-slate-400">{text.split('\n').filter((x) => x.trim()).length}</span>}
           {kind !== 'list' && text && <span className="mr-1 text-xs text-slate-400">{text.length} characters</span>}
           <CopyButton text={text} label={label} />
           {onRegenerate && <RegenerateButton target={path} label={label} busy={busy} disabled={disabled} onClick={onRegenerate} />}
@@ -62,7 +63,7 @@ export function TextField({ section, field, values, warnings, busy, disabled, on
       </div>
       {kind === 'line'
         ? <input id={id} className="input" value={text} onChange={change} />
-        : <textarea id={id} className="input" rows={kind === 'list' ? 5 : name === 'shortDescription' ? 3 : 8} value={text} onChange={change} />}
+        : <textarea id={id} className="input" rows={kind === 'list' ? 5 : name === 'shortDescription' || name === 'line' ? 3 : name === 'flipkartLine' ? 5 : 8} value={text} onChange={change} />}
       {note && <p className="mt-1 text-xs text-slate-500">{note}</p>}
       <Warnings items={warnings.filter((w) => w.path === path)} />
     </div>

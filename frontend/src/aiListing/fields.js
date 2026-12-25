@@ -18,12 +18,13 @@ export const TITLES = [
 ]
 
 // [field, label, kind, note]. kind: line | text | list
+const FIRST_5 = 'The first 5 go to the Flipkart file, which takes no more. The words of the others are used in the description.'
 export const FLIPKART = [
   ['title', 'Product title', 'line', 'To copy only: Flipkart writes the title itself, so its file has no title column.'],
   ['shortDescription', 'Short description', 'text', 'To copy only: not in the file.'],
   ['description', 'Detailed description', 'text'],
   ['keyFeatures', 'Five key features', 'list'],
-  ['searchKeywords', 'Search keywords', 'list', 'The first 5 go to the Flipkart file, if your template has the column.'],
+  ['searchKeywords', 'Search keywords', 'list', FIRST_5],
   ['confirm', 'Details to confirm before listing', 'list'],
 ]
 export const MEESHO = [
@@ -41,9 +42,10 @@ export const TIPS = [
 ]
 // [field, label, kind, note, marketplace]
 export const COLOUR_TEXT = [
-  ['keywords', 'Search keywords', 'list', 'The first 5 go to the Flipkart file, if your template has the column.', 'Flipkart'],
+  ['keywords', 'Search keywords', 'list', FIRST_5, 'Flipkart'],
+  ['flipkartLine', 'End of the Flipkart description', 'text', '', 'Flipkart'],
   ['productName', 'Meesho product name', 'line', '', 'Meesho'],
-  ['line', 'Last sentence of the Meesho description', 'line', '', 'Meesho'],
+  ['line', 'End of the Meesho description', 'text', '', 'Meesho'],
 ]
 export const MAX_COLOURS = 12
 
@@ -55,10 +57,11 @@ export const LANGUAGES = [
 export const languageNames = (ids) => LANGUAGES.filter(([id]) => ids.includes(id)).map(([, label]) => label).join(' and ')
 
 /**
- * The languages of one colour: Hindi, which most states understand, and one state's language. Flipkart takes only 5
- * keywords, so the states are shared out over the colours.
+ * The chosen languages in the order for one colour. The first two get a place in the 5 keywords of Flipkart's file: Hindi,
+ * which most states understand, and one state's language, another one for each colour. The others follow in the longer list.
  */
 export function languagesFor(chosen, colourIndex) {
   const states = LANGUAGES.map(([id]) => id).filter((id) => id !== 'hi' && chosen.includes(id))
-  return [...(chosen.includes('hi') ? ['hi'] : []), ...(states.length ? [states[colourIndex % states.length]] : [])]
+  const at = states.length ? colourIndex % states.length : 0
+  return [...(chosen.includes('hi') ? ['hi'] : []), ...states.slice(at), ...states.slice(0, at)]
 }

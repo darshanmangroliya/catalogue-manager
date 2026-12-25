@@ -31,13 +31,17 @@ Rules:
 
 const NAMES = { ...Object.fromEntries(Object.keys(ATTRIBUTES).map((k) => [k, k])), baseColour: 'base colour', secondaryColours: 'other colours', fabricLook: 'look of the cloth', print: 'print or design', blouse: 'blouse piece', decoration: 'decorative elements', style: 'overall style', occasions: 'suitable occasions', appeal: 'customer appeal', fabric: 'fabric', work: 'work', facts: 'other facts', notes: "the seller's own description" }
 
-// Search phrases: Flipkart's file takes 5, so each set is planned as 5 different kinds of search.
-const KEYWORD_PLAN = `Search phrases are what a buyer types: 2 to 6 words, lower case, no commas. The first 5 are used, so plan them:
-1. fabric or saree type (this one may be the same for every colour)
-2. the colour name with "saree"
-3. the colour with a confirmed occasion or with the design
-4 and 5. in the local languages named for that set; if fewer than 2 are named, use the border, work or design instead
-Apart from the first one, no phrase may be repeated for another colour.`
+// Search phrases: Flipkart's file takes 5, so those are long and each a different kind of search (about 25 to 30 words
+// together). The other 25 are single searches, whose words also go into the descriptions.
+const KEYWORD_PLAN = `Search phrases are what a buyer types: lower case, no commas, true for this saree. Each set has 30, no two with the same words.
+The first 5 matter most. Make each a natural search of 5 to 7 words, together using many different words:
+1. fabric or saree type, with "saree for women" (this one may be the same for every colour)
+2. the colour name with the design or border
+3. the colour with a confirmed occasion
+4 and 5. in the first two local languages named for that set; if fewer than 2 are named, use the border, work or design instead
+The other 25 have 2 to 5 words each: the colour with the type, design, border, pallu, style and each occasion; the saree without its colour; how a buyer would say it simply; and one phrase in each other local language named for that set.
+Phrases without a colour may be the same for every colour. Phrases 2 to 5 may not.
+Descriptions should use many of the words of these phrases, but only inside normal sentences. Never list the phrases there or repeat the same words again and again: marketplaces reject that.`
 
 const langNames = (ids) => ids.map((l) => LOCAL_WORDS[l].label).join(' and ') || 'none'
 
@@ -49,7 +53,7 @@ function localPart(ids) {
   })
   return `
 
-Local languages. Buyers in villages type their own language in English letters. Write one phrase for each language named for a set, with that language's words for the saree and its colour, from this list only:
+Local languages. Buyers in villages type their own language in English letters. Use that language's words for the saree and its colour, from this list only:
 ${rows.join('\n')}
 If the list has no word for a colour, use the colour's own name. Use a wedding phrase only if weddings are a confirmed occasion. Never use a local word for a fabric or work that is not confirmed.${ids.includes('hi') ? ' The Meesho description may have 1 or 2 easy Hindi words in English letters, such as shaadi, tyohar or pooja, if they are true for this saree. Everything else stays in simple English.' : ''}`
 }
@@ -60,9 +64,10 @@ function coloursPart(colours) {
 
 The same saree also comes in other colours. For "colours", write a set for each. Only the main colour changes: do not name a border, blouse or other colour there, because it may differ.
 ${colours.map((c, i) => `- colour${i + 1}: ${c.name}. Local languages: ${langNames(c.languages)}`).join('\n')}
-- keywords: 5 phrases by the plan above, in this order.
+- keywords: 30 phrases by the plan above, in this order.
 - productName: names this colour, and is worded differently from the other colours' names.
-- line: names this colour and when to wear it${colours.some((c) => c.languages.includes('hi')) ? ', in very simple Hindi typed in English letters for a colour that names Hindi, otherwise in simple English' : ', in simple English'}. A real sentence, not a list of keywords.`
+- line: names this colour and when to wear it${colours.some((c) => c.languages.includes('hi')) ? ', in very simple Hindi typed in English letters for a colour that names Hindi, otherwise in simple English' : ', in simple English'}. Real sentences, not a list of keywords.
+- flipkartLine: informative simple English that names this colour once or twice, and uses words of this set's phrases that the main description lacks, such as occasions and style. Say only what is confirmed.`
 }
 
 /**

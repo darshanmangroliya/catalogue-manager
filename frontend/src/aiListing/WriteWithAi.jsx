@@ -197,7 +197,7 @@ export default function WriteWithAi({ design, label, platforms, used, accountIds
   const replaced = patch ? replacedParts(design, patch) : []
   const copyOnly = withoutDescription(platforms, used)
   const sentTexts = platforms.flatMap((m) => (m === 'Meesho' ? ['meesho.productName', 'meesho.description'] : ['flipkart.description', 'flipkart.keyFeatures', 'flipkart.searchKeywords']))
-    .concat(names.flatMap((n) => [...(platforms.includes('Meesho') ? [`colours.${n}.productName`, `colours.${n}.line`] : []), ...(platforms.includes('Flipkart') ? [`colours.${n}.keywords`] : [])]))
+    .concat(names.flatMap((n) => [...(platforms.includes('Meesho') ? [`colours.${n}.productName`, `colours.${n}.line`] : []), ...(platforms.includes('Flipkart') ? [`colours.${n}.keywords`, `colours.${n}.flipkartLine`] : [])]))
   const open = l.warnings.filter((w) => sentTexts.includes(w.path)).length
   const use = () => {
     onUse(patch)
@@ -281,7 +281,7 @@ export default function WriteWithAi({ design, label, platforms, used, accountIds
               <AttributeEditor attributes={l.attributes} onChange={(attributes) => setL((x) => ({ ...x, attributes }))} />
               <fieldset className="mt-5">
                 <legend className="text-sm font-semibold text-slate-900">Words village buyers search with</legend>
-                <p className="mb-2 text-sm text-slate-500">Their own language, typed in English letters, such as “lal shaadi wali sadi”. Each colour gets Hindi and one state's language, because Flipkart takes only 5 keywords. Check the words you know.</p>
+                <p className="mb-2 text-sm text-slate-500">Their own language, typed in English letters, such as “lal shaadi wali sadi”. Every colour gets all the ticked languages. Hindi and one state's language, a different one for each colour, go in Flipkart's 5 keywords. Check the words you know.</p>
                 <div className="flex flex-wrap gap-x-5 gap-y-2">
                   {LANGUAGES.map(([id, name, states]) => (
                     <label key={id} className="inline-flex items-center gap-2 text-sm text-slate-700" title={states}>

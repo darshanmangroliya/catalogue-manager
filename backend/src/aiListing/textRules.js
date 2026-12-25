@@ -101,7 +101,7 @@ export function checkContent(content = {}, { attributes, meeshoWords, blockedWor
     if (s === 'tips') continue
     for (const k of Object.keys(fields)) if (k !== 'confirm') check(`${s}.${k}`, words(content[s]?.[k]), s === 'meesho')
   }
-  for (const c of content.colours || []) for (const k of Object.keys(COLOUR_TEXT)) check(`colours.${c.name}.${k}`, words(c[k]), k !== 'keywords')
+  for (const c of content.colours || []) for (const k of Object.keys(COLOUR_TEXT)) check(`colours.${c.name}.${k}`, words(c[k]), ['productName', 'line'].includes(k))
   const same = (a, b) => a && b && a.trim().toLowerCase() === b.trim().toLowerCase()
   if (same(content.flipkart?.title, content.meesho?.productName)) out.push({ path: 'meesho.productName', message: 'Same as the Flipkart title. Use different wording on each marketplace.' })
   if (same(content.flipkart?.description, content.meesho?.description)) out.push({ path: 'meesho.description', message: 'Same as the Flipkart description. Use different wording on each marketplace.' })

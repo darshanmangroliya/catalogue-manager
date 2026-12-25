@@ -8,6 +8,11 @@ import { LANGUAGES } from './localWords.js'
 const text = (describe) => ({ kind: 'text', describe })
 const list = (max, describe) => ({ kind: 'list', max, describe })
 
+// Flipkart's file takes 5 of them; the words of the others are for the descriptions. 30 asked, so that 25 are left when
+// some are dropped for an unconfirmed claim.
+const MAX_KEYWORDS = 30
+const KEYWORDS = 'exactly 30 different search phrases, in the order of the plan'
+
 export const TEXT = {
   titles: {
     seo: text('SEO-focused: starts with the words buyers search most'),
@@ -24,9 +29,9 @@ export const TEXT = {
   flipkart: {
     title: text('Product title, up to 100 characters'),
     shortDescription: text('1 or 2 sentences'),
-    description: text('Detailed description of 300 to 900 characters, plain sentences, no headings or bullets'),
+    description: text('Detailed description of 500 to 1200 characters, plain sentences, no headings or bullets'),
     keyFeatures: list(5, 'exactly 5 key features of 3 to 10 words'),
-    searchKeywords: list(10, '5 to 10 search phrases, best first'),
+    searchKeywords: list(MAX_KEYWORDS, KEYWORDS),
     confirm: list(12, 'product attributes the seller must confirm before listing, e.g. fabric, saree length, blouse piece'),
   },
   meesho: {
@@ -52,9 +57,10 @@ export const TEXT = {
 }
 // The text of the design's other colours, one set for each: content.colours = [{ name: 'Red', keywords, … }].
 export const COLOUR_TEXT = {
-  keywords: list(5, 'exactly 5 Flipkart search phrases for this colour, best first'),
+  keywords: list(MAX_KEYWORDS, KEYWORDS),
   productName: text('Meesho product name for this colour, up to 100 characters'),
-  line: text('One short, simple sentence for the end of the Meesho description of this colour, up to 200 characters'),
+  line: text('2 short, simple sentences for the end of the Meesho description of this colour, up to 250 characters'),
+  flipkartLine: text('3 or 4 simple sentences for the end of the Flipkart description of this colour, 200 to 450 characters'),
 }
 export const MAX_COLOURS = 12
 export const SECTIONS = [...Object.keys(TEXT), 'colours']

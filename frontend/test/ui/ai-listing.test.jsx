@@ -175,8 +175,8 @@ describe('Write with AI', () => {
     await u.click(button('Write the missing text'))
     const sent = aiListingApi.generate.mock.calls[0][1]
     expect(sent.targets).toEqual(['colours'])
-    expect(sent.languages).toEqual(['hi', 'mr'])
-    expect(sent.colours).toEqual([{ name: 'Red', languages: ['hi', 'bn'] }, { name: 'Green', languages: ['hi', 'te'] }])
+    expect(sent.languages).toEqual(['hi', 'mr', 'bn', 'te', 'ta', 'kn', 'or'])
+    expect(sent.colours).toEqual([{ name: 'Red', languages: ['hi', 'bn', 'te', 'ta', 'kn', 'or', 'mr'] }, { name: 'Green', languages: ['hi', 'te', 'ta', 'kn', 'or', 'mr', 'bn'] }])
     const red = await screen.findByRole('group', { name: 'Text for Red' })
     expect(within(red).queryByText('Search keywords')).toBeNull() // Meesho's file has no keywords
     const name = within(red).getByLabelText('Meesho product name')

@@ -2,7 +2,7 @@ import { StepSection } from '../components/wizard/parts.jsx'
 import { COLOUR_TEXT, languageNames } from './fields.js'
 import { RegenerateButton, TextField } from './parts.jsx'
 
-/** The text of the design's other colours: each has its own search keywords (Flipkart), and name and last sentence (Meesho). */
+/** The text of the design's other colours: each has its own search keywords, product name (Meesho) and end of the description. */
 export default function ColourSets({ colours, sets, platforms, busy, disabled, warnings, onChange, onRegenerate }) {
   const fields = COLOUR_TEXT.filter(([, , , , marketplace]) => platforms.includes(marketplace))
   return (
@@ -14,7 +14,7 @@ export default function ColourSets({ colours, sets, platforms, busy, disabled, w
           return (
             <div key={name} role="group" aria-label={`Text for ${name}`} className="rounded-md border border-slate-200 p-3">
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                <p className="text-sm font-semibold text-slate-900">{name}{languages.length > 0 && <span className="font-normal text-slate-500"> · {languageNames(languages)}</span>}</p>
+                <p className="text-sm font-semibold text-slate-900">{name}{languages.length > 0 && <span className="font-normal text-slate-500"> · {languageNames(languages.slice(0, 2))} first</span>}</p>
                 <RegenerateButton target={`colours:${name}`} label={`${name} text`} busy={busy} disabled={disabled} onClick={() => onRegenerate([name], `colours:${name}`)} />
               </div>
               {set

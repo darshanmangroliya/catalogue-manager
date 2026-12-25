@@ -63,8 +63,11 @@ Edits in the window are saved by themselves, and the button opens the same text 
 Pick the **Color** of every colour in the form first. Then **Each colour** in the window has a set for colours 2 and up, written
 in the same request (up to 12 colours):
 
-- **Flipkart:** its own 5 search keywords. Flipkart takes 5 per saree, so 7 colours give up to 35 different searches.
-- **Meesho:** its own product name, and one more sentence at the end of the description. Meesho's file has no keyword column, so
+- **Flipkart:** 30 search keywords of its own (a few are dropped if they claim something you have not confirmed), and its own
+  sentences at the end of the description. Flipkart's template says "Please enter a maximum of 5 keywords", so the first 5 go in
+  the file. They are long phrases, about 25 to 30 words together. Words of the others are worked into the description as normal
+  sentences, because a plain list of keywords there can be rejected. The full list is there to copy.
+- **Meesho:** its own product name, and more sentences at the end of the description. Meesho's file has no keyword column, so
   the search words have to be in the name and description.
 
 Colour 1 uses the main text. After **Use in this design**, each colour's card shows its own text, to edit or remove. If you pick
@@ -72,8 +75,8 @@ another Color later, that colour's text is not used until you write it again.
 
 ## Words village buyers search with
 
-Many buyers type their own language in English letters: *lal sadi*, *lagnasathi sadi*, *kalyana pudavai*. Each colour gets
-one Hindi phrase and one phrase from a state's language, so seven colours cover seven languages. The words come from the list in
+Many buyers type their own language in English letters: *lal sadi*, *lagnasathi sadi*, *kalyana pudavai*. Every colour gets
+phrases in all the ticked languages. In Flipkart's 5 keywords go Hindi and one state's language, a different one for each colour. The words come from the list in
 `backend/src/aiListing/localWords.js`; correct one there and restart the app. The list has not been checked by native speakers, so
 read the languages you know. Local words for silk, cotton, zari and so on are flagged like the English ones when not confirmed.
 

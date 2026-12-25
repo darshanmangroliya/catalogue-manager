@@ -6,6 +6,7 @@ import { sareeColourName } from '../utils/sareeSwatch.js'
 import { typedColumns } from '../utils/platforms.js'
 import { listingTextColumns, MAX_KEYWORDS } from '../utils/flipkartAudit.js'
 
+const LINE = { Meesho: 'line', Flipkart: 'flipkartLine' } // the field with a colour's own end of the description
 const str = (v) => String(v ?? '').trim()
 const lines = (v, max) => (Array.isArray(v) ? v : []).map(str).filter(Boolean).slice(0, max).join('::')
 const sectionOf = (marketplace) => marketplace.toLowerCase()
@@ -23,8 +24,8 @@ export function textIssues({ content, platforms, used }) {
     const limit = column.maxLength
     if (!description) out.push(`Fill the ${m} description.`)
     else if (limit && description.length > limit) out.push(`Shorten the ${m} description to ${limit} characters (it has ${description.length}).`)
-    else if (limit && m === 'Meesho') {
-      for (const c of content.colours || []) if (str(c.line) && description.length + str(c.line).length + 2 > limit) out.push(`${c.name}: the Meesho description with its last sentence is over ${limit} characters. Shorten one of them.`)
+    else if (limit) {
+      for (const c of content.colours || []) if (str(c[LINE[m]]) && description.length + str(c[LINE[m]]).length + 2 > limit) out.push(`${c.name}: the ${m} description with its own ending is over ${limit} characters. Shorten one of them.`)
     }
   }
   return out
@@ -36,10 +37,10 @@ export const withoutDescription = (platforms, used) => platforms.filter((m) => !
 /** The own text of one colour from its set, or null: { colour, productName?, extra, append }. See ownText in designs.js. */
 function colourPatch(set, platforms, used) {
   const text = { colour: set.name, extra: {}, append: {} }
-  if (platforms.includes('Meesho')) {
-    const column = descriptionColumn(used.Meesho)
-    if (str(set.productName)) text.productName = str(set.productName)
-    if (column && str(set.line)) text.append[column.header] = str(set.line)
+  if (platforms.includes('Meesho') && str(set.productName)) text.productName = str(set.productName)
+  for (const m of platforms) {
+    const column = descriptionColumn(used[m])
+    if (column && str(set[LINE[m]]) && !text.append[column.header]) text.append[column.header] = str(set[LINE[m]])
   }
   if (platforms.includes('Flipkart')) {
     const { keywords } = listingTextColumns(used.Flipkart)

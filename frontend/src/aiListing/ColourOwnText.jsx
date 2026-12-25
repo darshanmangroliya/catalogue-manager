@@ -19,7 +19,7 @@ export default function ColourOwnText({ colour, onChange }) {
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2"><p className="text-xs font-semibold text-slate-700">Own text of this colour</p>{remove}</div>
       <div className="grid gap-3 sm:grid-cols-2">
         {text.productName !== undefined && box('Product name', text.productName, (productName) => onChange({ ...text, productName }))}
-        {Object.entries(text.append || {}).map(([h, v]) => box(`Last sentence of ${h}`, v, (x) => onChange({ ...text, append: { ...text.append, [h]: x } })))}
+        {Object.entries(text.append || {}).map(([h, v]) => box(`End of ${h}`, v, (x) => onChange({ ...text, append: { ...text.append, [h]: x } }), 4))}
         {Object.entries(text.extra || {}).map(([h, v]) => box(`${h} (one per line)`, String(v).split('::').join('\n'), (x) => onChange({ ...text, extra: { ...text.extra, [h]: fromLines(x) } }), 5))}
       </div>
     </div>

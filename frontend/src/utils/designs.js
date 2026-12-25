@@ -113,7 +113,7 @@ export function labelFor(designs, d, c) {
 }
 
 /**
- * A colour's own text (Write with AI): { colour, productName, extra: { header: value }, append: { header: sentence } }.
+ * A colour's own text (Write with AI): { colour, productName, extra: { header: value }, append: { header: sentences } }.
  * It was written for one colour name, so it stops counting when another colour is picked.
  */
 export const ownText = (c) => (c?.text && c.text.colour === sareeColourName(c.extra) ? c.text : null)
