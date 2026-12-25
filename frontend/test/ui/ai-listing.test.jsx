@@ -51,7 +51,7 @@ describe('AI Listing Generator', () => {
     expect(await screen.findByLabelText('Photo 1 shows')).toHaveValue('front')
     aiListingApi.analyse.mockResolvedValue(listing())
     await u.click(button('Analyse photos'))
-    expect(aiListingApi.analyse).toHaveBeenCalledWith({ photos: [photo], fresh: false })
+    expect(aiListingApi.analyse).toHaveBeenCalledWith({ photos: [photo], notes: '', fresh: false })
     expect(await screen.findByLabelText('Base colour')).toHaveValue('Blue')
     // Not proven by the photo: unticked until you say so. Typing a detail ticks it.
     expect(screen.getByLabelText('Decorative elements is correct')).not.toBeChecked()
@@ -131,6 +131,35 @@ describe('AI Listing Generator', () => {
     expect(button('Analyse photos')).toBeDisabled()
     await u.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'New Catalogue' }))
     expect(await screen.findByText('Marketplace & seller accounts')).toBeInTheDocument()
+  })
+})
+
+describe('Your own description', () => {
+  const box = () => screen.getByLabelText(/Your description of this saree/)
+  test('is kept until analysed, sent with the photos and the text request, and a change asks for a new analysis', async () => {
+    const u = userEvent.setup()
+    localStorage.setItem('cm:ai-listing-photos', JSON.stringify([photo]))
+    localStorage.setItem('cm:ai-listing-notes', 'Art silk')
+    await renderApp('/ai-listing', { accounts: [shop()] })
+    expect(box()).toHaveValue('Art silk') // typed before a refresh
+    await u.type(box(), ', zari border')
+    const notes = 'Art silk, zari border'
+    expect(localStorage.getItem('cm:ai-listing-notes')).toBe(notes)
+    const own = { notes: { value: notes, confirmed: true, source: 'you' }, fabric: { value: 'Art silk', confirmed: true, source: 'notes' } }
+    aiListingApi.analyse.mockResolvedValue(listing({ analysedNotes: notes, attributes: { ...attributes, ...own } }))
+    await waitFor(() => expect(button('Analyse photos')).toBeEnabled())
+    await u.click(button('Analyse photos'))
+    expect(aiListingApi.analyse).toHaveBeenCalledWith({ photos: [photo], notes, fresh: false })
+    expect(await screen.findByLabelText('Fabric')).toHaveValue('Art silk')
+    expect(screen.getByText('From your description')).toBeInTheDocument()
+    expect(box()).toHaveValue(notes)
+    expect(localStorage.getItem('cm:ai-listing-notes')).toBeNull()
+    expect(screen.queryByText(/your description changed/)).toBeNull()
+    await u.type(box(), ', 5.5 m')
+    expect(screen.getByText(/your description changed/)).toBeInTheDocument()
+    aiListingApi.generate.mockResolvedValue(listing({ content }))
+    await u.click(button('Generate listing'))
+    expect(aiListingApi.generate.mock.calls[0][1].attributes.notes).toEqual({ value: `${notes}, 5.5 m`, confirmed: true, source: 'you' })
   })
 })
 

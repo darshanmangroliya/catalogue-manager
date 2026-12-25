@@ -12,8 +12,8 @@ const aiListingSchema = new mongoose.Schema(
       type: [new mongoose.Schema({ url: { type: String, required: true }, role: { type: String, enum: PHOTO_ROLES, default: 'other' } }, { _id: false })],
       default: [],
     },
-    photosKey: { type: String, required: true }, // fingerprint of the photo links: the same photos reuse the analysis
-    analysis: { type: mongoose.Schema.Types.Mixed, default: null }, // exactly what the AI saw
+    photosKey: { type: String, required: true }, // fingerprint of the photo links and your description: the same ones reuse the analysis
+    analysis: { type: mongoose.Schema.Types.Mixed, default: null }, // what the AI found, and the description it was given
     attributes: { type: mongoose.Schema.Types.Mixed, default: {} }, // the same, after your corrections
     generated: { type: mongoose.Schema.Types.Mixed, default: {} }, // exactly what the AI wrote
     content: { type: mongoose.Schema.Types.Mixed, default: {} }, // the same, after your edits

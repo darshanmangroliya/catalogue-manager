@@ -6,7 +6,8 @@ export const ATTRIBUTES = [
   ['baseColour', 'Base colour'], ['secondaryColours', 'Other colours'], ['print', 'Print and design'], ['border', 'Border'], ['pallu', 'Pallu'],
   ['style', 'Overall style'], ['occasions', 'Suitable occasions'], ['appeal', 'Customer appeal'], ['fabricLook', 'Look of the fabric'], ['decoration', 'Decorative elements'], ['blouse', 'Blouse piece'],
 ]
-// Never filled by the AI, because a photo can't prove them.
+export const MAX_NOTES = 1000
+// Never filled from a photo, because a photo can't prove them. The AI takes them from your own description only.
 export const OWN_ATTRIBUTES = [
   ['fabric', 'Fabric', 'e.g. Art silk'], ['work', 'Work', 'e.g. Zari weaving, machine embroidery'], ['facts', 'Other facts', 'e.g. 5.5 m saree with 0.8 m unstitched blouse piece'],
 ]

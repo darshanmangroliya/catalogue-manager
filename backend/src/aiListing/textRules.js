@@ -1,7 +1,7 @@
 // Checks on the text, whoever wrote it. The AI is told these rules too, but a rule that matters is checked here:
 // claims the seller has not confirmed, words the marketplaces refuse, and promises.
 import { findWords, replaceWords } from '../services/catalogueBuilder.service.js'
-import { TEXT } from './schemas.js'
+import { ALWAYS_CONFIRM, SELLER_ATTRIBUTES, TEXT } from './schemas.js'
 
 // Words that state a material, a technique or an origin. Allowed only when a confirmed detail says the same.
 const CLAIMS = [
@@ -19,15 +19,40 @@ const shown = (word) => PHRASES.find(([, b]) => b === word)?.[0] || word
 
 const words = (v) => (Array.isArray(v) ? v.join(' \n ') : String(v || ''))
 
+// "No zari" or "not pure silk" must not allow the word it rules out.
+const withoutNegations = (t) => String(t || '').replace(/\b(?:no|not|non|without)\b[^,.;\n]*/gi, ' ')
+
 /** The confirmed details as one text: what the listing may state as fact. */
 export function confirmedText(attributes = {}) {
-  return Object.values(attributes).filter((a) => a?.confirmed).map((a) => a.value).join(' \n ')
+  return Object.values(attributes).filter((a) => a?.confirmed).map((a) => withoutNegations(a.value)).join(' \n ')
 }
 
 /** Claim words in a text that no confirmed detail contains, e.g. ["silk"]. */
 export function unconfirmedClaims(text, attributes) {
   const known = findWords(joined(confirmedText(attributes)), CLAIMS)
   return findWords(joined(text), CLAIMS).filter((w) => !known.includes(w)).map(shown)
+}
+
+const wordsOf = (t) => String(t).toLowerCase().match(/[\p{L}\p{M}\p{N}]{3,}/gu) || []
+
+/**
+ * The analysis as the page's details: { key: { value, confirmed, source } }. A detail starts confirmed when it is
+ * plainly visible, or when the seller's own description says it. The AI's word for the latter is not enough: the
+ * description must share a word with it. A material or technique the description doesn't name is never confirmed.
+ */
+export function detailsFrom(seen, notes) {
+  const said = { notes: { value: notes, confirmed: true } }
+  const noteWords = new Set(wordsOf(notes))
+  const out = {}
+  for (const [k, { value, clear, fromSeller }] of Object.entries(seen)) {
+    const own = k in SELLER_ATTRIBUTES
+    if (own && (!value || !notes)) continue
+    const proven = Boolean(value) && !unconfirmedClaims(value, said).length
+    const source = proven && fromSeller && wordsOf(value).some((w) => noteWords.has(w)) ? 'notes'
+      : proven && clear && !own && !ALWAYS_CONFIRM.includes(k) ? 'photo' : 'check'
+    out[k] = { value, confirmed: source !== 'check', source }
+  }
+  return out
 }
 
 /**

@@ -111,6 +111,48 @@ test('ai: the same photos reuse the saved analysis; "fresh" looks again; your ow
   assert.equal(again.attributes.fabric.value, 'Art silk')
 })
 
+test('ai: your description goes to the analysis and the text, and what it says starts confirmed', async () => {
+  const notes = 'Soft art silk saree, 4 inch zari border.\nNo embroidery'
+  const say = (value, fromSeller, clear = true) => ({ value, clear, fromSeller })
+  const found = Object.fromEntries(Object.entries(analysis()).map(([k, v]) => [k, k === 'isSaree' ? v : { ...v, fromSeller: false }]))
+  answer = (c) => {
+    if (!c.body.generationConfig.responseJsonSchema.properties.isSaree) return writeAll(c)
+    return gemini({ ...found, border: say('4 inch zari border', true, false), pallu: say('Banarasi pallu', false), print: say('Peacock', true, false), decoration: say('Embroidery', true), fabric: 'Soft art silk', work: 'Zari', facts: '' })
+  }
+  let l = (await analyse({ photos, notes })).body.listing
+  assert.ok(calls[0].body.contents[0].parts.some((p) => p.text?.includes(notes)))
+  assert.equal(l.analysedNotes, notes)
+  assert.deepEqual(l.attributes.border, { value: '4 inch zari border', confirmed: true, source: 'notes' })
+  assert.deepEqual(l.attributes.fabric, { value: 'Soft art silk', confirmed: true, source: 'notes' })
+  assert.equal(l.attributes.baseColour.source, 'photo')
+  assert.equal(l.attributes.pallu.confirmed, false) // "Banarasi" is not in the description
+  assert.equal(l.attributes.print.confirmed, false) // the AI says it is in the description, but it isn't
+  assert.equal(l.attributes.decoration.confirmed, false) // the description says "No embroidery"
+  assert.equal(l.attributes.facts, undefined)
+
+  l = (await write(l)).body.listing
+  const prompt = calls[1].body.contents[0].parts[0].text
+  assert.match(prompt.split('Not confirmed')[0], /the seller's own description: Soft art silk saree, 4 inch zari border\.; No embroidery/)
+  const warn = async (title) => (await agent.put(`/api/ai-listing/${l.id}`).send({ content: { titles: { best: title } } })).body.listing.warnings.filter((w) => w.path === 'titles.best').length
+  assert.equal(await warn('Art silk saree with zari border'), 0)
+  assert.equal(await warn('Embroidery saree'), 1)
+
+  // The same description again: the saved result. Another one: a new look, with the fabric from the new description.
+  await analyse({ photos, notes })
+  assert.equal(calls.length, 2)
+  answer = () => gemini({ ...found, fabric: 'Cotton', work: '', facts: '' })
+  l = (await analyse({ id: l.id, photos, notes: 'Cotton saree' })).body.listing
+  assert.equal(calls.length, 3)
+  assert.equal(l.attributes.fabric.value, 'Cotton')
+  assert.equal(l.attributes.work, undefined)
+  // Without a description the AI is not even asked for the fabric.
+  answer = standard
+  l = (await analyse({ id: l.id, photos })).body.listing
+  assert.equal(calls[3].body.generationConfig.responseJsonSchema.properties.fabric, undefined)
+  assert.equal(l.attributes.notes, undefined)
+  assert.equal((await analyse({ photos, notes: 'x'.repeat(1001) })).status, 400)
+})
+
 test('ai: photos from other websites are refused', async () => {
   const res = await analyse({ photos: [{ url: 'https://example.com/a.jpg', role: 'front' }] })
   assert.equal(res.status, 400)

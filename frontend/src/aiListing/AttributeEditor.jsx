@@ -16,7 +16,7 @@ export default function AttributeEditor({ attributes, onChange }) {
           <label className="text-sm font-medium text-slate-700" htmlFor={`ai-detail-${key}`}>{label}</label>
           <label className={`flex items-center gap-1.5 text-xs ${check ? 'font-semibold text-amber-900' : 'text-slate-500'}`}>
             <input type="checkbox" className="h-4 w-4 accent-indigo-600" checked={filled && a.confirmed} disabled={!filled} aria-label={`${label} is correct`} onChange={(e) => set(key, { confirmed: e.target.checked })} />
-            {check ? 'Tick if correct' : filled ? (a.source === 'photo' ? 'Seen in the photo' : 'Confirmed') : 'Not filled'}
+            {check ? 'Tick if correct' : filled ? ({ photo: 'Seen in the photo', notes: 'From your description' }[a.source] || 'Confirmed') : 'Not filled'}
           </label>
         </div>
         <textarea id={`ai-detail-${key}`} rows={key === 'appeal' || key === 'facts' ? 2 : 1} className="input" value={a.value} placeholder={example || 'Not visible in the photos'}
@@ -28,7 +28,7 @@ export default function AttributeEditor({ attributes, onChange }) {
     <>
       <div className="grid gap-3 md:grid-cols-2">{ATTRIBUTES.map(row)}</div>
       <h4 className="mt-5 text-sm font-semibold text-slate-900">Details only you know</h4>
-      <p className="mb-3 text-sm text-slate-500">A photo can't prove these, so the AI never fills them and leaves them out unless you type them.</p>
+      <p className="mb-3 text-sm text-slate-500">A photo can't prove these, so the AI fills them only from your own description. Type any that are missing.</p>
       <div className="grid gap-3 md:grid-cols-3">{OWN_ATTRIBUTES.map(row)}</div>
     </>
   )

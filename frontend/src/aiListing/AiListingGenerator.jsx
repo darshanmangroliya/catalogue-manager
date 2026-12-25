@@ -12,7 +12,7 @@ import { apiError } from '../api/client.js'
 import { draftsApi } from '../api/drafts.js'
 import { photoHostingApi, templatesApi } from '../api/templates.js'
 import { aiListingApi } from './api.js'
-import { ALL_SECTIONS, FLIPKART, KEYWORDS, MEESHO, TIPS } from './fields.js'
+import { ALL_SECTIONS, FLIPKART, KEYWORDS, MAX_NOTES, MEESHO, TIPS } from './fields.js'
 import { buildDraft, templateFor } from './toDraft.js'
 import PhotoPicker from './PhotoPicker.jsx'
 import AttributeEditor from './AttributeEditor.jsx'
@@ -21,12 +21,17 @@ import ListingSection from './ListingSection.jsx'
 import UseInCatalogue from './UseInCatalogue.jsx'
 import { RegenerateButton } from './parts.jsx'
 
-// Photos added but not analysed yet are kept in this browser, so a refresh or a reached limit doesn't lose them.
+// Photos and a description added but not analysed yet are kept in this browser, so a refresh or a reached limit doesn't lose them.
 // Everything after the analysis is saved in the database.
 const PHOTOS_KEY = 'cm:ai-listing-photos'
 const readPhotos = () => { try { const p = JSON.parse(localStorage.getItem(PHOTOS_KEY)); return Array.isArray(p) ? p : [] } catch { return [] } }
 
-const blank = (photos = []) => ({ id: '', photos, attributes: {}, content: {}, warnings: [], transfers: [], marketplace: '', accountId: '', isSaree: true })
+const NOTES_KEY = 'cm:ai-listing-notes'
+const asNotes = (value) => ({ value, confirmed: Boolean(value.trim()), source: 'you' })
+const notesOf = (l) => l.attributes.notes?.value || ''
+const clearKept = () => { localStorage.removeItem(PHOTOS_KEY); localStorage.removeItem(NOTES_KEY) }
+
+const blank = (photos = [], notes = '') => ({ id: '', photos, analysedNotes: '', attributes: notes ? { notes: asNotes(notes) } : {}, content: {}, warnings: [], transfers: [], marketplace: '', accountId: '', isSaree: true })
 const editsOf = (l) => ({ attributes: l.attributes, content: l.content, marketplace: l.marketplace, accountId: l.accountId })
 const samePhotos = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 
@@ -39,7 +44,7 @@ export default function AiListingGenerator() {
   const [ai, setAi] = useState(null)
   const [hosting, setHosting] = useState(null)
   const [templates, setTemplates] = useState([])
-  const [l, setL] = useState(() => blank(wantedId ? [] : readPhotos()))
+  const [l, setL] = useState(() => (wantedId ? blank() : blank(readPhotos(), localStorage.getItem(NOTES_KEY) || '')))
   const [seen, setSeen] = useState([]) // the photos the details on screen were made from
   const [busy, setBusy] = useState('') // 'analyse' | 'all' | a target such as 'flipkart.title' | 'use'
   const [error, setError] = useState('')
@@ -70,7 +75,12 @@ export default function AiListingGenerator() {
     aiListingApi.get(wantedId).then(show).catch((err) => { toast(apiError(err).message, 'error', 'Not opened'); setParams({}, { replace: true }) })
   }, [wantedId, show, setParams, toast])
 
-  useEffect(() => { if (!l.id && !wantedId) localStorage.setItem(PHOTOS_KEY, JSON.stringify(l.photos)) }, [l.id, l.photos, wantedId])
+  const notes = notesOf(l)
+  useEffect(() => {
+    if (l.id || wantedId) return
+    localStorage.setItem(PHOTOS_KEY, JSON.stringify(l.photos))
+    localStorage.setItem(NOTES_KEY, notes)
+  }, [l.id, l.photos, notes, wantedId])
 
   // ---- Saving your edits: a moment after you stop typing ----
   const save = useCallback(async (extra = {}) => {
@@ -117,9 +127,9 @@ export default function AiListingGenerator() {
     }
   }
   const analyse = (fresh = false) => run('analyse', async () => {
-    const next = await aiListingApi.analyse({ ...(l.id ? { id: l.id } : {}), photos: l.photos, fresh })
+    const next = await aiListingApi.analyse({ ...(l.id ? { id: l.id } : {}), photos: l.photos, notes: notes.trim(), fresh })
     show(next)
-    localStorage.removeItem(PHOTOS_KEY)
+    clearKept()
     setParams({ id: next.id }, { replace: true })
     loadStatus()
   })
@@ -140,7 +150,7 @@ export default function AiListingGenerator() {
   })
 
   const setContent = (section, field, value) => setL((x) => ({ ...x, content: { ...x.content, [section]: { ...x.content[section], [field]: value } } }))
-  const startNew = () => { setL(blank()); setSeen([]); setError(''); saved.current = ''; localStorage.removeItem(PHOTOS_KEY); setParams({}, { replace: true }) }
+  const startNew = () => { setL(blank()); setSeen([]); setError(''); saved.current = ''; clearKept(); setParams({}, { replace: true }) }
   const openEarlier = () => {
     setEarlier('loading')
     aiListingApi.list().then(setEarlier).catch((err) => { setEarlier(null); toast(apiError(err).message, 'error') })
@@ -168,7 +178,7 @@ export default function AiListingGenerator() {
   const ready = Boolean(ai?.configured)
   const analysed = Boolean(l.id)
   const written = ALL_SECTIONS.some((s) => l.content[s])
-  const photosChanged = analysed && !samePhotos(l.photos, seen)
+  const changed = analysed && (!samePhotos(l.photos, seen) || notes.trim() !== (l.analysedNotes || ''))
   const shared = { content: l.content, warnings: l.warnings, busy, disabled: !ready, onChange: setContent, onRegenerate: generate }
 
   return (
@@ -188,21 +198,28 @@ export default function AiListingGenerator() {
       {error && <div role="alert" className="mb-5 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</div>}
 
       <div className="space-y-5">
-        <StepSection title="Photos" hint="Up to 8 photos of one saree. Say what each one shows; the front view becomes the main photo.">
+        <StepSection title="Photos and your description" hint="Up to 8 photos of one saree. Say what each one shows; the front view becomes the main photo.">
           {hosting && !hosting.configured
             ? <p className="text-sm text-slate-600">To upload photos, <Link className="font-medium text-indigo-600 underline" to="/settings?tab=photos">add your Cloudinary keys in Settings</Link> first.</p>
             : <PhotoPicker photos={l.photos} disabled={Boolean(busy)} onChange={(photos) => setL((x) => ({ ...x, photos }))} />}
+          <div className="mt-5 max-w-3xl">
+            <label className="text-sm font-medium text-slate-700" htmlFor="ai-notes">Your description of this saree (optional)</label>
+            <p id="ai-notes-hint" className="mb-1 text-sm text-slate-500">A few words are enough: fabric, border, work, blouse piece, length. The AI treats this as fact and uses it with the photos.</p>
+            <textarea id="ai-notes" aria-describedby="ai-notes-hint" rows={3} maxLength={MAX_NOTES} className="input" value={notes} disabled={busy === 'analyse'}
+              placeholder="e.g. Soft art silk saree, 4 inch zari border with peacock design, contrast pallu, 0.8 m unstitched blouse piece"
+              onChange={(e) => { const value = e.target.value; setL((x) => ({ ...x, attributes: { ...x.attributes, notes: asNotes(value) } })) }} />
+          </div>
           <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
-            <button type="button" className={analysed && !photosChanged ? 'btn-secondary' : 'btn-primary'} disabled={!ready || !l.photos.length || Boolean(busy)} onClick={() => analyse(analysed && !photosChanged)}>
+            <button type="button" className={analysed && !changed ? 'btn-secondary' : 'btn-primary'} disabled={!ready || !l.photos.length || Boolean(busy)} onClick={() => analyse(analysed && !changed)}>
               {busy === 'analyse' ? <Spinner className="h-4 w-4 text-current" /> : <ScanEye className="h-4 w-4" />} {busy === 'analyse' ? 'Looking at the photos…' : analysed ? 'Analyse again' : 'Analyse photos'}
             </button>
-            {photosChanged && <p className="text-sm text-amber-800">The photos changed. Analyse again to update the details below; this replaces your corrections, except the details only you know.</p>}
+            {changed && <p className="text-sm text-amber-800">The photos or your description changed. Analyse again to update the details below; this replaces your corrections, except fabric, work and other facts you typed.</p>}
           </div>
           {ready && (
             <p className="mt-3 text-xs text-slate-500">
               {ai.provider} ({ai.model}), {ai.usedToday} request{ai.usedToday === 1 ? '' : 's'} used today{ai.backup ? `, ${ai.backup} as backup` : ''}.{' '}
               {l.photos.length > ai.maxImages && `It looks at the first ${ai.maxImages} photos. `}
-              {ai.private ? 'Photos stay on this computer’s AI.' : 'Photos are sent to this service. On a free plan it may use them to improve its products, so avoid photos with a recognisable face.'}
+              {ai.private ? 'Photos and your description stay on this computer’s AI.' : 'Photos and your description are sent to this service. On a free plan it may use them to improve its products, so avoid photos with a recognisable face, and leave out prices and private details.'}
             </p>
           )}
         </StepSection>

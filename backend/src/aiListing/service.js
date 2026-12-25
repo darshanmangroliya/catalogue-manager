@@ -1,15 +1,15 @@
 import crypto from 'node:crypto'
 import AiListing from './models/AiListing.js'
 import { askAi } from './providers/index.js'
-import { analysisSchema, readAnalysis, readTarget, readText, SECTIONS, textSchema } from './schemas.js'
+import { analysisSchema, readAnalysis, readTarget, readText, SECTIONS, SELLER_ATTRIBUTES, textSchema } from './schemas.js'
 import { ANALYSE_SYSTEM, analysePrompt, PROMPT_VERSION, WRITE_SYSTEM, writePrompt } from './prompts.js'
-import { checkContent, cleanGenerated } from './textRules.js'
+import { checkContent, cleanGenerated, detailsFrom } from './textRules.js'
 import { loadBlockedWords, loadMeeshoWords } from '../controllers/meeshoWords.controller.js'
 import { getCloudinaryConfig } from '../services/imageHosting.service.js'
 import ApiError from '../utils/ApiError.js'
 
 const hash = (v) => crypto.createHash('sha256').update(JSON.stringify([PROMPT_VERSION, v])).digest('hex')
-const photosKeyOf = (photos) => hash(photos.map((p) => [p.url, p.role]))
+const photosKeyOf = (photos, notes) => hash([photos.map((p) => [p.url, p.role]), notes])
 // The details in a fixed order, so the same details always give the same fingerprint.
 const textKeyOf = (attributes) => hash(Object.keys(attributes).sort().map((k) => [k, attributes[k].value.trim(), attributes[k].confirmed]))
 
@@ -29,6 +29,7 @@ export async function toPublic(d) {
     photos: d.photos.map((p) => ({ url: p.url, role: p.role })),
     analysed: Boolean(d.analysis),
     isSaree: d.analysis?.isSaree !== false,
+    analysedNotes: d.analysis?.notes || '', // your description as it was when the photos were analysed
     attributes: d.attributes || {},
     content: d.content || {},
     warnings: checkContent(d.content, await rules(d.attributes)),
@@ -63,24 +64,25 @@ async function loadPhotos(photos) {
   }))
 }
 
-/** Looks at the photos (or reuses the saved result for the same photos) and returns the listing with its details. */
-export function analyse({ id, photos, fresh }, user) {
-  const photosKey = photosKeyOf(photos)
+/** Looks at the photos (or reuses the saved result for the same photos and description) and returns the listing with its details. */
+export function analyse({ id, photos, notes, fresh }, user) {
+  const photosKey = photosKeyOf(photos, notes)
   return once(`analyse:${id || ''}:${photosKey}`, async () => {
     const d = id ? await findOr404(id) : new AiListing({ createdBy: user._id, photosKey })
     let found = fresh ? null : await AiListing.findOne({ photosKey, analysis: { $ne: null } }).sort({ updatedAt: -1 }).lean()
     if (!found) {
       const { data, provider, model } = await askAi({
         system: ANALYSE_SYSTEM,
-        prompt: analysePrompt(photos),
+        prompt: analysePrompt(photos, notes),
         images: await loadPhotos(photos),
-        schema: analysisSchema,
+        schema: analysisSchema(Boolean(notes)),
         check: readAnalysis,
       })
-      found = { analysis: data, provider, model }
+      found = { analysis: { isSaree: data.isSaree, notes, attributes: detailsFrom(data.seen, notes) }, provider, model }
     }
-    // What you typed yourself (fabric, work, other facts) is kept.
-    const own = Object.fromEntries(Object.entries(d.attributes || {}).filter(([k]) => !found.analysis.attributes[k]))
+    // Fabric, work and other facts that you typed or corrected yourself are kept.
+    const own = Object.fromEntries(Object.entries(d.attributes || {}).filter(([k, a]) => k in SELLER_ATTRIBUTES && a.source === 'you' && a.value.trim()))
+    if (notes) own.notes = { value: notes, confirmed: true, source: 'you' }
     d.set({ photos, photosKey, analysis: found.analysis, attributes: { ...found.analysis.attributes, ...own }, provider: found.provider, model: found.model })
     await d.save()
     return d

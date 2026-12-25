@@ -1,6 +1,6 @@
 # AI Listing Generator
 
-Turns saree photos into 10 title ideas, separate Meesho and Flipkart text, keywords and selling suggestions. You check and
+Turns saree photos, and a short description of your own, into 10 title ideas, separate Meesho and Flipkart text, keywords and selling suggestions. You check and
 edit everything, then **Use in Catalogue** opens it as a new draft on New Catalogue. It never uploads anything.
 
 It is optional. Without a key the page says that AI is not set up, and the rest of the app works as before.
@@ -33,12 +33,14 @@ Keep the key private. It stays on the backend, is never sent to the browser, and
 ## Use it
 
 1. Add up to 8 photos of one saree and say what each shows. The front view becomes the main photo.
-2. Press **Analyse photos**, then correct the details. Only **ticked** details are stated in the listing. Yellow ones could not
-   be proven from the photo: tick them if they are right.
-3. Type the fabric, work and other facts yourself. The AI never guesses them.
-4. Press **Generate listing**. Edit any text, or press **Regenerate** beside one part to rewrite only that part.
-5. Read the yellow warnings: claims you have not confirmed, words Meesho refuses, promises and offers.
-6. Pick a marketplace and account, and press **Use in Catalogue**. For both marketplaces, press it once for each.
+2. In **Your description of this saree**, type what you know, such as fabric, border, work and blouse piece. It is optional. The
+   AI treats it as fact, and follows it where the photo looks different.
+3. Press **Analyse photos**, then correct the details. Only **ticked** details are stated in the listing. Yellow ones could not
+   be proven from the photo or your description: tick them if they are right.
+4. Check the fabric, work and other facts. The AI takes them only from your description, never from a photo. Type any that are missing.
+5. Press **Generate listing**. Edit any text, or press **Regenerate** beside one part to rewrite only that part.
+6. Read the yellow warnings: claims you have not confirmed, words Meesho refuses, promises and offers.
+7. Pick a marketplace and account, and press **Use in Catalogue**. For both marketplaces, press it once for each.
 
 | What | Meesho draft | Flipkart draft |
 |---|---|---|
@@ -54,11 +56,12 @@ Edits are saved by themselves. **Earlier listings** opens the latest 30.
 
 Google doesn't publish the free numbers; see yours at https://aistudio.google.com/rate-limit. In December 2026 other sites
 reported about 500 requests a day for the default model. A saree takes 2 requests, and each Regenerate takes 1. Analysing the
-same photos again on a new listing reuses the saved result. The daily count starts again at midnight Pacific time (12:30 or
+same photos with the same description again on a new listing reuses the saved result. The daily count starts again at midnight Pacific time (12:30 or
 1:30 PM in India).
 
 On the free plan Google may use what you send to improve its products, and people may review it. Avoid photos with a
-recognisable face. Account names, SKUs and prices are never sent.
+recognisable face. Your description is sent too, so leave out prices and private details. Account names, SKUs and prices from
+the rest of the app are never sent.
 
 ## Change the AI
 

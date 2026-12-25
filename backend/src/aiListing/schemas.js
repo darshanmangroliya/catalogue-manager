@@ -65,35 +65,41 @@ export const ATTRIBUTES = {
   occasions: 'Suitable occasions, comma separated',
   appeal: 'Which customers it may appeal to and why',
 }
-// Typed by the seller only.
-export const OWN_ATTRIBUTES = ['fabric', 'work', 'facts']
+// Known to the seller only. The AI fills them from the seller's own description, never from a photo.
+export const SELLER_ATTRIBUTES = {
+  fabric: 'Fabric',
+  work: 'Work or technique, e.g. zari weaving, embroidery',
+  facts: 'Other facts that fit no other field, e.g. saree length, blouse piece length, washing',
+}
+// `notes` is that description itself, as typed beside the photos.
+export const OWN_ATTRIBUTES = [...Object.keys(SELLER_ATTRIBUTES), 'notes']
+export const MAX_NOTES = 1000
 // A photo can suggest these but never prove them, so they always start as "please confirm".
 export const ALWAYS_CONFIRM = ['fabricLook', 'decoration', 'blouse']
 
 const strict = (properties) => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false })
 const jsonOf = (f) => (f.kind === 'text' ? { type: 'string', description: f.describe } : { type: 'array', items: { type: 'string' }, description: f.describe })
 
-export const analysisSchema = strict({
+export const analysisSchema = (withNotes) => strict({
   isSaree: { type: 'boolean', description: 'true if the photos show a saree' },
   ...Object.fromEntries(Object.entries(ATTRIBUTES).map(([k, d]) => [k, strict({
-    value: { type: 'string', description: `${d}. Empty string if it is not visible` },
+    value: { type: 'string', description: `${d}. Empty string if it is not visible${withNotes ? " and not in the seller's description" : ''}` },
     clear: { type: 'boolean', description: 'true only if it is plainly visible in the photos' },
+    ...(withNotes && { fromSeller: { type: 'boolean', description: "true only if the seller's description says this" } }),
   })])),
+  ...(withNotes && Object.fromEntries(Object.entries(SELLER_ATTRIBUTES).map(([k, d]) => [k, { type: 'string', description: `${d}. Only from the seller's description; empty string if it does not say` }]))),
 })
 
 const tidy = (v) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : '')
 
-/** The analysis as the page's details: { key: { value, confirmed, source } }, or null if the answer is unusable. */
+/** The AI's answer tidied: { isSaree, seen: { key: { value, clear, fromSeller } } }, or null if it is unusable. */
 export function readAnalysis(raw) {
   if (typeof raw?.isSaree !== 'boolean') return null
-  const attributes = {}
-  for (const k of Object.keys(ATTRIBUTES)) {
-    const value = tidy(raw[k]?.value).slice(0, 500)
-    const seen = Boolean(value) && raw[k]?.clear === true && !ALWAYS_CONFIRM.includes(k)
-    attributes[k] = { value, confirmed: seen, source: seen ? 'photo' : 'check' }
-  }
-  if (raw.isSaree && !attributes.baseColour.value) return null
-  return { isSaree: raw.isSaree, attributes }
+  const seen = {}
+  for (const k of Object.keys(ATTRIBUTES)) seen[k] = { value: tidy(raw[k]?.value).slice(0, 500), clear: raw[k]?.clear === true, fromSeller: raw[k]?.fromSeller === true }
+  for (const k of Object.keys(SELLER_ATTRIBUTES)) seen[k] = { value: tidy(raw[k]).slice(0, 500), clear: false, fromSeller: true }
+  if (raw.isSaree && !seen.baseColour.value) return null
+  return { isSaree: raw.isSaree, seen }
 }
 
 /** "flipkart" → the whole section; "flipkart.title" → one field. Returns [section, field?] or null. */
@@ -131,7 +137,7 @@ export function readText(raw, targets) {
 // ---- Requests from the browser ----
 const attributes = z.partialRecord(
   z.enum([...Object.keys(ATTRIBUTES), ...OWN_ATTRIBUTES]),
-  z.object({ value: z.string().max(1000, 'Keep each detail under 1000 characters'), confirmed: z.boolean().default(false), source: z.enum(['photo', 'check', 'you']).default('you') }),
+  z.object({ value: z.string().max(1000, 'Keep each detail under 1000 characters'), confirmed: z.boolean().default(false), source: z.enum(['photo', 'check', 'notes', 'you']).default('you') }),
 )
 const saved = (f) => (f.kind === 'text' ? z.string().max(5000, 'Keep each text under 5000 characters') : z.array(z.string().max(500, 'Keep each line under 500 characters')).max(40))
 const content = z.object(Object.fromEntries(Object.entries(TEXT).map(([s, fields]) => [s, z.object(Object.fromEntries(Object.entries(fields).map(([k, f]) => [k, saved(f)]))).partial().optional()])))
@@ -140,6 +146,7 @@ const objectId = z.string().regex(/^[0-9a-f]{24}$/i, 'Choose one from the list')
 export const analyseSchema = z.object({
   id: objectId.optional(),
   photos: z.array(z.object({ url: z.url('Each photo must be a web link').max(1000), role: z.enum(PHOTO_ROLES).default('other') })).min(1, 'Add at least one photo').max(8, 'Use up to 8 photos'),
+  notes: z.string().trim().max(MAX_NOTES, `Keep your description under ${MAX_NOTES} characters`).default(''),
   fresh: z.boolean().default(false),
 })
 export const generateSchema = z.object({
