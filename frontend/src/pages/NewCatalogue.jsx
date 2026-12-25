@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import {
   AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, ChevronLeft, Copy, Download, Eraser, FilePlus2, FolderOpen,
   ImagePlus, Link2, Palette, Plus, RotateCcw, Save, ShoppingBag, Store, Trash2, X,
@@ -561,6 +561,18 @@ export default function NewCatalogue() {
     }
   }
   const askOpenDraft = (d) => (dirty && d.id !== w.draftId ? setOpeningDraft(d) : loadDraft(d))
+  // /new-catalogue?draft=… (AI Listing Generator → Use in Catalogue) opens that draft. It asks first whenever there
+  // is work on screen: after coming from another page, this page can't tell whether an open draft was edited since it
+  // was saved. The address is cleaned, so a refresh doesn't open it again.
+  const [params, setParams] = useSearchParams()
+  const linkedDraft = params.get('draft')
+  useEffect(() => {
+    if (!linkedDraft || !loaded || !accounts.length) return
+    setParams({}, { replace: true })
+    const d = { id: linkedDraft, name: 'the new draft' }
+    if (hasWork(w)) setOpeningDraft(d)
+    else loadDraft(d)
+  }, [linkedDraft, loaded, accounts.length])
   const deleteDraft = async (d) => {
     setDraftBusy(d.id)
     try {
@@ -1292,7 +1304,7 @@ export default function NewCatalogue() {
       <DraftsModal open={draftsOpen} onClose={() => setDraftsOpen(false)} drafts={drafts} currentId={w.draftId} onOpen={askOpenDraft} onDelete={deleteDraft} busyId={draftBusy === 'save' ? null : draftBusy}
         onStartOver={hasWork(w) || w.platforms.length > 0 ? () => { setDraftsOpen(false); setRestarting(true) } : null} />
       <ConfirmDialog open={Boolean(openingDraft)} onClose={() => setOpeningDraft(null)} onConfirm={() => loadDraft(openingDraft)} title="Open this draft?" confirmLabel="Open draft"
-        message={`The catalogue on screen has changes that are not saved as a draft. Opening “${openingDraft?.name}” replaces them. Press Cancel, then Save as draft, to keep them.`} />
+        message={`The catalogue on screen ${dirty ? 'has' : 'may have'} changes that are not saved as a draft. Opening “${openingDraft?.name}” replaces them. Press Cancel, then Save as draft, to keep them.`} />
       <ConfirmDialog open={clearing} onClose={() => setClearing(false)} danger title="Clear the form?" confirmLabel="Clear form"
         onConfirm={() => { setDesigns(() => [blankDesign()]); setClearing(false); toast('Form cleared.') }}
         message="This removes every design, colour, name, description and photo typed in step 4, so you can start fresh. Your accounts and category stay chosen. Files already made are not touched." />

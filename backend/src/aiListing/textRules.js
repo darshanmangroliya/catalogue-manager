@@ -1,0 +1,78 @@
+// Checks on the text, whoever wrote it. The AI is told these rules too, but a rule that matters is checked here:
+// claims the seller has not confirmed, words the marketplaces refuse, and promises.
+import { findWords, replaceWords } from '../services/catalogueBuilder.service.js'
+import { TEXT } from './schemas.js'
+
+// Words that state a material, a technique or an origin. Allowed only when a confirmed detail says the same.
+const CLAIMS = [
+  'silk', 'cotton', 'georgette', 'chiffon', 'crepe', 'satin', 'organza', 'linen', 'khadi', 'velvet', 'tissue', 'net', 'jacquard', 'chanderi', 'viscose', 'rayon', 'polyester', 'tussar', 'modal', 'mulmul', 'brocade', 'lycra', 'artsilk', 'cottonsilk', 'silkblend', 'cottonblend',
+  'zari', 'embroidery', 'embroidered', 'handwork', 'hand work', 'handmade', 'handcrafted', 'hand embroidered', 'handloom', 'handwoven', 'hand woven', 'hand painted', 'hand block', 'block print', 'woven', 'sequin', 'sequins', 'sequinned', 'stone work', 'mirror work', 'gota patti', 'zardozi', 'chikankari', 'bandhani', 'kalamkari', 'ajrakh', 'ikat',
+  'kanjivaram', 'kanjeevaram', 'kanchipuram', 'banarasi', 'paithani', 'patola', 'jamdani', 'maheshwari', 'pochampally',
+  'pure', 'authentic', 'original', 'lightweight', 'washable', 'wrinkle free', 'fade resistant', 'skin friendly', 'breathable',
+]
+const PROMISES = /\b(best ?sell(?:er|ing)|top ?sell(?:er|ing)|no\.? ?1|number one|guarantee[ds]?|100 ?%|cheapest|lowest price|free (?:gift|shipping|delivery)|discount|limited (?:stock|offer))\b/i
+
+// "Art silk" is not silk: these phrases are claims of their own, so confirming one never allows the plain word.
+const PHRASES = [['art silk', 'artsilk'], ['cotton silk', 'cottonsilk'], ['silk blend', 'silkblend'], ['cotton blend', 'cottonblend']]
+const joined = (text) => PHRASES.reduce((t, [a, b]) => t.replace(new RegExp(`\\b${a.replace(' ', '[ -]')}\\b`, 'gi'), b), String(text || ''))
+const shown = (word) => PHRASES.find(([, b]) => b === word)?.[0] || word
+
+const words = (v) => (Array.isArray(v) ? v.join(' \n ') : String(v || ''))
+
+/** The confirmed details as one text: what the listing may state as fact. */
+export function confirmedText(attributes = {}) {
+  return Object.values(attributes).filter((a) => a?.confirmed).map((a) => a.value).join(' \n ')
+}
+
+/** Claim words in a text that no confirmed detail contains, e.g. ["silk"]. */
+export function unconfirmedClaims(text, attributes) {
+  const known = findWords(joined(confirmedText(attributes)), CLAIMS)
+  return findWords(joined(text), CLAIMS).filter((w) => !known.includes(w)).map(shown)
+}
+
+/**
+ * Tidies what the AI just wrote: Meesho text gets the seller's own replacements for refused words (the same list
+ * the Meesho file uses), and keywords or highlights with an unconfirmed claim or a blocked word are dropped.
+ */
+export function cleanGenerated(sections, { attributes, meeshoWords, blockedWords }) {
+  const bad = (t) => unconfirmedClaims(t, attributes).length || findWords(t, blockedWords).length || PROMISES.test(t)
+  const out = {}
+  for (const [s, fields] of Object.entries(sections)) {
+    out[s] = {}
+    for (const [k, v] of Object.entries(fields)) {
+      const fix = (t) => (s === 'meesho' ? replaceWords(t, meeshoWords) : t)
+      if (!Array.isArray(v)) out[s][k] = fix(v)
+      // The "please confirm" list and the tips talk about unconfirmed things on purpose.
+      else if (s === 'tips' || k === 'confirm') out[s][k] = v
+      else out[s][k] = [...new Set(v.map(fix))].filter((t) => !bad(t))
+    }
+  }
+  return out
+}
+
+/** Warnings for the page: [{ path: "meesho.description", message }]. Nothing is blocked; the seller decides. */
+export function checkContent(content = {}, { attributes, meeshoWords, blockedWords }) {
+  const out = []
+  const quote = (list) => list.map((w) => `“${w}”`).join(', ')
+  for (const [s, fields] of Object.entries(TEXT)) {
+    if (s === 'tips') continue
+    for (const k of Object.keys(fields)) {
+      const t = words(content[s]?.[k])
+      if (!t || k === 'confirm') continue
+      const add = (message) => out.push({ path: `${s}.${k}`, message })
+      const claims = unconfirmedClaims(t, attributes)
+      if (claims.length) add(`Says ${quote(claims)}, which is not in your confirmed details. Confirm it above or remove it.`)
+      const blocked = findWords(t, blockedWords)
+      if (blocked.length) add(`${quote(blocked)} is on your list of words never allowed in a listing.`)
+      if (s === 'meesho') {
+        const refused = findWords(t, meeshoWords.map((w) => w.word))
+        if (refused.length) add(`Meesho refuses ${quote(refused)}. The Meesho file replaces it, but better wording reads more naturally.`)
+      }
+      if (PROMISES.test(t)) add(`“${PROMISES.exec(t)[0]}” is a promise or an offer. Marketplaces don't allow it.`)
+    }
+  }
+  const same = (a, b) => a && b && a.trim().toLowerCase() === b.trim().toLowerCase()
+  if (same(content.flipkart?.title, content.meesho?.productName)) out.push({ path: 'meesho.productName', message: 'Same as the Flipkart title. Use different wording on each marketplace.' })
+  if (same(content.flipkart?.description, content.meesho?.description)) out.push({ path: 'meesho.description', message: 'Same as the Flipkart description. Use different wording on each marketplace.' })
+  return out
+}

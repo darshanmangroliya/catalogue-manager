@@ -1,0 +1,269 @@
+// AI Listing Generator. The AI services and Cloudinary are replaced by a pretend fetch(), so no key is needed and no
+// free requests are used. What is checked: the free-limit and key messages, the backup provider, saved results being
+// reused, the rules on claims, and that nothing outside its own collections changes.
+import { test, before, after, beforeEach, afterEach } from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import mongoose from 'mongoose'
+import request from 'supertest'
+import { startTestApp, stopTestApp, clearDB, owner } from './helpers.js'
+import { TEXT } from '../src/aiListing/schemas.js'
+
+const KEYS = ['AI_PROVIDER', 'AI_BACKUP_PROVIDER', 'GEMINI_API_KEY', 'GEMINI_MODEL', 'GROQ_API_KEY', 'GROQ_MODEL', 'OLLAMA_URL', 'OLLAMA_MODEL']
+const before_ = Object.fromEntries(KEYS.map((k) => [k, process.env[k]]))
+const realFetch = globalThis.fetch
+const CLOUD = 'https://res.cloudinary.com/demo/image/upload/'
+const photos = [{ url: `${CLOUD}v1/catalogue-manager/a.jpg`, role: 'front' }, { url: `${CLOUD}v1/catalogue-manager/b.jpg`, role: 'pallu' }]
+
+let app
+let agent
+let calls // every request to an AI service: { url, headers, body }
+let answer // what the AI service answers: (call) => Response
+
+const json = (status, body, headers = {}) => new Response(JSON.stringify(body), { status, headers })
+const gemini = (data) => json(200, { candidates: [{ finishReason: 'STOP', content: { parts: [{ text: JSON.stringify(data) }] } }] })
+const saw = (value, clear = true) => ({ value, clear })
+const analysis = (patch = {}) => ({
+  isSaree: true, baseColour: saw('Blue'), secondaryColours: saw('Gold'), fabricLook: saw('Shiny'), print: saw('Small dots'), border: saw('Wide gold border'),
+  pallu: saw('Peacock motif'), blouse: saw(''), decoration: saw('Gold thread-like shine'), style: saw('Festive'), occasions: saw('Wedding, festive', false), appeal: saw('Buyers who like contrast borders'), ...patch,
+})
+// An answer with every field that the request's schema asks for.
+function fill(schema, path = '') {
+  if (schema.type === 'object') return Object.fromEntries(Object.entries(schema.properties).map(([k, v]) => [k, fill(v, path ? `${path}.${k}` : k)]))
+  if (schema.type === 'array') return ['blue saree', 'saree with gold border', 'festive saree', 'party saree', `${path} line`]
+  return `Blue saree with gold border (${path})`
+}
+const writeAll = (call) => gemini(fill(call.body.generationConfig.responseJsonSchema))
+const standard = (call) => (call.body.generationConfig.responseJsonSchema.properties.isSaree ? gemini(analysis()) : writeAll(call))
+
+before(async () => { app = await startTestApp() })
+after(async () => {
+  for (const k of KEYS) if (before_[k] === undefined) delete process.env[k]; else process.env[k] = before_[k]
+  await stopTestApp()
+})
+beforeEach(async () => {
+  await clearDB()
+  for (const k of KEYS) delete process.env[k]
+  process.env.GEMINI_API_KEY = 'test-gemini-key'
+  await mongoose.connection.collection('appsettings').insertOne({ _id: 'cloudinary', data: { cloudName: 'demo', apiKey: '1' } })
+  calls = []
+  answer = standard
+  globalThis.fetch = async (url, init) => {
+    if (String(url).startsWith(CLOUD)) { calls.photos = [...(calls.photos || []), String(url)]; return new Response(Buffer.from('jpg')) }
+    const call = { url: String(url), headers: init.headers, body: JSON.parse(init.body) }
+    calls.push(call)
+    return answer(call)
+  }
+  agent = request.agent(app)
+  await agent.post('/api/auth/setup').send(owner)
+})
+afterEach(() => { globalThis.fetch = realFetch })
+
+const analyse = (body = { photos }) => agent.post('/api/ai-listing/analyse').send(body)
+const write = (l, targets = Object.keys(TEXT), patch = {}) => agent.post(`/api/ai-listing/${l.id}/generate`).send({ attributes: l.attributes, content: l.content, targets, ...patch })
+
+test('ai: signed-in users only', async () => {
+  assert.equal((await request(app).get('/api/ai-listing/status')).status, 401)
+  assert.equal((await request(app).post('/api/ai-listing/analyse').send({ photos })).status, 401)
+})
+
+test('ai: without a key the page is told, nothing is sent, and the rest of the app works', async () => {
+  delete process.env.GEMINI_API_KEY
+  const { status } = (await agent.get('/api/ai-listing/status')).body
+  assert.equal(status.configured, false)
+  assert.match(status.message, /GEMINI_API_KEY/)
+  const res = await analyse()
+  assert.equal(res.status, 400)
+  assert.match(res.body.error.message, /not set up/)
+  assert.equal(calls.length, 0)
+  assert.equal((await agent.get('/api/catalogue-drafts')).status, 200)
+  process.env.AI_PROVIDER = 'something-else'
+  assert.match((await agent.get('/api/ai-listing/status')).body.status.message, /gemini, groq, ollama/)
+})
+
+test('ai: the key goes in a header and is never sent to the browser', async () => {
+  const res = await analyse()
+  assert.equal(res.status, 200, JSON.stringify(res.body))
+  assert.equal(calls[0].headers['x-goog-api-key'], 'test-gemini-key')
+  assert.ok(!calls[0].url.includes('test-gemini-key'))
+  const status = await agent.get('/api/ai-listing/status')
+  assert.ok(!JSON.stringify([res.body, status.body]).includes('test-gemini-key'))
+  assert.equal(status.body.status.usedToday, 1)
+})
+
+test('ai: analysis sends small copies of the photos, and unproven details start unconfirmed', async () => {
+  const l = (await analyse()).body.listing
+  assert.equal(calls[0].body.contents[0].parts.filter((p) => p.inlineData).length, 2)
+  assert.ok(calls.photos.every((u) => u.includes('c_limit,w_1024')))
+  assert.deepEqual(l.attributes.baseColour, { value: 'Blue', confirmed: true, source: 'photo' })
+  assert.equal(l.attributes.occasions.confirmed, false) // the AI was not sure
+  for (const k of ['fabricLook', 'decoration', 'blouse']) assert.equal(l.attributes[k].confirmed, false, k) // a photo can't prove these
+})
+
+test('ai: the same photos reuse the saved analysis; "fresh" looks again; your own details are kept', async () => {
+  const l = (await analyse()).body.listing
+  await analyse()
+  assert.equal(calls.length, 1)
+  await agent.put(`/api/ai-listing/${l.id}`).send({ attributes: { ...l.attributes, fabric: { value: 'Art silk', confirmed: true, source: 'you' } } })
+  const again = (await analyse({ id: l.id, photos, fresh: true })).body.listing
+  assert.equal(calls.length, 2)
+  assert.equal(again.id, l.id)
+  assert.equal(again.attributes.fabric.value, 'Art silk')
+})
+
+test('ai: photos from other websites are refused', async () => {
+  const res = await analyse({ photos: [{ url: 'https://example.com/a.jpg', role: 'front' }] })
+  assert.equal(res.status, 400)
+  assert.equal(calls.length, 0)
+})
+
+test('ai: a full request writes 10 titles and separate Flipkart and Meesho text, without sending photos again', async () => {
+  const l = (await analyse()).body.listing
+  const res = await write(l)
+  assert.equal(res.status, 200, JSON.stringify(res.body))
+  const { content } = res.body.listing
+  assert.equal(Object.keys(content.titles).length, 10)
+  assert.equal(content.flipkart.keyFeatures.length, 5)
+  assert.equal(content.meesho.highlights.length, 5)
+  assert.notEqual(content.flipkart.description, content.meesho.description)
+  assert.equal(calls.length, 2)
+  assert.equal(calls[1].body.contents[0].parts.filter((p) => p.inlineData).length, 0)
+  const prompt = calls[1].body.contents[0].parts[0].text
+  const [confirmed, rest] = prompt.split('Not confirmed')
+  assert.match(confirmed, /base colour: Blue/)
+  assert.match(rest, /look of the cloth: Shiny/)
+  assert.ok(!confirmed.includes('Shiny'))
+  // Pressed again with nothing changed: the saved text, no new request. Changed details or "fresh": a new one.
+  await write(res.body.listing)
+  assert.equal(calls.length, 2)
+  await write(res.body.listing, Object.keys(TEXT), { fresh: true })
+  assert.equal(calls.length, 3)
+})
+
+test('ai: one field or one section is written again; everything else, with your edits, stays', async () => {
+  let l = (await analyse()).body.listing
+  l = (await write(l)).body.listing
+  l.content.meesho.productName = 'My own name'
+  answer = (c) => { assert.deepEqual(Object.keys(c.body.generationConfig.responseJsonSchema.properties), ['flipkart']); return gemini({ flipkart: { title: 'A new title' } }) }
+  const after_ = (await write(l, ['flipkart.title'])).body.listing
+  assert.equal(after_.content.flipkart.title, 'A new title')
+  assert.equal(after_.content.flipkart.description, l.content.flipkart.description)
+  assert.equal(after_.content.meesho.productName, 'My own name')
+  assert.equal((await write(l, ['flipkart.nothing'])).status, 400)
+  assert.equal((await write(l, ['constructor'])).status, 400)
+})
+
+test('ai: two identical requests at the same moment use one AI request', async () => {
+  const l = (await analyse()).body.listing
+  answer = async (c) => { await new Promise((r) => setTimeout(r, 150)); return writeAll(c) }
+  const [a, b] = await Promise.all([write(l), write(l)])
+  assert.deepEqual([a.status, b.status], [200, 200])
+  assert.equal(calls.length, 2) // 1 analysis + 1 text
+})
+
+test('ai: minute limit, daily limit, wrong key, wrong model and an outage each say what to do', async () => {
+  const cases = [
+    [json(429, { error: { status: 'RESOURCE_EXHAUSTED', details: [{ violations: [{ quotaId: 'GenerateRequestsPerMinutePerProjectPerModel-FreeTier' }] }, { retryDelay: '23s' }] } }), 429, /last minute.*24 seconds/],
+    [json(429, { error: { details: [{ violations: [{ quotaId: 'GenerateRequestsPerDayPerProjectPerModel-FreeTier' }] }] } }), 429, /today's free limit/],
+    [json(429, { error: { code: 'quota_exceeded', message: 'Daily quota' } }), 429, /today's free limit/],
+    [json(400, { error: { code: 400, status: 'INVALID_ARGUMENT', details: [{ reason: 'API_KEY_INVALID' }] } }), 400, /did not accept the API key/],
+    [json(401, { error: { code: 'authentication' } }), 400, /did not accept the API key/], // never 401: that would sign you out
+    [json(404, { error: {} }), 400, /does not have the model/],
+    [json(503, { error: {} }), 503, /not answering/],
+    [json(200, { promptFeedback: { blockReason: 'SAFETY' } }), 422, /refused/],
+    [json(200, { candidates: [{ content: { parts: [{ text: 'not json' }] } }] }), 422, /could not be read/],
+    [gemini({ isSaree: true }), 422, /left out part/],
+  ]
+  for (const [response, status, message] of cases) {
+    answer = () => response
+    const res = await analyse()
+    assert.equal(res.status, status, JSON.stringify(res.body))
+    assert.match(res.body.error.message, message)
+  }
+  answer = () => { throw new TypeError('fetch failed') }
+  assert.equal((await analyse()).status, 503)
+})
+
+test('ai: a reached limit keeps the edits that were sent with the request', async () => {
+  const l = (await analyse()).body.listing
+  answer = () => json(429, { error: { code: 'quota_exceeded' } })
+  assert.equal((await write({ ...l, content: { meesho: { productName: 'Typed by me' } } })).status, 429)
+  assert.equal((await agent.get(`/api/ai-listing/${l.id}`)).body.listing.content.meesho.productName, 'Typed by me')
+})
+
+test('ai: the backup is used when the main one is at its limit, but not for a wrong key', async () => {
+  Object.assign(process.env, { AI_BACKUP_PROVIDER: 'groq', GROQ_API_KEY: 'test-groq-key' })
+  const limited = json(429, { error: { code: 'quota_exceeded' } })
+  answer = (c) => (c.url.includes('googleapis') ? limited.clone() : json(200, { choices: [{ message: { content: JSON.stringify(analysis()) } }] }))
+  const more = [...photos, { url: `${CLOUD}v1/catalogue-manager/c.jpg`, role: 'border' }]
+  const res = await analyse({ photos: more })
+  assert.equal(res.status, 200, JSON.stringify(res.body))
+  assert.equal(res.body.listing.provider, 'Groq')
+  const { body, headers } = calls[1]
+  assert.equal(headers.Authorization, 'Bearer test-groq-key')
+  assert.equal(body.messages[1].content.filter((p) => p.type === 'image_url').length, 2)
+  assert.equal(body.response_format.json_schema.strict, true)
+
+  calls.length = 0
+  answer = () => json(400, { error: { details: [{ reason: 'API_KEY_INVALID' }] } })
+  assert.equal((await analyse()).status, 400)
+  assert.equal(calls.length, 1)
+})
+
+test('ai: Ollama on your own computer works without a key', async () => {
+  Object.assign(process.env, { AI_PROVIDER: 'ollama', OLLAMA_URL: 'http://127.0.0.1:11434/' })
+  answer = (c) => { assert.equal(c.url, 'http://127.0.0.1:11434/api/chat'); assert.equal(c.body.stream, false); return json(200, { message: { content: JSON.stringify(analysis()) } }) }
+  assert.equal((await analyse()).body.listing.provider, 'Ollama')
+})
+
+test('ai: unconfirmed claims are flagged, and allowed once you confirm them', async () => {
+  const l = (await analyse()).body.listing
+  const content = { flipkart: { title: 'Blue silk saree with zari border', description: 'Best seller saree' }, meesho: { productName: 'Navy saree', description: 'Art silk saree' } }
+  const save = async (attributes) => (await agent.put(`/api/ai-listing/${l.id}`).send({ attributes, content })).body.listing.warnings
+  const at = (w, path) => w.filter((x) => x.path === path).map((x) => x.message).join(' ')
+  let w = await save(l.attributes)
+  assert.match(at(w, 'flipkart.title'), /“silk”.*“zari”/)
+  assert.match(at(w, 'flipkart.description'), /promise/)
+  assert.match(at(w, 'meesho.productName'), /Meesho refuses “navy”/i)
+  // Art silk confirmed: "art silk" is fine, plain "silk" still is not.
+  w = await save({ ...l.attributes, fabric: { value: 'Art silk with zari', confirmed: true, source: 'you' } })
+  assert.equal(at(w, 'meesho.description'), '')
+  assert.match(at(w, 'flipkart.title'), /“silk”/)
+  assert.ok(!at(w, 'flipkart.title').includes('zari'))
+})
+
+test('ai: keywords with an unconfirmed claim are dropped, and Meesho text gets the refused words replaced', async () => {
+  const l = (await analyse()).body.listing
+  answer = () => gemini({ keywords: { primary: ['blue saree', 'pure silk saree'], secondary: ['party saree'], longTail: ['blue saree with gold border'] }, meesho: { description: 'A maroon saree.' } })
+  const c = (await write(l, ['keywords', 'meesho.description'])).body.listing.content
+  assert.deepEqual(c.keywords.primary, ['blue saree'])
+  assert.equal(c.meesho.description, 'A deep red saree.')
+})
+
+test('ai: save keeps marketplace, account and transfer; an account of the other marketplace is refused', async () => {
+  const l = (await analyse()).body.listing
+  const acc = (await agent.post('/api/accounts').send({ marketplace: 'Meesho', storeName: 'S', sellerId: 'M-1', email: 'm@example.com' })).body.account
+  const transfer = { draftId: 'a'.repeat(24), marketplace: 'Meesho', accountId: acc.id }
+  const res = await agent.put(`/api/ai-listing/${l.id}`).send({ marketplace: 'Meesho', accountId: acc.id, transfer })
+  assert.equal(res.body.listing.transfers.length, 1)
+  assert.equal(res.body.listing.accountId, acc.id)
+  assert.equal((await agent.put(`/api/ai-listing/${l.id}`).send({ transfer: { ...transfer, marketplace: 'Flipkart' } })).status, 400)
+  assert.equal((await agent.get('/api/ai-listing')).body.listings.length, 1)
+  assert.equal((await agent.delete(`/api/ai-listing/${l.id}`)).status, 200)
+  assert.equal((await agent.get(`/api/ai-listing/${l.id}`)).status, 404)
+})
+
+test('ai: only its own two collections are written', async () => {
+  const count = async () => Object.fromEntries(await Promise.all((await mongoose.connection.db.listCollections().toArray()).map(async ({ name }) => [name, await mongoose.connection.collection(name).countDocuments()])))
+  const start = await count()
+  const l = (await analyse()).body.listing
+  await write(l)
+  const end = await count()
+  const changed = Object.keys(end).filter((k) => end[k] !== (start[k] || 0)).sort()
+  assert.deepEqual(changed, ['ailistings', 'aiusages'])
+})
+
+test('ai: .env.example holds no key', () => {
+  const text = fs.readFileSync(new URL('../.env.example', import.meta.url), 'utf8')
+  for (const k of ['GEMINI_API_KEY', 'GROQ_API_KEY']) assert.match(text, new RegExp(`^${k}=$`, 'm'))
+})

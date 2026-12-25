@@ -1,0 +1,80 @@
+# AI Listing Generator
+
+Turns saree photos into 10 title ideas, separate Meesho and Flipkart text, keywords and selling suggestions. You check and
+edit everything, then **Use in Catalogue** opens it as a new draft on New Catalogue. It never uploads anything.
+
+It is optional. Without a key the page says that AI is not set up, and the rest of the app works as before.
+
+## Set it up on Windows (once, free)
+
+1. Open https://aistudio.google.com and sign in with a Google account.
+2. Open **Get API key** and create a key. Leave billing off: a project without billing can't be charged.
+3. In PowerShell, open the settings file from the project folder:
+
+   ```powershell
+   notepad backend\.env
+   ```
+
+4. Add this line at the end, with your key after the `=`, and save:
+
+   ```
+   GEMINI_API_KEY=your-key-here
+   ```
+
+5. Stop the app with `Ctrl+C` and start it again: `npm run dev`.
+6. Open **AI Listing Generator** in the menu. The line under the photos shows *Gemini* and the requests used today.
+
+Photos upload to your Cloudinary account, the same as on New Catalogue (Settings → Photo hosting).
+
+**Online copy on Render:** open the service → **Environment**, add `GEMINI_API_KEY`, and save.
+
+Keep the key private. It stays on the backend, is never sent to the browser, and `backend/.env` is never committed.
+
+## Use it
+
+1. Add up to 8 photos of one saree and say what each shows. The front view becomes the main photo.
+2. Press **Analyse photos**, then correct the details. Only **ticked** details are stated in the listing. Yellow ones could not
+   be proven from the photo: tick them if they are right.
+3. Type the fabric, work and other facts yourself. The AI never guesses them.
+4. Press **Generate listing**. Edit any text, or press **Regenerate** beside one part to rewrite only that part.
+5. Read the yellow warnings: claims you have not confirmed, words Meesho refuses, promises and offers.
+6. Pick a marketplace and account, and press **Use in Catalogue**. For both marketplaces, press it once for each.
+
+| What | Meesho draft | Flipkart draft |
+|---|---|---|
+| Name | Product name | Not filled: Flipkart writes its own title |
+| Description | Filled | Filled |
+| Search keywords, key features | Copy only | Filled, when your template has these columns |
+| Photos, marketplace, account | Filled | Filled |
+| SKU, MRP, price, GST, colour, fabric, category and all other details | Left for you | Left for you |
+
+Edits are saved by themselves. **Earlier listings** opens the latest 30.
+
+## Free limits
+
+Google doesn't publish the free numbers; see yours at https://aistudio.google.com/rate-limit. In December 2026 other sites
+reported about 500 requests a day for the default model. A saree takes 2 requests, and each Regenerate takes 1. Analysing the
+same photos again on a new listing reuses the saved result. The daily count starts again at midnight Pacific time (12:30 or
+1:30 PM in India).
+
+On the free plan Google may use what you send to improve its products, and people may review it. Avoid photos with a
+recognisable face. Account names, SKUs and prices are never sent.
+
+## Change the AI
+
+Set these in `backend/.env`, then restart the app:
+
+| Setting | Meaning |
+|---|---|
+| `AI_PROVIDER` | `gemini` (default), `groq` or `ollama` |
+| `AI_BACKUP_PROVIDER` | Used only when the main one is at its limit or not answering |
+| `GEMINI_MODEL`, `GROQ_MODEL`, `OLLAMA_MODEL` | Another model of that provider |
+| `GROQ_API_KEY` | Key from https://console.groq.com. Groq looks at the first 2 photos |
+| `OLLAMA_URL` | Usually `http://127.0.0.1:11434`. Needs [Ollama](https://ollama.com), `ollama pull qwen3-vl:4b` and a graphics card with 6 GB or more |
+
+## For developers
+
+Everything is in `backend/src/aiListing/` and `frontend/src/aiListing/`. A new provider is one file in `providers/` with
+`{ id, label, maxImages, missing, model, generate }`, its settings in `config.js`, and one line in `providers/index.js`.
+`schemas.js` lists every field the AI writes; `textRules.js` holds the checks on claims and words. Data is in two collections
+of its own, `ailistings` and `aiusages`.

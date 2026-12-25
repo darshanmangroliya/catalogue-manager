@@ -71,6 +71,8 @@ A new user should set up once (about an hour), then use New Catalogue for every 
 4. Upload the downloaded file in the Meesho Supplier Panel or Flipkart Seller Hub.
 5. Later, re-import that account's listings on **Existing Listings** so the new listings show as live.
 
+**Optional: let AI write the text.** **AI Listing Generator** turns the saree's photos into a name, description and keywords. Check and edit them, then **Use in Catalogue** opens a new draft on New Catalogue with only the text and photos filled. SKU, prices and all other details stay yours to type. Setup and use: [AI_LISTING.md](AI_LISTING.md).
+
 ### How the pages connect
 
 The diagram below shows the order of work. Setup pages feed New Catalogue; Existing Listings feeds the duplicate check; the file goes to the marketplace and comes back as a listings export.

@@ -30,3 +30,6 @@ services:
         value: "1"
       - key: PHOTO_STORAGE
         value: cloudinary
+      # Optional: a free Gemini key for the AI Listing Generator (docs/AI_LISTING.md). Leave it empty to go without.
+      - key: GEMINI_API_KEY
+        sync: false
