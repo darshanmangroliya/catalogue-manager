@@ -71,7 +71,7 @@ A new user should set up once (about an hour), then use New Catalogue for every 
 4. Upload the downloaded file in the Meesho Supplier Panel or Flipkart Seller Hub.
 5. Later, re-import that account's listings on **Existing Listings** so the new listings show as live.
 
-**Optional: let AI write the text.** In step 4 of New Catalogue, add the photos and press **Write with AI**. It turns the photos, and a short description you type (fabric, border and so on), into a name, description and keywords. Check and edit them, then **Use in this design** fills only the text. SKU, prices and all other details stay yours to type. Setup and use: [AI_LISTING.md](AI_LISTING.md).
+**Optional: let AI write the text.** In step 4 of New Catalogue, add the photos and press **Write with AI**. It turns the photos, and a short description you type (fabric, border and so on), into a name, description and keywords, with different search words for each colour and simple Hindi and regional words. At the free limit, the same step can be done with any other AI by copy and paste. Check and edit them, then **Use in this design** fills only the text. SKU, prices and all other details stay yours to type. Setup and use: [AI_LISTING.md](AI_LISTING.md).
 
 ### How the pages connect
 

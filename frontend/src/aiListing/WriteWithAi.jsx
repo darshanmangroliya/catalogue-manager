@@ -7,12 +7,24 @@ import { StepSection } from '../components/wizard/parts.jsx'
 import { apiError } from '../api/client.js'
 import { sareeColourName } from '../utils/sareeSwatch.js'
 import { aiListingApi } from './api.js'
-import { FLIPKART, KEYWORDS, MAX_NOTES, MAX_PHOTOS, MEESHO, ROLES, TIPS } from './fields.js'
+import { FLIPKART, KEYWORDS, LANGUAGES, languagesFor, MAX_COLOURS, MAX_NOTES, MAX_PHOTOS, MEESHO, ROLES, TIPS } from './fields.js'
 import { alreadyUsed, replacedParts, textIssues, textPatch, withoutDescription } from './toDesign.js'
+import AnotherAi from './AnotherAi.jsx'
 import AttributeEditor from './AttributeEditor.jsx'
 import TitleList from './TitleList.jsx'
 import ListingSection from './ListingSection.jsx'
+import ColourSets from './ColourSets.jsx'
 import { RegenerateButton } from './parts.jsx'
+
+// The languages last ticked, for every design. All of them until you change it.
+const LANGUAGES_KEY = 'cm:ai-languages'
+const readLanguages = () => {
+  try {
+    const kept = JSON.parse(localStorage.getItem(LANGUAGES_KEY))
+    if (Array.isArray(kept)) return kept
+  } catch { /* the start value below */ }
+  return LANGUAGES.map(([id]) => id)
+}
 
 const asNotes = (value) => ({ value, confirmed: Boolean(value.trim()), source: 'you' })
 const blank = (notes = '') => ({ id: '', photos: [], analysedNotes: '', attributes: notes ? { notes: asNotes(notes) } : {}, content: {}, warnings: [], isSaree: true })
@@ -34,13 +46,20 @@ export default function WriteWithAi({ design, label, platforms, used, accountIds
   const colour = sareeColourName(first.extra)
   const uploaded = first.images.filter(isUploaded)
   const keptId = design.ai?.id || ''
-  const sections = ['titles', ...platforms.map((m) => m.toLowerCase()), 'keywords', 'tips']
+  const [languages, setLanguages] = useState(readLanguages)
+  // The other colours by name: listings of the same colour (Make photo listings) share one set.
+  const names = [...new Set(design.colours.slice(1).map((c) => sareeColourName(c.extra)))].filter((n) => n && n !== colour).slice(0, MAX_COLOURS)
+  const colours = names.map((name, i) => ({ name, languages: languagesFor(languages, i + 1) }))
+  const unnamed = design.colours.slice(1).some((c) => !sareeColourName(c.extra))
+  const sections = ['titles', ...platforms.map((m) => m.toLowerCase()), 'keywords', 'tips', ...(colours.length ? ['colours'] : [])]
 
   const [ai, setAi] = useState(null)
   const [l, setL] = useState(() => blank(design.ai?.notes))
   const [roles, setRoles] = useState({}) // photo link → what it shows
   const [busy, setBusy] = useState(keptId ? 'open' : '') // 'open' | 'analyse' | 'all' | a target such as 'flipkart.title'
   const [error, setError] = useState('')
+  const [failed, setFailed] = useState(null) // the step that failed, to do it with another AI instead
+  const [hand, setHand] = useState(null) // the step being done with another AI: { analyse: true } or { name, body }
   const [saveState, setSaveState] = useState('') // '' | 'saving' | 'saved' | 'failed'
   const saved = useRef('') // the edits as last saved, to know when something changed
   const latest = useRef(l)
@@ -100,43 +119,61 @@ export default function WriteWithAi({ design, label, platforms, used, accountIds
   }, [])
 
   // ---- AI requests: one at a time ----
-  const run = async (name, work) => {
+  const run = async (name, step, work) => {
     if (working.current) return
     working.current = true
     setBusy(name)
     setError('')
+    setFailed(null)
     try {
       await work()
+      setHand(null)
     } catch (err) {
       setError(apiError(err).message)
+      // At the limit or down: the same step can be done with another AI. A pasted answer that can't be read stays open.
+      if ([429, 503].includes(err.response?.status)) setFailed(step)
     } finally {
       working.current = false
       setBusy('')
     }
   }
   const notes = l.attributes.notes?.value || ''
-  const analyse = (fresh) => run('analyse', async () => {
-    const next = await aiListingApi.analyse({ ...(l.id ? { id: l.id } : {}), photos, notes: notes.trim(), fresh })
+  const analyseBody = () => ({ ...(l.id ? { id: l.id } : {}), photos, notes: notes.trim() })
+  const analyse = (fresh, answer) => run('analyse', { analyse: true }, async () => {
+    const next = await aiListingApi.analyse({ ...analyseBody(), fresh, ...(answer ? { answer } : {}) })
     onKeep({ id: next.id }) // also when this window was closed meanwhile: the result is there when it opens again
     show(next)
     loadStatus()
   })
-  const generate = (targets, { all = false, fresh = true } = {}) => run(all ? 'all' : targets[0], async () => {
-    const sent = latest.current
-    const r = await aiListingApi.generate(sent.id, { attributes: sent.attributes, content: sent.content, targets, fresh })
+  // One writing step: { name: what is busy, targets, colours: the names of the other colours to write }.
+  const stepFor = (targets, { name = targets[0], colourNames = names } = {}) => ({ name, targets, colours: targets.includes('colours') ? colours.filter((c) => colourNames.includes(c.name)) : [] })
+  const bodyOf = (step) => ({ attributes: latest.current.attributes, content: latest.current.content, targets: step.targets, languages: languagesFor(languages, 0), colours: step.colours })
+  const write = (step, { fresh = true, answer } = {}) => run(step.name, step, async () => {
+    const { targets } = step
+    const r = await aiListingApi.generate(latest.current.id, { ...bodyOf(step), fresh, ...(answer ? { answer } : {}) })
     // Only the parts that were asked for change; anything you typed elsewhere meanwhile stays.
     setL((x) => {
       if (x.id !== r.id) return x
       const content = { ...x.content }
       for (const t of targets) {
         const [s, f] = t.split('.')
-        content[s] = f ? { ...content[s], [f]: r.content[s][f] } : r.content[s]
+        if (s === 'colours') {
+          const fresh = r.content.colours.filter((c) => step.colours.some((x) => x.name === c.name))
+          content.colours = [...(content.colours || []).filter((c) => !fresh.some((x) => x.name === c.name)), ...fresh]
+        } else content[s] = f ? { ...content[s], [f]: r.content[s][f] } : r.content[s]
       }
       return { ...x, content, warnings: r.warnings }
     })
     loadStatus()
   })
 
+  const generate = (targets) => write(stepFor(targets))
+  const setColourText = (name, field, value) => setL((x) => ({ ...x, content: { ...x.content, colours: x.content.colours.map((c) => (c.name === name ? { ...c, [field]: value } : c)) } }))
+  const toggleLanguage = (id) => {
+    const next = languages.includes(id) ? languages.filter((x) => x !== id) : [...languages, id]
+    localStorage.setItem(LANGUAGES_KEY, JSON.stringify(next))
+    setLanguages(next)
+  }
   const setNotes = (value) => {
     setL((x) => ({ ...x, attributes: { ...x.attributes, notes: asNotes(value) } }))
     if (!l.id) onKeep({ id: '', notes: value }) // not in the database yet, so the form keeps it
@@ -145,8 +182,12 @@ export default function WriteWithAi({ design, label, platforms, used, accountIds
 
   const ready = Boolean(ai?.configured)
   const analysed = Boolean(l.id)
-  const missing = sections.filter((s) => !l.content[s])
-  const written = missing.length < sections.length
+  const sets = l.content.colours || []
+  const missingColours = names.filter((n) => !sets.some((s) => s.name === n))
+  const missing = sections.filter((s) => (s === 'colours' ? missingColours.length : !l.content[s]))
+  const written = sections.some((s) => s !== 'colours' && l.content[s])
+  const everything = stepFor(sections, { name: 'all' })
+  const theMissing = stepFor(missing, { name: 'missing', colourNames: missingColours })
   const changed = analysed && (!samePhotos(photos, l.photos) || notes.trim() !== (l.analysedNotes || ''))
   const shared = { content: l.content, warnings: l.warnings, busy, disabled: !ready, onChange: setContent, onRegenerate: generate }
 
@@ -156,6 +197,7 @@ export default function WriteWithAi({ design, label, platforms, used, accountIds
   const replaced = patch ? replacedParts(design, patch) : []
   const copyOnly = withoutDescription(platforms, used)
   const sentTexts = platforms.flatMap((m) => (m === 'Meesho' ? ['meesho.productName', 'meesho.description'] : ['flipkart.description', 'flipkart.keyFeatures', 'flipkart.searchKeywords']))
+    .concat(names.flatMap((n) => [...(platforms.includes('Meesho') ? [`colours.${n}.productName`, `colours.${n}.line`] : []), ...(platforms.includes('Flipkart') ? [`colours.${n}.keywords`] : [])]))
   const open = l.warnings.filter((w) => sentTexts.includes(w.path)).length
   const use = () => {
     onUse(patch)
@@ -179,14 +221,17 @@ export default function WriteWithAi({ design, label, platforms, used, accountIds
 
   return (
     <Modal open onClose={onClose} size="xl" title={`Write with AI: ${label}`} footer={footer}
-      subtitle={many ? 'Written for colour 1. The other colours get the same text with their own colour name.' : 'From the photos and your own description. You check and edit everything.'}>
+      subtitle={many ? 'Written for colour 1. The other colours get it with their own colour name, and their own search words.' : 'From the photos and your own description. You check and edit everything.'}>
       {ai && !ready && (
         <div className="mb-5 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
           <p className="font-semibold">AI is not set up yet</p>
-          <p>{ai.message} The steps are in docs/AI_LISTING.md. The rest of New Catalogue works without it.</p>
+          <p>{ai.message} The steps are in docs/AI_LISTING.md. Until then, use the <b>Use another AI</b> buttons below.</p>
         </div>
       )}
-      {error && <div role="alert" className="mb-5 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</div>}
+      {error && <div role="alert" className="mb-5 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+        <p>{error}</p>
+        {failed && !hand && <button type="button" className="btn-secondary mt-2 px-3 py-1.5" onClick={() => { setHand(failed); setError('') }}>Do this step with another AI</button>}
+      </div>}
 
       {busy === 'open' ? <Spinner /> : (
         <div className="space-y-5">
@@ -210,12 +255,17 @@ export default function WriteWithAi({ design, label, platforms, used, accountIds
                 placeholder="e.g. Soft art silk saree, 4 inch zari border with peacock design, contrast pallu, 0.8 m unstitched blouse piece" onChange={(e) => setNotes(e.target.value)} />
             </div>
             {many && !colour && <p className="mt-3 text-sm text-amber-800">Pick colour 1's Color in the form first. Its name is what gets changed for the other colours.</p>}
+            {unnamed && <p className="mt-3 text-sm text-amber-800">Some other colours have no Color picked in the form yet. Pick it to get their own search words.</p>}
             <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
               <button type="button" className={analysed && !changed ? 'btn-secondary' : 'btn-primary'} disabled={!ready || !photos.length || Boolean(busy)} onClick={() => analyse(analysed && !changed)}>
                 {busy === 'analyse' ? <Spinner className="h-4 w-4 text-current" /> : <ScanEye className="h-4 w-4" />} {busy === 'analyse' ? 'Looking at the photos…' : analysed ? 'Analyse again' : 'Analyse photos'}
               </button>
+              <button type="button" className="btn-ghost" disabled={!photos.length || Boolean(busy)} onClick={() => setHand({ analyse: true })}>Use another AI</button>
               {changed && <p className="text-sm text-amber-800">The photos or your description changed. Analyse again to update the details below; this replaces your corrections, except fabric, work and other facts you typed.</p>}
             </div>
+            {hand?.analyse && (
+              <AnotherAi title="Analyse the photos" photos={photos.length} busy={Boolean(busy)} loadPrompt={() => aiListingApi.analysePrompt(analyseBody())} onAnswer={(answer) => analyse(false, answer)} onClose={() => setHand(null)} />
+            )}
             {ready && (
               <p className="mt-3 text-xs text-slate-500">
                 {ai.provider} ({ai.model}), {ai.usedToday} request{ai.usedToday === 1 ? '' : 's'} used today{ai.backup ? `, ${ai.backup} as backup` : ''}.{' '}
@@ -229,18 +279,33 @@ export default function WriteWithAi({ design, label, platforms, used, accountIds
             <StepSection title="Saree details" hint="Correct anything that is wrong. Only ticked details are stated in the listing. These are for the AI only; the details in the form stay as they are.">
               {!l.isSaree && <p className="mb-3 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">The AI did not recognise a saree in these photos. Check the photos, or fill the details yourself.</p>}
               <AttributeEditor attributes={l.attributes} onChange={(attributes) => setL((x) => ({ ...x, attributes }))} />
+              <fieldset className="mt-5">
+                <legend className="text-sm font-semibold text-slate-900">Words village buyers search with</legend>
+                <p className="mb-2 text-sm text-slate-500">Their own language, typed in English letters, such as “lal shaadi wali sadi”. Each colour gets Hindi and one state's language, because Flipkart takes only 5 keywords. Check the words you know.</p>
+                <div className="flex flex-wrap gap-x-5 gap-y-2">
+                  {LANGUAGES.map(([id, name, states]) => (
+                    <label key={id} className="inline-flex items-center gap-2 text-sm text-slate-700" title={states}>
+                      <input type="checkbox" className="h-4 w-4 accent-indigo-600" checked={languages.includes(id)} disabled={Boolean(busy)} onChange={() => toggleLanguage(id)} /> {name}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
               <div className="mt-5 flex flex-wrap items-center gap-3">
                 {written && missing.length > 0 && (
-                  // A marketplace added after the text was written: only its part is asked for, and your edits stay.
-                  <button type="button" className="btn-primary" disabled={!ready || Boolean(busy)} onClick={() => generate(missing)}>
-                    {busy === missing[0] ? <Spinner className="h-4 w-4 text-current" /> : <Sparkles className="h-4 w-4" />} Write the missing text
+                  // A marketplace or colour added after the text was written: only its part is asked for, and your edits stay.
+                  <button type="button" className="btn-primary" disabled={!ready || Boolean(busy)} onClick={() => write(theMissing)}>
+                    {busy === 'missing' ? <Spinner className="h-4 w-4 text-current" /> : <Sparkles className="h-4 w-4" />} Write the missing text
                   </button>
                 )}
-                <button type="button" className={written ? 'btn-secondary' : 'btn-primary'} disabled={!ready || Boolean(busy)} onClick={() => generate(sections, { all: true, fresh: written })}>
+                <button type="button" className={written ? 'btn-secondary' : 'btn-primary'} disabled={!ready || Boolean(busy)} onClick={() => write(everything, { fresh: written })}>
                   {busy === 'all' ? <Spinner className="h-4 w-4 text-current" /> : <Sparkles className="h-4 w-4" />} {busy === 'all' ? 'Writing the listing…' : written ? 'Generate everything again' : 'Generate listing'}
                 </button>
+                <button type="button" className="btn-ghost" disabled={Boolean(busy)} onClick={() => setHand(written && missing.length ? theMissing : everything)}>Use another AI</button>
                 {written && <p className="text-sm text-slate-500">Generating again replaces all the text below, with your edits. To change one part only, use its own Regenerate button.</p>}
               </div>
+              {hand?.targets && (
+                <AnotherAi key={JSON.stringify([hand.targets, hand.colours])} title={hand.name === 'all' ? 'Write the listing' : 'Write this part'} busy={Boolean(busy)} loadPrompt={() => aiListingApi.generatePrompt(l.id, bodyOf(hand))} onAnswer={(answer) => write(hand, { answer })} onClose={() => setHand(null)} />
+              )}
             </StepSection>
           )}
 
@@ -254,6 +319,7 @@ export default function WriteWithAi({ design, label, platforms, used, accountIds
                   <ListingSection key={m} section={m.toLowerCase()} name={`${m} listing`} title={<span className="flex items-center gap-2"><MarketplaceTag marketplace={m} /> listing</span>} fields={m === 'Meesho' ? MEESHO : FLIPKART} {...shared} />
                 ))}
               </div>
+              {colours.length > 0 && <ColourSets colours={colours} sets={sets} platforms={platforms} busy={busy} disabled={!ready} warnings={l.warnings} onChange={setColourText} onRegenerate={(colourNames, name) => write(stepFor(['colours'], { name, colourNames }))} />}
               <ListingSection section="keywords" name="keywords" title="SEO keywords" hint="Chosen for how well they fit this saree. They are not based on search volume data." fields={KEYWORDS} columns="md:grid-cols-3" {...shared} />
               <ListingSection section="tips" name="suggestions" title="Selling suggestions" hint="Ideas to consider. They don't promise more sales." fields={TIPS} columns="md:grid-cols-2" {...shared} />
             </>

@@ -21,6 +21,14 @@ export async function analyse(req, res) {
   await send(res, await service.analyse(req.body, req.user))
 }
 
+// POST /api/ai-listing/analyse/prompt and /:id/generate/prompt — the same request as text, for another AI
+export async function analysePrompt(req, res) {
+  res.json({ prompt: service.analyseByHand(req.body) })
+}
+export async function generatePrompt(req, res) {
+  res.json({ prompt: await service.generateByHand(req.params.id, req.body) })
+}
+
 // POST /api/ai-listing/:id/generate  { attributes, content, targets: ["titles", "flipkart.title", …], fresh? }
 export async function generate(req, res) {
   await send(res, await service.generate(req.params.id, req.body))

@@ -8,5 +8,8 @@ export const aiListingApi = {
   get: (id) => api.get(`/ai-listing/${id}`).then((r) => r.data.listing),
   analyse: (data) => api.post('/ai-listing/analyse', data, SLOW).then((r) => r.data.listing),
   generate: (id, data) => api.post(`/ai-listing/${id}/generate`, data, SLOW).then((r) => r.data.listing),
+  // The same requests as text, to paste into another AI.
+  analysePrompt: (data) => api.post('/ai-listing/analyse/prompt', data).then((r) => r.data.prompt),
+  generatePrompt: (id, data) => api.post(`/ai-listing/${id}/generate/prompt`, data).then((r) => r.data.prompt),
   save: (id, data) => api.put(`/ai-listing/${id}`, data).then((r) => r.data.listing),
 }

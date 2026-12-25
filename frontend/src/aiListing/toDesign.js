@@ -1,7 +1,8 @@
 // "Use in this design": puts the generated text into one design of New Catalogue. Only the product name (Meesho), the
 // description, and Flipkart's search keywords and key features are filled. SKU, prices, colours, photos and every other
 // detail stay as they are.
-import { isDescriptionField } from '../utils/designs.js'
+import { isDescriptionField, ownText } from '../utils/designs.js'
+import { sareeColourName } from '../utils/sareeSwatch.js'
 import { typedColumns } from '../utils/platforms.js'
 import { listingTextColumns, MAX_KEYWORDS } from '../utils/flipkartAudit.js'
 
@@ -22,6 +23,9 @@ export function textIssues({ content, platforms, used }) {
     const limit = column.maxLength
     if (!description) out.push(`Fill the ${m} description.`)
     else if (limit && description.length > limit) out.push(`Shorten the ${m} description to ${limit} characters (it has ${description.length}).`)
+    else if (limit && m === 'Meesho') {
+      for (const c of content.colours || []) if (str(c.line) && description.length + str(c.line).length + 2 > limit) out.push(`${c.name}: the Meesho description with its last sentence is over ${limit} characters. Shorten one of them.`)
+    }
   }
   return out
 }
@@ -29,7 +33,23 @@ export function textIssues({ content, platforms, used }) {
 /** Marketplaces whose template has no description to type, so that text can only be copied. */
 export const withoutDescription = (platforms, used) => platforms.filter((m) => !descriptionColumn(used[m]))
 
-/** The changes to the design: { productName?, extra, dSame? }. */
+/** The own text of one colour from its set, or null: { colour, productName?, extra, append }. See ownText in designs.js. */
+function colourPatch(set, platforms, used) {
+  const text = { colour: set.name, extra: {}, append: {} }
+  if (platforms.includes('Meesho')) {
+    const column = descriptionColumn(used.Meesho)
+    if (str(set.productName)) text.productName = str(set.productName)
+    if (column && str(set.line)) text.append[column.header] = str(set.line)
+  }
+  if (platforms.includes('Flipkart')) {
+    const { keywords } = listingTextColumns(used.Flipkart)
+    const k = lines(set.keywords, MAX_KEYWORDS)
+    if (keywords && k) text.extra[keywords.header] = k
+  }
+  return text.productName || Object.keys(text.extra).length || Object.keys(text.append).length ? text : null
+}
+
+/** The changes to the design: { productName?, extra, dSame?, colours? }. */
 export function textPatch({ design, content, platforms, used }) {
   const patch = { extra: { ...design.extra } }
   const descriptions = []
@@ -51,16 +71,27 @@ export function textPatch({ design, content, platforms, used }) {
   }
   // Each marketplace has its own text now, so the form shows a description box for each.
   if (descriptions.length > 1 && descriptions[0][0] !== descriptions[1][0]) patch.dSame = false
+  // The other colours: only their own text is added; SKU, colour and photos stay.
+  const setOf = (c) => (content.colours || []).find((s) => s.name === sareeColourName(c.extra))
+  if (design.colours.slice(1).some(setOf)) {
+    patch.colours = design.colours.map((c, i) => {
+      const text = i > 0 && setOf(c) ? colourPatch(setOf(c), platforms, used) : null
+      return text ? { ...c, text } : c
+    })
+  }
   return patch
 }
 
+const sameTexts = (design, patch) => !patch.colours || JSON.stringify(patch.colours) === JSON.stringify(design.colours)
+
 /** Whether the design already has all of this text. */
-export const alreadyUsed = (design, patch) => (patch.productName === undefined || str(design.productName) === patch.productName) && Object.entries(patch.extra).every(([k, v]) => str(design.extra?.[k]) === str(v))
+export const alreadyUsed = (design, patch) => (patch.productName === undefined || str(design.productName) === patch.productName) && Object.entries(patch.extra).every(([k, v]) => str(design.extra?.[k]) === str(v)) && sameTexts(design, patch)
 
 /** What the button would replace: the names of filled parts whose text would change. */
 export function replacedParts(design, patch) {
   const out = []
   if (str(design.productName) && patch.productName !== undefined && str(design.productName) !== patch.productName) out.push('product name')
   for (const [header, value] of Object.entries(patch.extra)) if (str(design.extra?.[header]) && str(design.extra[header]) !== str(value)) out.push(header)
+  if (!sameTexts(design, patch) && design.colours.some(ownText)) out.push('text of the other colours')
   return out
 }

@@ -48,7 +48,7 @@ export function TextField({ section, field, values, warnings, busy, disabled, on
   const [name, label, kind, note] = field
   const path = `${section}.${name}`
   const text = toText(values?.[name])
-  const id = `ai-${section}-${name}`
+  const id = `ai-${section}-${name}`.replace(/\s+/g, '-')
   const change = (e) => onChange(section, name, kind === 'list' ? e.target.value.split('\n') : e.target.value)
   return (
     <div>
@@ -57,7 +57,7 @@ export function TextField({ section, field, values, warnings, busy, disabled, on
         <div className="flex items-center">
           {kind !== 'list' && text && <span className="mr-1 text-xs text-slate-400">{text.length} characters</span>}
           <CopyButton text={text} label={label} />
-          <RegenerateButton target={path} label={label} busy={busy} disabled={disabled} onClick={onRegenerate} />
+          {onRegenerate && <RegenerateButton target={path} label={label} busy={busy} disabled={disabled} onClick={onRegenerate} />}
         </div>
       </div>
       {kind === 'line'

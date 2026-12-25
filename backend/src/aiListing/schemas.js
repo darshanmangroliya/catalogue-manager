@@ -3,6 +3,7 @@
 import { z } from '../validators/zod.js'
 import { MARKETPLACES } from '../validators/account.schemas.js'
 import { PHOTO_ROLES } from './models/AiListing.js'
+import { LANGUAGES } from './localWords.js'
 
 const text = (describe) => ({ kind: 'text', describe })
 const list = (max, describe) => ({ kind: 'list', max, describe })
@@ -49,7 +50,14 @@ export const TEXT = {
     extraPhotos: list(8, 'additional photos that would improve customer confidence'),
   },
 }
-export const SECTIONS = Object.keys(TEXT)
+// The text of the design's other colours, one set for each: content.colours = [{ name: 'Red', keywords, … }].
+export const COLOUR_TEXT = {
+  keywords: list(5, 'exactly 5 Flipkart search phrases for this colour, best first'),
+  productName: text('Meesho product name for this colour, up to 100 characters'),
+  line: text('One short, simple sentence for the end of the Meesho description of this colour, up to 200 characters'),
+}
+export const MAX_COLOURS = 12
+export const SECTIONS = [...Object.keys(TEXT), 'colours']
 
 // What the AI looks for in the photos. `ask: false` is never filled by the AI: a photo can't prove it.
 export const ATTRIBUTES = {
@@ -105,31 +113,48 @@ export function readAnalysis(raw) {
 /** "flipkart" → the whole section; "flipkart.title" → one field. Returns [section, field?] or null. */
 export function readTarget(target) {
   const [section, field, ...rest] = String(target).split('.')
+  if (target === 'colours') return ['colours']
   if (rest.length || !Object.hasOwn(TEXT, section) || (field !== undefined && !Object.hasOwn(TEXT[section], field))) return null
   return field === undefined ? [section] : [section, field]
 }
 
 const fieldsOf = ([section, field]) => (field ? { [field]: TEXT[section][field] } : TEXT[section])
 
-/** The JSON schema for a list of targets, grouped by section. */
-export function textSchema(targets) {
+const isText = ([section]) => section !== 'colours'
+const schemaOf = (fields) => strict(Object.fromEntries(Object.entries(fields).map(([k, f]) => [k, jsonOf(f)])))
+
+/** The JSON schema for a list of targets, grouped by section. `colours` are the ones asked for with the target "colours". */
+export function textSchema(targets, colours = []) {
   const bySection = {}
-  for (const t of targets) bySection[t[0]] = { ...bySection[t[0]], ...fieldsOf(t) }
-  return strict(Object.fromEntries(Object.entries(bySection).map(([s, fields]) => [s, strict(Object.fromEntries(Object.entries(fields).map(([k, f]) => [k, jsonOf(f)])))])))
+  for (const t of targets.filter(isText)) bySection[t[0]] = { ...bySection[t[0]], ...fieldsOf(t) }
+  const out = Object.fromEntries(Object.entries(bySection).map(([s, fields]) => [s, schemaOf(fields)]))
+  if (!targets.every(isText)) out.colours = strict(Object.fromEntries(colours.map((c, i) => [`colour${i + 1}`, { ...schemaOf(COLOUR_TEXT), description: `For the colour ${c.name}` }])))
+  return strict(out)
 }
 
-/** The answer in the wanted shape: { section: { field: value } }, or null when a field is missing or empty. */
-export function readText(raw, targets) {
+function readFields(raw, fields) {
   const out = {}
-  for (const t of targets) {
-    for (const [k, f] of Object.entries(fieldsOf(t))) {
-      const v = raw?.[t[0]]?.[k]
-      const value = f.kind === 'text'
-        ? (typeof v === 'string' ? v.replace(/[ \t]+/g, ' ').trim().slice(0, 5000) : '')
-        : (Array.isArray(v) ? [...new Set(v.map(tidy).filter(Boolean).map((x) => x.slice(0, 300)))].slice(0, f.max) : [])
-      if (!value.length) return null
-      ;(out[t[0]] ||= {})[k] = value
-    }
+  for (const [k, f] of Object.entries(fields)) {
+    const v = raw?.[k]
+    out[k] = f.kind === 'text'
+      ? (typeof v === 'string' ? v.replace(/[ \t]+/g, ' ').trim().slice(0, 5000) : '')
+      : (Array.isArray(v) ? [...new Set(v.map(tidy).filter(Boolean).map((x) => x.slice(0, 300)))].slice(0, f.max) : [])
+    if (!out[k].length) return null
+  }
+  return out
+}
+
+/** The answer in the wanted shape: { section: { field: value }, colours: [{ name, … }] }, or null when a part is missing. */
+export function readText(raw, targets, colours = []) {
+  const out = {}
+  for (const t of targets.filter(isText)) {
+    const fields = readFields(raw?.[t[0]], fieldsOf(t))
+    if (!fields) return null
+    out[t[0]] = { ...out[t[0]], ...fields }
+  }
+  if (!targets.every(isText)) {
+    out.colours = colours.map((c, i) => ({ name: c.name, ...readFields(raw?.colours?.[`colour${i + 1}`], COLOUR_TEXT) }))
+    if (out.colours.some((c) => !c.keywords)) return null
   }
   return out
 }
@@ -140,7 +165,16 @@ const attributes = z.partialRecord(
   z.object({ value: z.string().max(1000, 'Keep each detail under 1000 characters'), confirmed: z.boolean().default(false), source: z.enum(['photo', 'check', 'notes', 'form', 'you']).default('you') }),
 )
 const saved = (f) => (f.kind === 'text' ? z.string().max(5000, 'Keep each text under 5000 characters') : z.array(z.string().max(500, 'Keep each line under 500 characters')).max(40))
-const content = z.object(Object.fromEntries(Object.entries(TEXT).map(([s, fields]) => [s, z.object(Object.fromEntries(Object.entries(fields).map(([k, f]) => [k, saved(f)]))).partial().optional()])))
+const savedFields = (fields) => Object.fromEntries(Object.entries(fields).map(([k, f]) => [k, saved(f)]))
+const colourName = z.string().trim().min(1).max(60)
+const content = z.object({
+  ...Object.fromEntries(Object.entries(TEXT).map(([s, fields]) => [s, z.object(savedFields(fields)).partial().optional()])),
+  colours: z.array(z.object(savedFields(COLOUR_TEXT)).partial().extend({ name: colourName })).max(40).optional(),
+})
+// The languages whose words go into a set of keywords (localWords.js).
+const languages = z.array(z.enum(LANGUAGES)).max(LANGUAGES.length).default([])
+// The other AI's answer, pasted by the seller, in place of a request to the AI service.
+const answer = z.string().max(100000, 'That is too long. Paste only the answer.').optional()
 const objectId = z.string().regex(/^[0-9a-f]{24}$/i, 'Choose one from the list')
 
 export const analyseSchema = z.object({
@@ -148,13 +182,17 @@ export const analyseSchema = z.object({
   photos: z.array(z.object({ url: z.url('Each photo must be a web link').max(1000), role: z.enum(PHOTO_ROLES).default('other') })).min(1, 'Add at least one photo').max(8, 'Use up to 8 photos'),
   notes: z.string().trim().max(MAX_NOTES, `Keep your description under ${MAX_NOTES} characters`).default(''),
   fresh: z.boolean().default(false),
+  answer,
 })
 export const generateSchema = z.object({
   attributes,
   content: content.default({}),
   targets: z.array(z.string().max(60)).min(1).max(10).refine((t) => t.every(readTarget), 'Unknown section'),
+  languages,
+  colours: z.array(z.object({ name: colourName, languages })).max(MAX_COLOURS, `Up to ${MAX_COLOURS} colours at a time`).default([]),
   fresh: z.boolean().default(false),
-})
+  answer,
+}).refine((b) => !b.targets.includes('colours') || b.colours.length, { path: ['colours'], message: 'Pick the Color of the other colours first' })
 export const saveSchema = z.object({
   attributes: attributes.optional(),
   content: content.optional(),

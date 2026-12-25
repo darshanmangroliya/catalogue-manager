@@ -3,10 +3,11 @@ import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { aiListingApi } from '../../src/aiListing/api.js'
-import { ATTRIBUTES, FLIPKART, KEYWORDS, MEESHO, TIPS, TITLES } from '../../src/aiListing/fields.js'
+import { ATTRIBUTES, COLOUR_TEXT, FLIPKART, KEYWORDS, LANGUAGES, MAX_COLOURS, MEESHO, TIPS, TITLES } from '../../src/aiListing/fields.js'
 import { builderApi, photoHostingApi, templatesApi } from '../../src/api/templates.js'
 import { sareeCategoriesApi } from '../../src/api/sareeCategories.js'
-import { TEXT, ATTRIBUTES as SERVER_ATTRIBUTES } from '../../../backend/src/aiListing/schemas.js'
+import { LOCAL_WORDS } from '../../../backend/src/aiListing/localWords.js'
+import { ATTRIBUTES as SERVER_ATTRIBUTES, COLOUR_TEXT as SERVER_COLOUR_TEXT, MAX_COLOURS as SERVER_MAX_COLOURS, TEXT } from '../../../backend/src/aiListing/schemas.js'
 import { account, apiFailure, renderApp } from './render.jsx'
 
 const col = (header, patch = {}) => ({ header, source: 'row', options: [], ...patch })
@@ -53,6 +54,9 @@ test('the page and the backend agree on every field', () => {
   for (const [section, fields] of Object.entries({ titles: TITLES, flipkart: FLIPKART, meesho: MEESHO, keywords: KEYWORDS, tips: TIPS })) {
     expect(fields.map((f) => f[0]).sort()).toEqual(Object.keys(TEXT[section]).sort())
   }
+  expect(COLOUR_TEXT.map((f) => f[0]).sort()).toEqual(Object.keys(SERVER_COLOUR_TEXT).sort())
+  expect(MAX_COLOURS).toBe(SERVER_MAX_COLOURS)
+  expect(LANGUAGES).toEqual(Object.entries(LOCAL_WORDS).map(([id, w]) => [id, w.label, w.states]))
   expect(ATTRIBUTES.map((a) => a[0]).sort()).toEqual(Object.keys(SERVER_ATTRIBUTES).sort())
 })
 
@@ -157,6 +161,62 @@ describe('Write with AI', () => {
     await u.click(button('Regenerate Meesho listing'))
     expect(await screen.findByRole('alert')).toHaveTextContent('free limit is used up')
     expect(screen.getByLabelText('Product name')).toHaveValue('M productName text')
+  })
+
+  test('other colours: asked for in the same request, written again one by one, and filled into their own card', async () => {
+    const u = userEvent.setup()
+    const colours = ['Blue', 'Red', 'Green'].map((Color, i) => ({ key: `c${i}`, sku: `A 00${i}`, images: [url], extra: { Color } }))
+    await openForm(['Meesho'], { ai: { id: 'l1' }, colours })
+    await openAi(u)
+    await screen.findByLabelText('Product name')
+    await u.click(screen.getByRole('checkbox', { name: 'Gujarati' }))
+    const set = (name) => ({ name, keywords: [`${name} sadi`], productName: `${name} wedding saree`, line: `Yeh ${name} sadi.` })
+    aiListingApi.generate.mockResolvedValue(listing({ content: { ...content, colours: [set('Red'), set('Green')] } }))
+    await u.click(button('Write the missing text'))
+    const sent = aiListingApi.generate.mock.calls[0][1]
+    expect(sent.targets).toEqual(['colours'])
+    expect(sent.languages).toEqual(['hi', 'mr'])
+    expect(sent.colours).toEqual([{ name: 'Red', languages: ['hi', 'bn'] }, { name: 'Green', languages: ['hi', 'te'] }])
+    const red = await screen.findByRole('group', { name: 'Text for Red' })
+    expect(within(red).queryByText('Search keywords')).toBeNull() // Meesho's file has no keywords
+    const name = within(red).getByLabelText('Meesho product name')
+    await u.clear(name)
+    await u.type(name, 'Lal sadi')
+    aiListingApi.generate.mockResolvedValue(listing({ content: { ...content, colours: [set('Red'), { ...set('Green'), productName: 'Newer green' }] } }))
+    await u.click(button('Regenerate Green text'))
+    expect(aiListingApi.generate.mock.calls[1][1].colours.map((c) => c.name)).toEqual(['Green'])
+    await waitFor(() => expect(within(screen.getByRole('group', { name: 'Text for Green' })).getByLabelText('Meesho product name')).toHaveValue('Newer green'))
+    expect(name).toHaveValue('Lal sadi')
+    await u.click(button('Use in this design'))
+    const own = await screen.findByRole('group', { name: 'Own text of Red' })
+    expect(within(own).getByLabelText('Product name')).toHaveValue('Lal sadi')
+    await u.click(within(own).getByRole('button', { name: /Remove/ }))
+    await waitFor(() => expect(kept()[0].colours.map((c) => c.text?.productName)).toEqual([undefined, undefined, 'Newer green']))
+  })
+
+  test('at the limit the same step can be done with another AI, by copy and paste', async () => {
+    const u = userEvent.setup()
+    await openForm(['Meesho'], { ai: { id: 'l1' } })
+    await openAi(u)
+    await screen.findByLabelText('Product name')
+    aiListingApi.generate.mockRejectedValueOnce(apiFailure(429, { message: 'Limit.' }))
+    aiListingApi.generatePrompt.mockResolvedValue('THE PROMPT')
+    await u.click(button('Regenerate Product description'))
+    await u.click(await screen.findByRole('button', { name: 'Do this step with another AI' }))
+    expect(await screen.findByLabelText('Prompt for the other AI')).toHaveValue('THE PROMPT')
+    expect(aiListingApi.generatePrompt.mock.calls[0][1].targets).toEqual(['meesho.description'])
+    const box = screen.getByLabelText(/paste it here/)
+    fireEvent.change(box, { target: { value: 'nonsense' } })
+    aiListingApi.generate.mockRejectedValueOnce(apiFailure(422, { message: 'That answer could not be read.' }))
+    await u.click(button('Read the answer'))
+    expect(await screen.findByRole('alert')).toHaveTextContent('could not be read')
+    expect(box).toHaveValue('nonsense') // still open, to paste again
+    fireEvent.change(box, { target: { value: '{"meesho":{}}' } })
+    aiListingApi.generate.mockResolvedValueOnce(listing({ content: { ...content, meesho: { ...content.meesho, description: 'Pasted words' } } }))
+    await u.click(button('Read the answer'))
+    expect(aiListingApi.generate.mock.calls.at(-1)[1].answer).toBe('{"meesho":{}}')
+    await waitFor(() => expect(screen.getByLabelText('Product description')).toHaveValue('Pasted words'))
+    expect(screen.queryByLabelText('Prompt for the other AI')).toBeNull()
   })
 
   test('edits are saved by themselves, and warnings show under their text and beside Use', async () => {

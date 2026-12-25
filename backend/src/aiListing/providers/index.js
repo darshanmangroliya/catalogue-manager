@@ -2,7 +2,7 @@
 // file with { id, label, maxImages, missing, model, generate } and one line here.
 import { aiConfig, PROVIDER_IDS } from '../config.js'
 import AiUsage from '../models/AiUsage.js'
-import { AiError } from './errors.js'
+import { AiError, parseJson } from './errors.js'
 import gemini from './gemini.js'
 import groq from './groq.js'
 import ollama from './ollama.js'
@@ -28,6 +28,19 @@ export async function aiStatus() {
     usedToday: main ? await AiUsage.today(main.id) : 0,
     private: main?.id === 'ollama',
   }
+}
+
+/** Another AI's answer, copied and pasted by the seller: checked the same way, without a request to any service. */
+export function readAnswer(answer, check) {
+  // Some AIs write a sentence before or after the JSON.
+  const from = answer.indexOf('{')
+  const to = answer.lastIndexOf('}')
+  let data = null
+  if (from >= 0 && to > from) try { data = parseJson('', answer.slice(from, to + 1)) } catch { /* handled below */ }
+  if (!data) throw new AiError('answer', 'That answer could not be read. Copy the whole answer of the other AI, from the first { to the last }, and paste it again.')
+  const out = check(data)
+  if (!out) throw new AiError('answer', 'Part of the answer is missing. Ask the other AI to “give the complete JSON again”, then paste the new answer.')
+  return { data: out, provider: 'Another AI', model: '' }
 }
 
 /**

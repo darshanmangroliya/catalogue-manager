@@ -1,8 +1,8 @@
 import crypto from 'node:crypto'
 import AiListing from './models/AiListing.js'
-import { askAi } from './providers/index.js'
+import { askAi, readAnswer } from './providers/index.js'
 import { analysisSchema, readAnalysis, readTarget, readText, SECTIONS, SELLER_ATTRIBUTES, textSchema } from './schemas.js'
-import { ANALYSE_SYSTEM, analysePrompt, PROMPT_VERSION, WRITE_SYSTEM, writePrompt } from './prompts.js'
+import { ANALYSE_SYSTEM, analysePrompt, handPrompt, PROMPT_VERSION, WRITE_SYSTEM, writePrompt } from './prompts.js'
 import { checkContent, cleanGenerated, detailsFrom } from './textRules.js'
 import { loadBlockedWords, loadMeeshoWords } from '../controllers/meeshoWords.controller.js'
 import { getCloudinaryConfig } from '../services/imageHosting.service.js'
@@ -11,7 +11,7 @@ import ApiError from '../utils/ApiError.js'
 const hash = (v) => crypto.createHash('sha256').update(JSON.stringify([PROMPT_VERSION, v])).digest('hex')
 const photosKeyOf = (photos, notes) => hash([photos.map((p) => [p.url, p.role]), notes])
 // The details in a fixed order, so the same details and parts always give the same fingerprint.
-const textKeyOf = (attributes, list) => hash([Object.keys(attributes).sort().map((k) => [k, attributes[k].value.trim(), attributes[k].confirmed]), list])
+const textKeyOf = (attributes, ...rest) => hash([Object.keys(attributes).sort().map((k) => [k, attributes[k].value.trim(), attributes[k].confirmed]), rest])
 
 // A second identical request (a double click, or the same page open twice) waits for the first one's answer
 // instead of using another AI request.
@@ -62,20 +62,40 @@ async function loadPhotos(photos) {
   }))
 }
 
+const analyseRequest = (photos, notes) => ({
+  system: ANALYSE_SYSTEM,
+  prompt: analysePrompt(photos, notes),
+  schema: analysisSchema(Boolean(notes)),
+  check: readAnalysis,
+})
+
+function writeRequest(context, { targets, colours, languages, current }) {
+  const wanted = targets.map(readTarget)
+  return {
+    system: WRITE_SYSTEM,
+    prompt: writePrompt({ ...context, targets: wanted, languages, colours, current }),
+    schema: textSchema(wanted, colours),
+    check: (raw) => readText(raw, wanted, colours),
+  }
+}
+
+/** The requests as text for another AI, for when the free limit is reached. Nothing is sent or saved. */
+export const analyseByHand = ({ photos, notes }) => handPrompt(analyseRequest(photos, notes))
+export async function generateByHand(id, { attributes, content, ...asked }) {
+  const d = await findOr404(id)
+  return handPrompt(writeRequest(await rules(attributes), { ...asked, current: { ...d.content, ...content } }))
+}
+
 /** Looks at the photos (or reuses the saved result for the same photos and description) and returns the listing with its details. */
-export function analyse({ id, photos, notes, fresh }, user) {
+export function analyse({ id, photos, notes, fresh, answer }, user) {
   const photosKey = photosKeyOf(photos, notes)
-  return once(`analyse:${id || ''}:${photosKey}`, async () => {
+  return once(`analyse:${id || ''}:${photosKey}:${answer ? hash(answer) : ''}`, async () => {
     const d = id ? await findOr404(id) : new AiListing({ createdBy: user._id, photosKey })
-    let found = fresh ? null : await AiListing.findOne({ photosKey, analysis: { $ne: null } }).sort({ updatedAt: -1 }).lean()
+    let found = fresh || answer ? null : await AiListing.findOne({ photosKey, analysis: { $ne: null } }).sort({ updatedAt: -1 }).lean()
     if (!found) {
-      const { data, provider, model } = await askAi({
-        system: ANALYSE_SYSTEM,
-        prompt: analysePrompt(photos, notes),
-        images: await loadPhotos(photos),
-        schema: analysisSchema(Boolean(notes)),
-        check: readAnalysis,
-      })
+      const { data, provider, model } = answer
+        ? readAnswer(answer, readAnalysis)
+        : await askAi({ ...analyseRequest(photos, notes), images: await loadPhotos(photos) })
       found = { analysis: { isSaree: data.isSaree, notes, attributes: detailsFrom(data.seen, notes) }, provider, model }
     }
     // Fabric, work and other facts that you typed or corrected yourself are kept.
@@ -87,33 +107,34 @@ export function analyse({ id, photos, notes, fresh }, user) {
   })
 }
 
-/** Writes the asked parts from the confirmed details. Other parts, with your edits, stay as they are. */
-export function generate(id, { attributes, content, targets, fresh }) {
+// The sets of the colours just written, with those of the other colours as they were.
+const mergeColours = (old = [], written = []) => [...old.filter((c) => !written.some((w) => w.name === c.name)), ...written]
+
+/**
+ * Writes the asked parts from the confirmed details. Other parts, with your edits, stay as they are. With `answer`
+ * (another AI's, pasted) nothing is asked.
+ */
+export function generate(id, { attributes, content, targets, languages, colours, fresh, answer }) {
   const list = [...new Set(targets)].sort()
-  const textKey = textKeyOf(attributes, list)
-  return once(`write:${id}:${textKey}`, async () => {
+  const textKey = textKeyOf(attributes, list, languages, colours)
+  return once(`write:${id}:${textKey}:${answer ? hash(answer) : ''}`, async () => {
     const d = await findOr404(id)
     const whole = list.every((t) => SECTIONS.includes(t))
     d.set({ attributes, content: { ...d.content, ...content } })
     // Nothing changed since these sections were written: no need to ask again.
-    if (whole && !fresh && d.textKey === textKey && list.every((s) => d.content[s])) {
+    if (whole && !fresh && !answer && d.textKey === textKey && list.every((s) => d.content[s])) {
       await d.save()
       return d
     }
-    const wanted = list.map(readTarget)
     const context = await rules(attributes)
+    const request = writeRequest(context, { targets: list, colours, languages, current: d.content })
     // Your edits are saved before asking, so a reached limit never loses them.
     await d.save()
-    const { data, provider, model } = await askAi({
-      system: WRITE_SYSTEM,
-      prompt: writePrompt({ ...context, targets: wanted, current: d.content }),
-      schema: textSchema(wanted),
-      check: (raw) => readText(raw, wanted),
-    })
-    const written = cleanGenerated(data, context)
+    const { data, provider, model } = answer ? readAnswer(answer, request.check) : await askAi(request)
+    const { colours: sets, ...written } = cleanGenerated(data, context)
     // Read again: something else may have been saved while the AI was writing.
     const now = await findOr404(id)
-    const merge = (old = {}) => ({ ...old, ...Object.fromEntries(Object.entries(written).map(([s, f]) => [s, { ...old[s], ...f }])) })
+    const merge = (old = {}) => ({ ...old, ...Object.fromEntries(Object.entries(written).map(([s, f]) => [s, { ...old[s], ...f }])), ...(sets && { colours: mergeColours(old.colours, sets) }) })
     now.set({ generated: merge(now.generated), content: merge(now.content), provider, model, ...(whole ? { textKey } : {}) })
     await now.save()
     return now

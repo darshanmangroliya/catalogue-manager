@@ -2,6 +2,7 @@
 // important, what stays as it was.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { LANGUAGES, languagesFor } from '../src/aiListing/fields.js'
 import { alreadyUsed, replacedParts, textIssues, textPatch, withoutDescription } from '../src/aiListing/toDesign.js'
 import { designFields, formFields, platformRows, setSameDescription } from '../src/utils/platforms.js'
 import { designIssues, savedState, wizardFromSaved } from '../src/utils/wizard.js'
@@ -71,4 +72,37 @@ test('the description is one box for both, unless the design has its own text fo
   // An empty Flipkart box is asked for, as its file needs it.
   const issues = designIssues([{ ...d, extra: { 'Product Description': 'One' } }], { fields: formFields(used) })
   assert.ok(issues.some((x) => x.message === 'The design: fill Flipkart description.'))
+})
+
+test('each other colour gets its own keywords, name and last sentence, only while its colour is the same', () => {
+  const colours = [{ name: 'Red', keywords: ['silk saree', 'red saree', 'lal sadi'], productName: 'Red Wedding Saree', line: 'Lal rang shaadi ke liye.' }]
+  const d = { ...design, ...textPatch({ design, content: { ...content, colours }, platforms: ['Meesho', 'Flipkart'], used }) }
+  const rows = (x) => [platformRows([x], 'Meesho', Meesho, { separatePrice: true }), platformRows([x], 'Flipkart', Flipkart, { separatePrice: true })]
+  let [m, f] = rows(d)
+  assert.deepEqual(m.map((r) => r.productName), ['Blue Saree with Gold Border', 'Red Wedding Saree'])
+  assert.deepEqual(m.map((r) => r.extra['Product Description']), ['Meesho words, blue.', 'Meesho words, red. Lal rang shaadi ke liye.'])
+  assert.deepEqual(f.map((r) => r.extra['Search Keywords']), ['1::2::3::4::5', 'silk saree::red saree::lal sadi'])
+  assert.deepEqual(f.map((r) => r.extra.Description), ['Flipkart words, blue.', 'Flipkart words, red.'])
+  assert.deepEqual(d.colours.map(({ sku, images, extra }) => ({ sku, images, extra })), design.colours.map(({ sku, images, extra }) => ({ sku, images, extra })))
+  assert.ok(!JSON.stringify([m, f]).includes('append')) // never sent with the sarees
+  // Kept in a draft.
+  const again = wizardFromSaved(JSON.parse(JSON.stringify(savedState({ ...wizardFromSaved({}), designs: [d] })))).designs[0]
+  assert.deepEqual(rows(again), [m, f])
+  // Another Color picked later: the design's text is used again.
+  ;[m, f] = rows({ ...d, colours: [d.colours[0], { ...d.colours[1], extra: { Color: 'Green' } }] })
+  assert.equal(m[1].productName, 'Green Saree with Gold Border')
+  assert.equal(f[1].extra['Search Keywords'], '1::2::3::4::5')
+  // Too long together with its last sentence.
+  const short = { Meesho: { ...Meesho, columns: Meesho.columns.map((c) => (c.header === 'Product Description' ? { ...c, maxLength: 30 } : c)) } }
+  assert.match(textIssues({ content: { ...content, colours }, platforms: ['Meesho'], used: short }).join(), /Red: the Meesho description/)
+  assert.deepEqual(replacedParts(d, textPatch({ design: d, content: { ...content, colours: [{ ...colours[0], line: 'New.' }] }, platforms: ['Meesho', 'Flipkart'], used })).at(-1), 'text of the other colours')
+})
+
+test('seven colours share out the states, and every one gets Hindi', () => {
+  const all = LANGUAGES.map(([id]) => id)
+  const sets = Array.from({ length: 7 }, (_, i) => languagesFor(all, i))
+  assert.ok(sets.every((s) => s[0] === 'hi' && s.length === 2))
+  assert.equal(new Set(sets.map((s) => s[1])).size, 7)
+  assert.deepEqual(languagesFor(['ta'], 3), ['ta'])
+  assert.deepEqual(languagesFor([], 3), [])
 })

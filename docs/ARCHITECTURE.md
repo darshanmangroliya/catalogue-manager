@@ -162,14 +162,15 @@ The account's listing records follow: marking a file uploaded moves its not-live
 
 ## Write with AI (optional module)
 
-`backend/src/aiListing/` and `frontend/src/aiListing/`; guide: [AI_LISTING.md](AI_LISTING.md). It writes only `ailistings` (photo links, details, generated and edited text, where it was used) and `aiusages` (requests per provider and day). Photos are analysed once; text is written from the confirmed details, so rewriting never sends photos again. The window (`WriteWithAi.jsx`) opens from a design in New Catalogue's step 4; **Use in this design** only sets that design's name, description, Search Keywords and Key Features in the form, so file generation is not involved. The design keeps `ai: { id }` (its `ailistings` record) and `dSame: false` when Flipkart has its own description; both are saved in drafts and never sent with the sarees.
+`backend/src/aiListing/` and `frontend/src/aiListing/`; guide: [AI_LISTING.md](AI_LISTING.md). It writes only `ailistings` (photo links, details, generated and edited text, where it was used) and `aiusages` (requests per provider and day). Photos are analysed once; text is written from the confirmed details, so rewriting never sends photos again. The window (`WriteWithAi.jsx`) opens from a design in New Catalogue's step 4; **Use in this design** only sets that design's name, description, Search Keywords and Key Features in the form, so file generation is not involved. The design keeps `ai: { id }` (its `ailistings` record) and `dSame: false` when Flipkart has its own description; both are saved in drafts and never sent with the sarees. Another colour of the design can have its own keywords, name and last sentence in `colour.text`; `colourText` in `utils/designs.js` puts them into that colour's row.
 
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/api/ai-listing/status` | Whether AI is set up, the provider and today's requests (never a key) |
 | GET | `/api/ai-listing/:id` | One |
-| POST | `/api/ai-listing/analyse` | `{ id?, photos: [{ url, role }], notes?, fresh? }` |
-| POST | `/api/ai-listing/:id/generate` | `{ attributes, content, targets: ["titles", "flipkart.title"], fresh? }` |
+| POST | `/api/ai-listing/analyse` | `{ id?, photos: [{ url, role }], notes?, fresh?, answer? }`. `answer` is another AI's, pasted: nothing is asked |
+| POST | `/api/ai-listing/:id/generate` | `{ attributes, content, targets: ["titles", "flipkart.title", "colours"], languages?, colours?: [{ name, languages }], fresh?, answer? }` |
+| POST | `/api/ai-listing/analyse/prompt`, `/api/ai-listing/:id/generate/prompt` | The same request as text, to paste into another AI |
 | PUT | `/api/ai-listing/:id` | Save edits, and the accounts the text was used for |
 
 ## API reference

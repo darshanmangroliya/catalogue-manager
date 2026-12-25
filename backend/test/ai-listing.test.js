@@ -316,6 +316,75 @@ test('ai: only its own two collections are written', async () => {
   assert.deepEqual(changed, ['ailistings', 'aiusages'])
 })
 
+const colours = [{ name: 'Red', languages: ['hi', 'mr'] }, { name: 'Deep Green', languages: ['ta'] }]
+
+test('ai: every colour gets its own keywords in one request, and one colour can be written again', async () => {
+  let l = (await analyse()).body.listing
+  const set = (n) => ({ keywords: ['soft saree', `${n} saree`, `${n} silk saree`, `${n} party saree`, `${n} sadi`], productName: `${n} maroon saree`, line: `Yeh ${n} saree` })
+  answer = (c) => {
+    const { colours: asked, ...others } = c.body.generationConfig.responseJsonSchema.properties
+    return gemini({ ...fill({ type: 'object', properties: others }), ...(asked && { colours: Object.fromEntries(Object.entries(asked.properties).map(([k, v]) => [k, set(v.description.split('colour ')[1])])) }) })
+  }
+  l = (await write(l, [...Object.keys(TEXT), 'colours'], { colours, languages: ['hi', 'gu'] })).body.listing
+  assert.equal(calls.length, 2) // 1 analysis + 1 for all the text
+  assert.deepEqual(l.content.colours.map((c) => c.name), ['Red', 'Deep Green'])
+  assert.deepEqual(l.content.colours[0].keywords, ['soft saree', 'Red saree', 'Red party saree', 'Red sadi']) // "silk" is not confirmed
+  assert.equal(l.content.colours[0].productName, 'Red deep red saree') // Meesho refuses "maroon"
+  // Each set is told its own languages, and only the words of those languages are sent.
+  const prompt = calls[1].body.contents[0].parts[0].text
+  assert.match(prompt, /colour1: Red\. Local languages: Hindi and Marathi/)
+  assert.match(prompt, /colour2: Deep Green\. Local languages: Tamil/)
+  assert.match(prompt, /main colour: Hindi and Gujarati/)
+  assert.match(prompt, /pudavai/)
+  assert.ok(!prompt.includes('Bengali'))
+  await write(l, [...Object.keys(TEXT), 'colours'], { colours, languages: ['hi', 'gu'] }) // nothing changed
+  assert.equal(calls.length, 2)
+
+  l.content.colours[1].productName = 'My green saree'
+  const again = (await write(l, ['colours'], { colours: colours.slice(0, 1) })).body.listing.content
+  assert.deepEqual(Object.keys(calls[2].body.generationConfig.responseJsonSchema.properties), ['colours'])
+  assert.equal(again.colours.find((c) => c.name === 'Deep Green').productName, 'My green saree')
+  assert.equal(again.colours.length, 2)
+  assert.equal((await write(l, ['colours'])).status, 400) // no colours named
+  assert.equal((await write(l, ['colours'], { colours: [{ name: 'Red', languages: ['fr'] }] })).status, 400)
+})
+
+test('ai: local words for silk, zari and so on are claims too, also in the text of a colour', async () => {
+  const l = (await analyse()).body.listing
+  const content = { colours: [{ name: 'Red', keywords: ['lal reshmi sadi'], productName: 'Red saree', line: 'Jari border wali sadi' }] }
+  const save = async (attributes) => (await agent.put(`/api/ai-listing/${l.id}`).send({ attributes, content })).body.listing.warnings.map((w) => w.path)
+  assert.deepEqual(await save(l.attributes), ['colours.Red.keywords', 'colours.Red.line'])
+  assert.deepEqual(await save({ ...l.attributes, fabric: { value: 'Silk with zari', confirmed: true, source: 'you' } }), [])
+})
+
+test('ai: another AI by copy and paste: works at the limit or without a key, with the same checks', async () => {
+  delete process.env.GEMINI_API_KEY
+  const post = (path, body) => agent.post(`/api/ai-listing/${path}`).send(body)
+  const first = (await post('analyse/prompt', { photos })).body.prompt
+  assert.match(first, /one JSON object only/)
+  assert.match(first, /"baseColour"/)
+  const res = await analyse({ photos, answer: `Sure! Here it is:\n\`\`\`json\n${JSON.stringify(analysis())}\n\`\`\`\nAnything else?` })
+  assert.equal(res.status, 200, JSON.stringify(res.body))
+  const l = res.body.listing
+  assert.equal(l.attributes.baseColour.value, 'Blue')
+  assert.equal(l.provider, 'Another AI')
+
+  const body = { attributes: l.attributes, content: { flipkart: { title: 'Mine' } }, targets: ['meesho.description', 'colours'], colours }
+  assert.match((await post(`${l.id}/generate/prompt`, body)).body.prompt, /colour2: Deep Green/)
+  const set = { keywords: ['red saree', 'pure silk saree'], productName: 'Red saree', line: 'Nice for a pooja.' }
+  const pasted = (await write(l, body.targets, { ...body, answer: JSON.stringify({ meesho: { description: 'A maroon saree.' }, colours: { colour1: set, colour2: set } }) })).body.listing.content
+  assert.equal(pasted.meesho.description, 'A deep red saree.')
+  assert.deepEqual(pasted.colours[0].keywords, ['red saree'])
+  assert.equal(pasted.flipkart.title, 'Mine')
+
+  for (const [text, message] of [['I cannot do that', /could not be read/], ['{"meesho": {"descr', /could not be read/], ['{"meesho": {}}', /Part of the answer is missing/]]) {
+    const bad = await write(l, body.targets, { ...body, answer: text })
+    assert.equal(bad.status, 422)
+    assert.match(bad.body.error.message, message)
+  }
+  assert.equal(calls.length, 0)
+})
+
 test('ai: .env.example holds no key', () => {
   const text = fs.readFileSync(new URL('../.env.example', import.meta.url), 'utf8')
   for (const k of ['GEMINI_API_KEY', 'GROQ_API_KEY']) assert.match(text, new RegExp(`^${k}=$`, 'm'))

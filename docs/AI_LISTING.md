@@ -41,9 +41,10 @@ Keep the key private. It stays on the backend, is never sent to the browser, and
 4. Press **Analyse photos**, then correct the details. Only **ticked** details are stated in the listing. Yellow ones could not
    be proven from the photo or your description: tick them if they are right.
 5. Check the fabric, work and other facts. The AI takes them only from your description, never from a photo. Type any that are missing.
-6. Press **Generate listing**. Edit any text, or press **Regenerate** beside one part to rewrite only that part.
-7. Read the yellow warnings: claims you have not confirmed, words Meesho refuses, promises and offers.
-8. Press **Use in this design**. The line beside the button says what it replaces.
+6. Under **Words village buyers search with**, keep the languages you want ticked. Your choice is remembered.
+7. Press **Generate listing**. Edit any text, or press **Regenerate** beside one part to rewrite only that part.
+8. Read the yellow warnings: claims you have not confirmed, words Meesho refuses, promises and offers.
+9. Press **Use in this design**. The line beside the button says what it replaces.
 
 | What | Meesho | Flipkart |
 |---|---|---|
@@ -53,10 +54,39 @@ Keep the key private. It stays on the backend, is never sent to the browser, and
 | SKU, MRP, price, GST, colour, fabric, photos and all other details | Not changed | Not changed |
 
 With Meesho and Flipkart together, each gets its own description box. Tick **Same description on Meesho and Flipkart** to use
-Meesho's for both; un-tick it to bring Flipkart's back. The text is written for colour 1, and the design's other colours get it
-with their own colour names.
+Meesho's for both; un-tick it to bring Flipkart's back.
 
 Edits in the window are saved by themselves, and the button opens the same text again, also from a saved draft.
+
+## Different words for each colour
+
+Pick the **Color** of every colour in the form first. Then **Each colour** in the window has a set for colours 2 and up, written
+in the same request (up to 12 colours):
+
+- **Flipkart:** its own 5 search keywords. Flipkart takes 5 per saree, so 7 colours give up to 35 different searches.
+- **Meesho:** its own product name, and one more sentence at the end of the description. Meesho's file has no keyword column, so
+  the search words have to be in the name and description.
+
+Colour 1 uses the main text. After **Use in this design**, each colour's card shows its own text, to edit or remove. If you pick
+another Color later, that colour's text is not used until you write it again.
+
+## Words village buyers search with
+
+Many buyers type their own language in English letters: *lal sadi*, *lagnasathi sadi*, *kalyana pudavai*. Each colour gets
+one Hindi phrase and one phrase from a state's language, so seven colours cover seven languages. The words come from the list in
+`backend/src/aiListing/localWords.js`; correct one there and restart the app. The list has not been checked by native speakers, so
+read the languages you know. Local words for silk, cotton, zari and so on are flagged like the English ones when not confirmed.
+
+## When the free limit is reached: use another AI
+
+Any AI you can chat with works, such as the one you used before. It needs no key:
+
+1. Press **Do this step with another AI** in the message, or **Use another AI** beside the button.
+2. **Copy** the prompt and paste it into the other AI. For the photo analysis, attach the same photos there too.
+3. Copy its whole answer, paste it in the box, and press **Read the answer**. It gets the same checks as Gemini's.
+
+To switch without copying, set `AI_BACKUP_PROVIDER` (below); that needs a key for the other service. **Fill empty details** in the
+listing check never uses AI, so it always works.
 
 ## Free limits
 

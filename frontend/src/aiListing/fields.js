@@ -39,3 +39,26 @@ export const TIPS = [
   ['sellingPoints', 'Strongest selling points', 'list'], ['highlight', 'Show these first', 'list'], ['attractive', 'What makes it attractive', 'list'],
   ['questions', 'What customers may ask before buying', 'list'], ['extraPhotos', 'Photos worth adding', 'list'],
 ]
+// [field, label, kind, note, marketplace]
+export const COLOUR_TEXT = [
+  ['keywords', 'Search keywords', 'list', 'The first 5 go to the Flipkart file, if your template has the column.', 'Flipkart'],
+  ['productName', 'Meesho product name', 'line', '', 'Meesho'],
+  ['line', 'Last sentence of the Meesho description', 'line', '', 'Meesho'],
+]
+export const MAX_COLOURS = 12
+
+// The languages whose words go into the keywords, typed in English letters. The words are in the backend's localWords.js.
+export const LANGUAGES = [
+  ['hi', 'Hindi', 'UP, Bihar, MP, Rajasthan and all Hindi areas'], ['gu', 'Gujarati', 'Gujarat'], ['mr', 'Marathi', 'Maharashtra'], ['bn', 'Bengali', 'West Bengal, Tripura'],
+  ['te', 'Telugu', 'Andhra Pradesh, Telangana'], ['ta', 'Tamil', 'Tamil Nadu'], ['kn', 'Kannada', 'Karnataka'], ['or', 'Odia', 'Odisha'],
+]
+export const languageNames = (ids) => LANGUAGES.filter(([id]) => ids.includes(id)).map(([, label]) => label).join(' and ')
+
+/**
+ * The languages of one colour: Hindi, which most states understand, and one state's language. Flipkart takes only 5
+ * keywords, so the states are shared out over the colours.
+ */
+export function languagesFor(chosen, colourIndex) {
+  const states = LANGUAGES.map(([id]) => id).filter((id) => id !== 'hi' && chosen.includes(id))
+  return [...(chosen.includes('hi') ? ['hi'] : []), ...(states.length ? [states[colourIndex % states.length]] : [])]
+}

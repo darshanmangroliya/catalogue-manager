@@ -26,12 +26,13 @@ import AuditMenu from '../components/wizard/AuditMenu.jsx'
 import { ExistingCatalogueDetails, ExistingCataloguePicker } from '../components/wizard/ExistingCatalogue.jsx'
 import { Choice, DesignPart, FreshTemplateBox, PlatformField, Swatch } from '../components/wizard/designParts.jsx'
 import { SelectCard, StepChecklist, StepHeading, StepSection, TypeTag } from '../components/wizard/parts.jsx'
+import ColourOwnText from '../aiListing/ColourOwnText.jsx'
 import WriteWithAi from '../aiListing/WriteWithAi.jsx'
 import { normaliseFees } from '../utils/flipkartFees.js'
 import { detailGaps } from '../utils/listingChecks.js'
 import { auditDesign } from '../utils/flipkartAudit.js'
 import { auditMeesho } from '../utils/meeshoAudit.js'
-import { addColour, blankDesign, countSarees, flattenDesigns, isColourField, isDescriptionField, listingPerPhoto, swapColourNames } from '../utils/designs.js'
+import { addColour, blankDesign, countSarees, colourText, flattenDesigns, isColourField, isDescriptionField, listingPerPhoto } from '../utils/designs.js'
 import { sareeColourName, sareeSwatch, swatchBackground } from '../utils/sareeSwatch.js'
 import { PLATFORMS, designFields, fieldValue, flipkartPrice, formFields, imageSlotsOf, platformRows, setFieldValue, setSameDescription } from '../utils/platforms.js'
 import {
@@ -990,14 +991,15 @@ export default function NewCatalogue() {
                   </div>
                   {c > 0 && askName && dz.productName && (
                     <p className="mt-3 truncate text-xs text-slate-500">
-                      <span className="font-medium text-slate-600">Product name for this colour:</span> {swapColourNames(dz.productName, dz.colours[0].extra, cz.extra)}
+                      <span className="font-medium text-slate-600">Product name for this colour:</span> {colourText(dz, c).productName}
                     </p>
                   )}
                   {c > 0 && descriptionField && designFields([descriptionField], dz).filter((f) => fieldValue(f, dz.extra)).map((f) => (
                     <p key={f.key} className="mt-1 line-clamp-2 text-xs text-slate-500">
-                      <span className="font-medium text-slate-600">{f.label || f.column.header} for this colour:</span> {swapColourNames(fieldValue(f, dz.extra), dz.colours[0].extra, cz.extra)}
+                      <span className="font-medium text-slate-600">{f.label || f.column.header} for this colour:</span> {fieldValue(f, colourText(dz, c).extra)}
                     </p>
                   ))}
+                  {c > 0 && cz.text && <ColourOwnText colour={cz} onChange={(text) => setColour(d, c, { text })} />}
                   {cIssues.length > 0 && (
                     <ul className="mt-3 space-y-1 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
                       {cIssues.map((x, k) => <li key={k}>{x.dup ? '⛔ ' : '• '}{x.message}</li>)}
@@ -1176,7 +1178,7 @@ export default function NewCatalogue() {
                           <div className="flex items-center gap-3">
                             <span className="h-12 w-9 shrink-0 overflow-hidden rounded border border-slate-200 bg-slate-50">{cz.images[0] && <img src={cz.images[0]} alt="" className="h-full w-full object-cover" />}</span>
                             <span className="min-w-0">
-                              <span className="block max-w-[16rem] truncate font-medium text-slate-900">{c > 0 ? swapColourNames(dz.productName, dz.colours[0].extra, cz.extra) : dz.productName || `Design ${d + 1}`}</span>
+                              <span className="block max-w-[16rem] truncate font-medium text-slate-900">{colourText(dz, c).productName || `Design ${d + 1}`}</span>
                               <span className="block text-xs text-slate-500">Design {d + 1}{dz.colours.length > 1 ? `, colour ${c + 1}` : ''}{sareeColourName(cz.extra) ? ` · ${sareeColourName(cz.extra)}` : ''}</span>
                             </span>
                           </div>
