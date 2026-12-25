@@ -132,10 +132,11 @@
 html { -webkit-font-smoothing: antialiased; }
 body { font-size: 14px; line-height: 1.5; }
 
-:focus-visible { outline: 2px solid var(--color-indigo-500); outline-offset: 2px; }
-
-/* Checkboxes and radio buttons. In the base layer, so a size class on one still wins. */
+/* In the base layer, so the classes on one element (a text input's own focus ring, a checkbox's size) still win. */
 @layer base {
+  :focus-visible { outline: 2px solid var(--color-indigo-500); outline-offset: 2px; }
+
+  /* Checkboxes and radio buttons. */
   input[type="checkbox"], input[type="radio"] {
     appearance: none;
     flex-shrink: 0;
