@@ -9,13 +9,13 @@ export default function Pagination({ page, limit, total, onPage }) {
       <span>
         {from}–{to} of {total}
       </span>
-      <button className="btn-ghost px-1.5 py-1" disabled={page <= 1} onClick={() => onPage(page - 1)} title="Previous page">
+      <button className="btn-secondary px-2 py-2" disabled={page <= 1} onClick={() => onPage(page - 1)} title="Previous page">
         <ChevronLeft className="h-4 w-4" />
       </button>
       <span className="text-xs">
         Page {page} of {pages}
       </span>
-      <button className="btn-ghost px-1.5 py-1" disabled={page >= pages} onClick={() => onPage(page + 1)} title="Next page">
+      <button className="btn-secondary px-2 py-2" disabled={page >= pages} onClick={() => onPage(page + 1)} title="Next page">
         <ChevronRight className="h-4 w-4" />
       </button>
     </div>

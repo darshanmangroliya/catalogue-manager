@@ -74,7 +74,7 @@ function AccountForm({ initial, onCancel, onSave, saving }) {
                 disabled={!!initial.id}
                 onClick={() => setForm({ ...form, marketplace: m })}
                 className={`rounded-lg border px-3 py-2.5 text-sm font-medium disabled:opacity-60 ${
-                  form.marketplace === m ? 'border-indigo-500 bg-indigo-50 text-indigo-700' : 'border-slate-300 text-slate-600'
+                  form.marketplace === m ? 'border-indigo-600 bg-indigo-50 text-indigo-700 ring-1 ring-indigo-600' : 'border-slate-300 text-slate-700 shadow-xs hover:bg-slate-50'
                 }`}
               >
                 {m}
@@ -343,12 +343,12 @@ export default function SellerAccounts() {
       />
 
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="inline-flex rounded-lg border border-slate-200 bg-white p-1">
+        <div className="inline-flex w-fit gap-1 rounded-[10px] border border-slate-200 bg-slate-50 p-1">
           {['All', 'Flipkart', 'Meesho'].map((t) => (
             <button
               key={t}
               onClick={() => setTab(t)}
-              className={`rounded-md px-3 py-1.5 text-sm font-medium ${tab === t ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-50'}`}
+              className={`rounded-md px-3 py-1.5 text-sm font-semibold ${tab === t ? 'bg-white text-slate-700 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
             >
               {t} <span className="ml-1 opacity-70">{t === 'All' ? accounts.length : accounts.filter((a) => a.marketplace === t).length}</span>
             </button>
@@ -456,7 +456,7 @@ export default function SellerAccounts() {
             <div>
               <div className="mb-2 flex items-center justify-between">
                 <p className="text-sm font-medium text-slate-700">Listings in this account</p>
-                <Link to={`/listings?account=${viewingLive.id}`} className="text-xs font-medium text-indigo-600 hover:underline">Open all / import CSV</Link>
+                <Link to={`/listings?account=${viewingLive.id}`} className="text-xs font-medium text-indigo-700 hover:underline">Open all / import CSV</Link>
               </div>
               <div className="max-h-48 overflow-y-auto rounded-lg border border-slate-200">
                 {viewListings === null && <p className="flex justify-center px-3 py-4"><Spinner className="h-4 w-4 text-slate-400" /></p>}

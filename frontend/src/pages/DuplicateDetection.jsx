@@ -74,7 +74,7 @@ export default function DuplicateDetection() {
           <div className="mb-2 flex items-center justify-between">
             <span className="label mb-0">2. Seller accounts</span>
             {active.length > 0 && (
-              <button className="text-xs font-medium text-indigo-600 hover:underline" onClick={() => { setAccIds(null); setCheck(null) }}>Select all</button>
+              <button className="text-xs font-medium text-indigo-700 hover:underline" onClick={() => { setAccIds(null); setCheck(null) }}>Select all</button>
             )}
           </div>
           <AccountsNotice />
@@ -99,7 +99,7 @@ export default function DuplicateDetection() {
         <div className="flex flex-col gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-xs text-slate-500">
             Blocked if the account already has the <b>same SKU</b> or the <b>same main (first) photo</b>. Each account is checked on its own, against its{' '}
-            <Link to="/listings" className="text-indigo-600 hover:underline">imported listings</Link> and the catalogues uploaded there from this app.
+            <Link to="/listings" className="font-medium text-indigo-700 hover:underline">imported listings</Link> and the catalogues uploaded there from this app.
           </p>
           <button className="btn-primary shrink-0" onClick={run} disabled={running || !picked.length || !selected.length}>
             {running ? <Spinner className="h-4 w-4 text-white" /> : <ScanSearch className="h-4 w-4" />}

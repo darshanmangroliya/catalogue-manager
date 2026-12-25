@@ -10,7 +10,7 @@ import { fieldValue, overrideKey, platformsNeedingOwn, setFieldValue } from '../
 export function Choice({ active, onClick, children, disabled }) {
   return (
     <button type="button" onClick={onClick} disabled={disabled}
-      className={`rounded-lg border px-3.5 py-2 text-sm font-medium transition disabled:opacity-40 ${active ? 'border-indigo-500 bg-indigo-50 text-indigo-700 ring-2 ring-indigo-100' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}>
+      className={`rounded-lg border px-3.5 py-2 text-sm font-medium transition disabled:opacity-40 ${active ? 'border-indigo-600 bg-indigo-50 text-indigo-700 ring-1 ring-indigo-600' : 'border-slate-300 shadow-xs bg-white text-slate-700 hover:bg-slate-50'}`}>
       {children}
     </button>
   )
@@ -22,7 +22,7 @@ export function DesignPart({ title, hint, children }) {
   return (
     <section className="grid gap-x-6 gap-y-3 border-t border-slate-200 px-4 py-5 sm:px-5 lg:grid-cols-[10rem_minmax(0,1fr)]">
       <div>
-        <h3 className="text-[15px] font-semibold text-slate-800">{title}</h3>
+        <h3 className="text-sm font-semibold text-slate-800">{title}</h3>
         {hint && <p className="mt-0.5 text-xs leading-snug text-slate-500">{hint}</p>}
       </div>
       <div className="min-w-0">{children}</div>

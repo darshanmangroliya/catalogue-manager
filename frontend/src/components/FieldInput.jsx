@@ -1,27 +1,10 @@
 import ReactSelect from 'react-select'
 import Select from './ui/Select.jsx'
+import { selectStyles } from './ui/selectStyles.js'
 
 // Flipkart takes several values in one cell, joined with "::" (e.g. "Casual::Wedding").
 const SEP = '::'
 const split = (v) => String(v || '').split(SEP).map((x) => x.trim()).filter(Boolean)
-
-const multiStyles = (error) => ({
-  control: (base, s) => ({
-    ...base,
-    minHeight: 38,
-    borderRadius: 6,
-    fontSize: 14,
-    borderColor: error ? '#f87171' : s.isFocused ? '#1d8077' : '#cbc1cf',
-    boxShadow: s.isFocused ? `0 0 0 2px ${error ? '#fee2e2' : '#d3ebe7'}` : 'none',
-    '&:hover': { borderColor: error ? '#ef4444' : s.isFocused ? '#1d8077' : '#9d91a3' },
-  }),
-  placeholder: (base) => ({ ...base, color: '#9d91a3', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }),
-  indicatorSeparator: () => ({ display: 'none' }),
-  multiValue: (base) => ({ ...base, backgroundColor: '#ecf6f4', borderRadius: 6 }),
-  multiValueLabel: (base) => ({ ...base, color: '#0a4641' }),
-  menuPortal: (base) => ({ ...base, zIndex: 80 }),
-  menu: (base) => ({ ...base, borderRadius: 10, overflow: 'hidden', fontSize: 14 }),
-})
 
 // One template field: a searchable dropdown when the platform gives a list of allowed values, else a text box.
 // Fields that take several values (Flipkart "MULTI") let you pick more than one.
@@ -40,7 +23,7 @@ export default function FieldInput({ column, value, onChange, error, compact = f
         closeMenuOnSelect={false}
         menuPortalTarget={typeof document !== 'undefined' ? document.body : null}
         menuPosition="fixed"
-        styles={multiStyles(Boolean(error))}
+        styles={selectStyles(Boolean(error))}
       />
     )
   }

@@ -65,7 +65,7 @@ export function ExistingCataloguePicker({ marketplace, account, batches, value, 
           </div>
         </>
       ) : (
-        <p className="rounded-md border border-dashed border-slate-300 bg-slate-50 px-4 py-5 text-sm text-slate-600">
+        <p className="rounded-lg border border-dashed border-slate-300 bg-slate-50 px-4 py-5 text-sm text-slate-600">
           No catalogue has been made in this app for {account.storeName} yet. Choose <b>New catalogue</b> for {marketplace} in step 2, or audit a listing
           that was made elsewhere with <b>Audit a live {marketplace} listing</b> at the top of this page. Listings imported from the marketplace are on{' '}
           <Link className="font-medium text-indigo-700 underline" to="/listings">Existing Listings</Link>.

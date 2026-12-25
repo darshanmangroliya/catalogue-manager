@@ -108,7 +108,7 @@ export default function BatchList({ batches, setBatches, loadBatches, remaking, 
           <h2 className="text-lg font-semibold text-slate-900">Catalogues made here</h2>
           <p className="text-sm text-slate-500">Every file made on this page. To work on one again, pick <b>Existing catalogue</b> in step 2.</p>
         </div>
-        <Link to="/history" className="text-sm text-indigo-600 hover:underline">Track uploads on Upload History</Link>
+        <Link to="/history" className="text-sm font-medium text-indigo-700 hover:underline">Track uploads on Upload History</Link>
       </div>
       <div className="card divide-y divide-slate-100">
         {batches.map((b) => (
