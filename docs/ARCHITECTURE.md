@@ -160,6 +160,19 @@ The account's listing records follow: marking a file uploaded moves its not-live
 
 **QC result files** (`services/qcResult.service.js`): the marketplace returns the template with its own columns filled in. The header row is found in the first 10 rows of any visible sheet by a SKU column (`Seller SKU ID`, `SKU ID`, `Product ID / Style ID`…) plus a result column, matching each header cell's first line (Meesho puts the name and a description in one cell). Flipkart: `Catalog QC Status`, `QC Failed Reason (if any)`, `Product Data Status`, `Disapproval Reason (if any)`, `Flipkart Serial Number`; Meesho: `ERROR STATUS`, `ERROR MESSAGE`. Old `.xls` files are converted first. Values are classified loosely (fail / reject / disapprov / error, or any reason → refused; pass / approv / success / live / no error → live; otherwise no result). **Retry** moves the refused sarees into a new `cataloguebatches` record (same account, category and template, built with the current template), so the old file's upload and QC record stays true for the rest; their listing records go back to Pending. Files made before this have no events; their "made" event is their creation time.
 
+## Write with AI (optional module)
+
+`backend/src/aiListing/` and `frontend/src/aiListing/`; guide: [AI_LISTING.md](AI_LISTING.md). It writes only `ailistings` (photo links, details, generated and edited text, where it was used) and `aiusages` (requests per provider and day). Photos are analysed once; text is written from the confirmed details, so rewriting never sends photos again. The window (`WriteWithAi.jsx`) opens from a design in New Catalogue's step 4; **Use in this design** only sets that design's name, description, Search Keywords and Key Features in the form, so file generation is not involved. The design keeps `ai: { id }` (its `ailistings` record) and `dSame: false` when Flipkart has its own description; both are saved in drafts and never sent with the sarees. Another colour of the design can have its own keywords, name and last sentence in `colour.text`; `colourText` in `utils/designs.js` puts them into that colour's row.
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/api/ai-listing/status` | Whether AI is set up, the provider and today's requests (never a key) |
+| GET | `/api/ai-listing/:id` | One |
+| POST | `/api/ai-listing/analyse` | `{ id?, photos: [{ url, role }], notes?, fresh?, answer? }`. `answer` is another AI's, pasted: nothing is asked |
+| POST | `/api/ai-listing/:id/generate` | `{ attributes, content, targets: ["titles", "flipkart.title", "colours"], languages?, colours?: [{ name, languages }], fresh?, answer? }` |
+| POST | `/api/ai-listing/analyse/prompt`, `/api/ai-listing/:id/generate/prompt` | The same request as text, to paste into another AI |
+| PUT | `/api/ai-listing/:id` | Save edits, and the accounts the text was used for |
+
 ## API reference
 
 All responses are JSON. Errors are always `{ "error": { "message": "...", "fields": { "fieldName": "..." } } }`.

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, ChevronLeft, Copy, Download, Eraser, FilePlus2, FolderOpen,
-  ImagePlus, Link2, Palette, Plus, RotateCcw, Save, ShoppingBag, Store, Trash2, X,
+  ImagePlus, Link2, Palette, Plus, RotateCcw, Save, ShoppingBag, Sparkles, Store, Trash2, X,
 } from 'lucide-react'
 import PageHeader from '../components/ui/PageHeader.jsx'
 import ConfirmDialog from '../components/ui/ConfirmDialog.jsx'
@@ -26,13 +26,15 @@ import AuditMenu from '../components/wizard/AuditMenu.jsx'
 import { ExistingCatalogueDetails, ExistingCataloguePicker } from '../components/wizard/ExistingCatalogue.jsx'
 import { Choice, DesignPart, FreshTemplateBox, PlatformField, Swatch } from '../components/wizard/designParts.jsx'
 import { SelectCard, StepChecklist, StepHeading, StepSection, TypeTag } from '../components/wizard/parts.jsx'
+import ColourOwnText from '../aiListing/ColourOwnText.jsx'
+import WriteWithAi from '../aiListing/WriteWithAi.jsx'
 import { normaliseFees } from '../utils/flipkartFees.js'
 import { detailGaps } from '../utils/listingChecks.js'
 import { auditDesign } from '../utils/flipkartAudit.js'
 import { auditMeesho } from '../utils/meeshoAudit.js'
-import { addColour, blankDesign, countSarees, flattenDesigns, isColourField, isDescriptionField, listingPerPhoto, swapColourNames } from '../utils/designs.js'
+import { addColour, blankDesign, countSarees, colourText, flattenDesigns, isColourField, isDescriptionField, listingPerPhoto } from '../utils/designs.js'
 import { sareeColourName, sareeSwatch, swatchBackground } from '../utils/sareeSwatch.js'
-import { PLATFORMS, fieldValue, flipkartPrice, formFields, imageSlotsOf, platformRows, setFieldValue } from '../utils/platforms.js'
+import { PLATFORMS, designFields, fieldValue, flipkartPrice, formFields, imageSlotsOf, platformRows, setFieldValue, setSameDescription } from '../utils/platforms.js'
 import {
   STEP, STEPS, TYPE_LABEL, accountIssues, blankWizard, designIssues, detailIssues, draftNameFor, hasWork, reachableStep, sareeCountText,
   savedState, selectionOf, typeIssues, wizardFromSaved, workOf,
@@ -81,6 +83,7 @@ export default function NewCatalogue() {
   const [clearing, setClearing] = useState(false)
   const [restarting, setRestarting] = useState(false)
   const [showErrors, setShowErrors] = useState(false) // mark every missing field in step 4, after "Show what's missing"
+  const [writing, setWriting] = useState(null) // key of the design open in Write with AI
   // Flipkart rate card for the bank settlement estimate (starting values until the seller saves theirs).
   const [fees, setFees] = useState(() => normaliseFees(null))
   const [feesOpen, setFeesOpen] = useState(false)
@@ -336,16 +339,18 @@ export default function NewCatalogue() {
 
   // ---- Step 4: sarees ----
   // Values from the listing checks. The description is typed once for both platforms, so it goes into each
-  // platform's description field.
+  // platform's description field, unless the design has its own text for each.
   const fillListing = (d, values) => setDesigns((ds) => ds.map((x, j) => {
     if (j !== d) return x
     let extra = { ...x.extra }
     for (const [header, value] of Object.entries(values)) {
-      extra = isDescriptionField(header) && descriptionField ? setFieldValue(descriptionField, extra, value) : { ...extra, [header]: value }
+      extra = isDescriptionField(header) && descriptionField && x.dSame !== false ? setFieldValue(descriptionField, extra, value) : { ...extra, [header]: value }
     }
     return { ...x, extra }
   }))
   const setDesign = (d, patch) => setDesigns((ds) => ds.map((x, j) => (j === d ? { ...x, ...patch } : x)))
+  // Write with AI finds its design by key: a result can arrive after designs above it were added or removed.
+  const patchDesign = (key, patch) => setDesigns((ds) => ds.map((x) => (x.key === key ? { ...x, ...patch } : x)))
   const setColour = (d, c, patch) => setDesigns((ds) => ds.map((x, j) => (j === d ? { ...x, colours: x.colours.map((y, k) => (k === c ? { ...y, ...patch } : y)) } : x)))
   const removeColour = (d, c) => setDesigns((ds) => ds.map((x, j) => (j === d ? { ...x, colours: x.colours.filter((_, k) => k !== c) } : x)))
   // Which design and colour each saree row sent on Save is, so problems show in the right place.
@@ -819,13 +824,28 @@ export default function NewCatalogue() {
           </div>
         </header>
 
+        <DesignPart title="Write with AI" hint="Optional: writes the name and description from the photos">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            {dz.colours[0].images.length > 0
+              ? <button type="button" className="btn-secondary text-indigo-700" onClick={() => setWriting(dz.key)}><Sparkles className="h-4 w-4" /> Write with AI</button>
+              : <button type="button" className="btn-secondary" disabled={uploadingKey !== null || !photoHosting?.configured} onClick={() => fileInputs.current[dz.colours[0].key]?.click()}
+                title={photoHosting?.configured ? '' : 'Add your Cloudinary keys in Settings first'}><ImagePlus className="h-4 w-4" /> Add photos first</button>}
+            <p className="min-w-0 flex-1 text-sm text-slate-500">{dz.colours[0].images.length > 0 ? `Uses ${many ? "colour 1's" : 'this saree\'s'} photos and a short description you type. You check the text before it fills this design.` : `The AI looks at the photos${many ? ' of colour 1' : ''}. They show under ${many ? 'Colours' : 'Colour'} below.`}</p>
+          </div>
+        </DesignPart>
+
         <DesignPart title="Details" hint={both ? 'Same on Meesho and Flipkart, for every colour' : 'Same for every colour'}>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {askName && <div className="sm:col-span-2 lg:col-span-4"><label className="label">Product name <span className="text-red-500">*</span> {hasF && hasM && <span className="font-normal text-slate-400">(Meesho uses it; Flipkart writes its own title)</span>}</label><input className="input" value={dz.productName} onChange={(e) => setDesign(d, { productName: e.target.value })} placeholder="e.g. Royal Peacock Motif & Floral Border Saree" />
               {many && <p className="mt-1 text-xs text-slate-500">If it names colour 1's colour, each other colour gets its own colour name here too.</p>}</div>}
-            {sharedDesignFields.map((f) => (
+            {designFields(sharedDesignFields, dz).map((f) => (
               <PlatformField key={f.key} field={f} extra={dz.extra} onExtra={(extra) => setDesign(d, { extra })} price={dz.price} colourName={dz.colours[0].extra.Color?.split('::')[0]} many={many} />
             ))}
+            {descriptionField?.links.length > 1 && (
+              <label className="inline-flex items-center gap-2 text-sm text-slate-600 sm:col-span-2 lg:col-span-4">
+                <input type="checkbox" className="h-4 w-4 accent-indigo-600" checked={dz.dSame !== false} onChange={(e) => setDesign(d, setSameDescription(descriptionField, dz, e.target.checked))} /> Same description on Meesho and Flipkart
+              </label>
+            )}
           </div>
           {shared.length > 0 && (
             <ul className="mt-3 space-y-1 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
@@ -971,14 +991,15 @@ export default function NewCatalogue() {
                   </div>
                   {c > 0 && askName && dz.productName && (
                     <p className="mt-3 truncate text-xs text-slate-500">
-                      <span className="font-medium text-slate-600">Product name for this colour:</span> {swapColourNames(dz.productName, dz.colours[0].extra, cz.extra)}
+                      <span className="font-medium text-slate-600">Product name for this colour:</span> {colourText(dz, c).productName}
                     </p>
                   )}
-                  {c > 0 && descriptionField && fieldValue(descriptionField, dz.extra) && (
-                    <p className="mt-1 line-clamp-2 text-xs text-slate-500">
-                      <span className="font-medium text-slate-600">{descriptionField.column.header} for this colour:</span> {swapColourNames(fieldValue(descriptionField, dz.extra), dz.colours[0].extra, cz.extra)}
+                  {c > 0 && descriptionField && designFields([descriptionField], dz).filter((f) => fieldValue(f, dz.extra)).map((f) => (
+                    <p key={f.key} className="mt-1 line-clamp-2 text-xs text-slate-500">
+                      <span className="font-medium text-slate-600">{f.label || f.column.header} for this colour:</span> {fieldValue(f, colourText(dz, c).extra)}
                     </p>
-                  )}
+                  ))}
+                  {c > 0 && cz.text && <ColourOwnText colour={cz} onChange={(text) => setColour(d, c, { text })} />}
                   {cIssues.length > 0 && (
                     <ul className="mt-3 space-y-1 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
                       {cIssues.map((x, k) => <li key={k}>{x.dup ? '⛔ ' : '• '}{x.message}</li>)}
@@ -1025,6 +1046,8 @@ export default function NewCatalogue() {
       )}
     </>
   )
+
+  const writingDesign = step === STEP.sarees && platforms.length > 0 ? designs.find((x) => x.key === writing) : null
 
   const renderSarees = () => (
     <>
@@ -1155,7 +1178,7 @@ export default function NewCatalogue() {
                           <div className="flex items-center gap-3">
                             <span className="h-12 w-9 shrink-0 overflow-hidden rounded border border-slate-200 bg-slate-50">{cz.images[0] && <img src={cz.images[0]} alt="" className="h-full w-full object-cover" />}</span>
                             <span className="min-w-0">
-                              <span className="block max-w-[16rem] truncate font-medium text-slate-900">{c > 0 ? swapColourNames(dz.productName, dz.colours[0].extra, cz.extra) : dz.productName || `Design ${d + 1}`}</span>
+                              <span className="block max-w-[16rem] truncate font-medium text-slate-900">{colourText(dz, c).productName || `Design ${d + 1}`}</span>
                               <span className="block text-xs text-slate-500">Design {d + 1}{dz.colours.length > 1 ? `, colour ${c + 1}` : ''}{sareeColourName(cz.extra) ? ` · ${sareeColourName(cz.extra)}` : ''}</span>
                             </span>
                           </div>
@@ -1289,6 +1312,12 @@ export default function NewCatalogue() {
         </div>
       </div>
 
+      {writingDesign && (
+        <WriteWithAi key={writingDesign.key} design={writingDesign} label={`Design ${designs.indexOf(writingDesign) + 1}`} platforms={platforms} used={used}
+          accountIds={Object.fromEntries(platforms.map((m) => [m, newBy[m].map((a) => a.id)]))}
+          onKeep={(ai) => patchDesign(writingDesign.key, { ai })} onClose={() => setWriting(null)}
+          onUse={(patch) => { patchDesign(writingDesign.key, patch); toast('Text added to the design. Read it through, then fill the SKU, prices and other details.') }} />
+      )}
       <DraftsModal open={draftsOpen} onClose={() => setDraftsOpen(false)} drafts={drafts} currentId={w.draftId} onOpen={askOpenDraft} onDelete={deleteDraft} busyId={draftBusy === 'save' ? null : draftBusy}
         onStartOver={hasWork(w) || w.platforms.length > 0 ? () => { setDraftsOpen(false); setRestarting(true) } : null} />
       <ConfirmDialog open={Boolean(openingDraft)} onClose={() => setOpeningDraft(null)} onConfirm={() => loadDraft(openingDraft)} title="Open this draft?" confirmLabel="Open draft"

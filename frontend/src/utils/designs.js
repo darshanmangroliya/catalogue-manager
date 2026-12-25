@@ -2,6 +2,8 @@
 // what changes (SKU, saree colour, blouse colour and its photos). On Save every colour becomes its own
 // saree row, so each keeps its own SKU and the duplicate check works colour by colour.
 
+import { sareeColourName } from './sareeSwatch.js'
+
 const newKey = () => Math.random().toString(36).slice(2)
 
 // Template fields that change from colour to colour: Color, Blouse Color, Brand Color …
@@ -111,6 +113,29 @@ export function labelFor(designs, d, c) {
 }
 
 /**
+ * A colour's own text (Write with AI): { colour, productName, extra: { header: value }, append: { header: sentences } }.
+ * It was written for one colour name, so it stops counting when another colour is picked.
+ */
+export const ownText = (c) => (c?.text && c.text.colour === sareeColourName(c.extra) ? c.text : null)
+
+const joinSentence = (text, more) => `${text}${/[.!?]$/.test(text) ? '' : '.'} ${more}`
+
+/**
+ * The name and design fields one colour gets. They are written for colour 1; each other colour gets its own colour
+ * names in them, and its own text where it has some.
+ */
+export function colourText(design, ci) {
+  const extra = pick(design.extra, (k) => !isColourField(k))
+  if (ci === 0) return { productName: design.productName, extra }
+  const [first, c] = [design.colours[0], design.colours[ci]]
+  for (const k of Object.keys(extra)) if (isDescriptionField(k) || isListingTextField(k)) extra[k] = swapColourNames(extra[k], first.extra, c.extra)
+  const own = ownText(c)
+  for (const [k, v] of Object.entries(own?.extra || {})) if (String(v || '').trim()) extra[k] = v
+  for (const [k, v] of Object.entries(own?.append || {})) if (String(v || '').trim() && String(extra[k] || '').trim()) extra[k] = joinSentence(String(extra[k]).trim(), v.trim())
+  return { productName: own?.productName?.trim() || swapColourNames(design.productName, first.extra, c.extra), extra }
+}
+
+/**
  * The saree rows sent on Save, one per colour, in screen order. `place[i]` says which design and colour row i is.
  * Colours of a design with two or more colours share a design code (the first colour's SKU), which Flipkart
  * uses as the Group ID so the colours show as one product.
@@ -121,17 +146,14 @@ export function flattenDesigns(designs) {
   designs.forEach((d, di) => {
     const group = d.colours.length > 1 ? String(d.colours[0].sku || '').trim() : ''
     d.colours.forEach((c, ci) => {
-      const shared = pick(d.extra, (k) => !isColourField(k))
-      // The description is written for colour 1; the others get their own colour names in it.
-      if (ci > 0) for (const k of Object.keys(shared)) if (isDescriptionField(k) || isListingTextField(k)) shared[k] = swapColourNames(shared[k], d.colours[0].extra, c.extra)
+      const text = colourText(d, ci)
       rows.push({
         sku: c.sku,
-        // The name is written for colour 1 too: the other colours get their own colour names in it.
-        productName: ci > 0 ? swapColourNames(d.productName, d.colours[0].extra, c.extra) : d.productName,
+        productName: text.productName,
         price: d.price,
         mrp: d.mrp,
         images: c.images,
-        extra: { ...shared, ...pick(c.extra, isColourField) },
+        extra: { ...text.extra, ...pick(c.extra, isColourField) },
         group,
         where: labelFor(designs, di, ci),
       })
