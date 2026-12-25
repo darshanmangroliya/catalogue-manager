@@ -1,4 +1,4 @@
-// Settings of the AI Listing Generator, read from backend/.env (or the host's environment variables). They are all
+// Settings of Write with AI, read from backend/.env (or the host's environment variables). They are all
 // optional: without them the page says that AI is not set up, and the rest of the app works as before. Keys stay
 // on the server and are never sent to the browser.
 import '../config/env.js' // loads backend/.env first

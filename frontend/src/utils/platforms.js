@@ -82,6 +82,25 @@ export function setFieldValue(field, extra, value) {
   return next
 }
 
+/**
+ * The fields a design shows. The description of both platforms is one box, or one for each platform once the design
+ * has its own text for Flipkart (dSame: false).
+ */
+export function designFields(fields, design) {
+  return fields.flatMap((f) => (f.links.length > 1 && f.key === 'description' && design?.dSame === false
+    ? f.links.map((l) => ({ ...f, key: `description:${l.platform}`, label: `${l.platform} description`, column: l.column, links: [l], platforms: [l.platform] }))
+    : [f]))
+}
+
+/** One description for both platforms again (Meesho's), or one for each. Flipkart's own text is kept for unticking. */
+export function setSameDescription(field, design, same) {
+  const text = fieldValue(field, design.extra)
+  const flipkart = field.links.find((l) => l.platform === 'Flipkart').column.header
+  return same
+    ? { dSame: true, fDescription: design.extra?.[flipkart] || '', extra: setFieldValue(field, design.extra, text) }
+    : { dSame: false, extra: { ...design.extra, [flipkart]: design.fDescription || design.extra?.[flipkart] || text || '' } }
+}
+
 /** The platforms whose list does not have this field's value (they need their own value). */
 export const platformsNeedingOwn = (field, extra) => field.links.filter((l) => !allowedValue(l.column, fieldValue(field, extra)))
 

@@ -16,7 +16,6 @@ import SareeCategories from './pages/SareeCategories.jsx'
 import Templates from './pages/Templates.jsx'
 import NewCatalogue from './pages/NewCatalogue.jsx'
 import MeeshoReturns from './pages/MeeshoReturns.jsx'
-import AiListingGenerator from './aiListing/AiListingGenerator.jsx'
 import NotFound from './pages/NotFound.jsx'
 
 function RequireAuth({ children }) {
@@ -45,7 +44,6 @@ export default function App() {
         <Route path="/categories" element={<SareeCategories />} />
         <Route path="/templates" element={<Templates />} />
         <Route path="/new-catalogue" element={<NewCatalogue />} />
-        <Route path="/ai-listing" element={<AiListingGenerator />} />
         <Route path="/bulk-upload" element={<BulkUpload />} />
         <Route path="/duplicates" element={<DuplicateDetection />} />
         <Route path="/listings" element={<ExistingListings />} />

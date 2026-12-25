@@ -2,8 +2,8 @@ import { CopyButton, RegenerateButton, Warnings } from './parts.jsx'
 import { TITLES } from './fields.js'
 
 /** The 10 title ideas. Each can be edited, copied, written again, or used as the Meesho name or Flipkart title. */
-export default function TitleList({ titles, content, warnings, busy, disabled, onChange, onRegenerate }) {
-  const use = [['meesho', 'productName', 'Meesho'], ['flipkart', 'title', 'Flipkart']]
+export default function TitleList({ titles, platforms, content, warnings, busy, disabled, onChange, onRegenerate }) {
+  const use = [['meesho', 'productName', 'Meesho'], ['flipkart', 'title', 'Flipkart']].filter(([, , name]) => platforms.includes(name))
   return (
     <ol className="divide-y divide-slate-100">
       {TITLES.map(([key, label]) => {

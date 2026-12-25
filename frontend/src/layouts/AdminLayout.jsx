@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
   LayoutDashboard, Store, Package, UploadCloud, ScanSearch, History, Settings,
-  Menu, X, Bell, LogOut, ChevronDown, Search, ListChecks, Tags, FilePlus2, FileSpreadsheet, Undo2, FileWarning, Sparkles,
+  Menu, X, Bell, LogOut, ChevronDown, Search, ListChecks, Tags, FilePlus2, FileSpreadsheet, Undo2, FileWarning,
 } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
@@ -14,7 +14,6 @@ const nav = [
     section: 'Catalogue',
     items: [
       { to: '/new-catalogue', label: 'New Catalogue', icon: FilePlus2 },
-      { to: '/ai-listing', label: 'AI Listing Generator', icon: Sparkles },
       { to: '/templates', label: 'Platform Templates', icon: FileSpreadsheet },
       { to: '/products', label: 'Products', icon: Package },
       { to: '/categories', label: 'Saree Categories', icon: Tags },

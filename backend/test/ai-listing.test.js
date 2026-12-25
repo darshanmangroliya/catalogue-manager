@@ -1,4 +1,4 @@
-// AI Listing Generator. The AI services and Cloudinary are replaced by a pretend fetch(), so no key is needed and no
+// Write with AI (New Catalogue, step 4). The AI services and Cloudinary are replaced by a pretend fetch(), so no key is needed and no
 // free requests are used. What is checked: the free-limit and key messages, the backup provider, saved results being
 // reused, the rules on claims, and that nothing outside its own collections changes.
 import { test, before, after, beforeEach, afterEach } from 'node:test'
@@ -182,6 +182,19 @@ test('ai: a full request writes 10 titles and separate Flipkart and Meesho text,
   assert.equal(calls.length, 3)
 })
 
+test('ai: only the picked marketplace is written, and the other one can be added later', async () => {
+  let l = (await analyse()).body.listing
+  const some = ['titles', 'meesho', 'keywords', 'tips']
+  l = (await write(l, some)).body.listing
+  assert.equal(l.content.flipkart, undefined)
+  await write(l, some) // nothing changed: the saved text
+  assert.equal(calls.length, 2)
+  const both = (await write(l, ['flipkart'])).body.listing
+  assert.equal(calls.length, 3)
+  assert.ok(both.content.flipkart.description)
+  assert.deepEqual(both.content.meesho, l.content.meesho)
+})
+
 test('ai: one field or one section is written again; everything else, with your edits, stays', async () => {
   let l = (await analyse()).body.listing
   l = (await write(l)).body.listing
@@ -282,17 +295,15 @@ test('ai: keywords with an unconfirmed claim are dropped, and Meesho text gets t
   assert.equal(c.meesho.description, 'A deep red saree.')
 })
 
-test('ai: save keeps marketplace, account and transfer; an account of the other marketplace is refused', async () => {
+test('ai: save notes where the text was used; an account of the other marketplace is refused', async () => {
   const l = (await analyse()).body.listing
   const acc = (await agent.post('/api/accounts').send({ marketplace: 'Meesho', storeName: 'S', sellerId: 'M-1', email: 'm@example.com' })).body.account
-  const transfer = { draftId: 'a'.repeat(24), marketplace: 'Meesho', accountId: acc.id }
-  const res = await agent.put(`/api/ai-listing/${l.id}`).send({ marketplace: 'Meesho', accountId: acc.id, transfer })
+  const res = await agent.put(`/api/ai-listing/${l.id}`).send({ transfers: [{ marketplace: 'Meesho', accountId: acc.id }] })
   assert.equal(res.body.listing.transfers.length, 1)
-  assert.equal(res.body.listing.accountId, acc.id)
-  assert.equal((await agent.put(`/api/ai-listing/${l.id}`).send({ transfer: { ...transfer, marketplace: 'Flipkart' } })).status, 400)
-  assert.equal((await agent.get('/api/ai-listing')).body.listings.length, 1)
-  assert.equal((await agent.delete(`/api/ai-listing/${l.id}`)).status, 200)
-  assert.equal((await agent.get(`/api/ai-listing/${l.id}`)).status, 404)
+  assert.equal(res.body.listing.transfers[0].accountId, acc.id)
+  assert.equal((await agent.put(`/api/ai-listing/${l.id}`).send({ transfers: [{ marketplace: 'Flipkart', accountId: acc.id }] })).status, 400)
+  assert.equal((await agent.get(`/api/ai-listing/${l.id}`)).body.listing.transfers.length, 1)
+  assert.equal((await agent.get(`/api/ai-listing/${'a'.repeat(24)}`)).status, 404)
 })
 
 test('ai: only its own two collections are written', async () => {

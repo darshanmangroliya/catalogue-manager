@@ -95,7 +95,7 @@ export function PlatformField({ field, extra, onExtra, price, colourName, many }
   const description = isDescriptionField(c.header)
   return (
     <div className={description ? 'sm:col-span-2 lg:col-span-4' : ''}>
-      <label className="label">{c.hasFormula && !/₹/.test(c.header) ? `${c.header} (₹)` : c.header}{c.required && <span className="text-red-500"> *</span>}</label>
+      <label className="label">{field.label || (c.hasFormula && !/₹/.test(c.header) ? `${c.header} (₹)` : c.header)}{c.required && <span className="text-red-500"> *</span>}</label>
       {description ? (
         <>
           <FieldInput column={c} value={value} onChange={set} placeholder={`Write it for colour 1, e.g. “${colourName || 'Maroon'} saree with …”`} />

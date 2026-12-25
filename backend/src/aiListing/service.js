@@ -10,8 +10,8 @@ import ApiError from '../utils/ApiError.js'
 
 const hash = (v) => crypto.createHash('sha256').update(JSON.stringify([PROMPT_VERSION, v])).digest('hex')
 const photosKeyOf = (photos, notes) => hash([photos.map((p) => [p.url, p.role]), notes])
-// The details in a fixed order, so the same details always give the same fingerprint.
-const textKeyOf = (attributes) => hash(Object.keys(attributes).sort().map((k) => [k, attributes[k].value.trim(), attributes[k].confirmed]))
+// The details in a fixed order, so the same details and parts always give the same fingerprint.
+const textKeyOf = (attributes, list) => hash([Object.keys(attributes).sort().map((k) => [k, attributes[k].value.trim(), attributes[k].confirmed]), list])
 
 // A second identical request (a double click, or the same page open twice) waits for the first one's answer
 // instead of using another AI request.
@@ -35,9 +35,7 @@ export async function toPublic(d) {
     warnings: checkContent(d.content, await rules(d.attributes)),
     provider: d.provider,
     model: d.model,
-    marketplace: d.marketplace,
-    accountId: d.account ? String(d.account) : '',
-    transfers: d.transfers.map((t) => ({ draftId: t.draftId, marketplace: t.marketplace, accountId: String(t.account), at: t.at })),
+    transfers: d.transfers.map((t) => ({ marketplace: t.marketplace, accountId: String(t.account), at: t.at })),
     createdAt: d.createdAt,
     updatedAt: d.updatedAt,
   }
@@ -53,7 +51,7 @@ export async function findOr404(id) {
 async function loadPhotos(photos) {
   const cfg = await getCloudinaryConfig()
   const base = cfg && `https://res.cloudinary.com/${cfg.cloudName}/image/upload/`
-  if (!cfg || photos.some((p) => !p.url.startsWith(base))) throw ApiError.badRequest('Upload the photos on this page. Links to photos on other websites are not used.')
+  if (!cfg || photos.some((p) => !p.url.startsWith(base))) throw ApiError.badRequest('Use photos uploaded with Add photos. Links to photos on other websites are not used.')
   return Promise.all(photos.map(async (p) => {
     let res
     try {
@@ -91,14 +89,14 @@ export function analyse({ id, photos, notes, fresh }, user) {
 
 /** Writes the asked parts from the confirmed details. Other parts, with your edits, stay as they are. */
 export function generate(id, { attributes, content, targets, fresh }) {
-  const textKey = textKeyOf(attributes)
   const list = [...new Set(targets)].sort()
-  return once(`write:${id}:${list.join()}:${textKey}`, async () => {
+  const textKey = textKeyOf(attributes, list)
+  return once(`write:${id}:${textKey}`, async () => {
     const d = await findOr404(id)
-    const all = SECTIONS.every((s) => list.includes(s))
+    const whole = list.every((t) => SECTIONS.includes(t))
     d.set({ attributes, content: { ...d.content, ...content } })
-    // Nothing changed since the full text was written: no need to ask again.
-    if (all && !fresh && d.textKey === textKey && SECTIONS.every((s) => d.content[s])) {
+    // Nothing changed since these sections were written: no need to ask again.
+    if (whole && !fresh && d.textKey === textKey && list.every((s) => d.content[s])) {
       await d.save()
       return d
     }
@@ -116,7 +114,7 @@ export function generate(id, { attributes, content, targets, fresh }) {
     // Read again: something else may have been saved while the AI was writing.
     const now = await findOr404(id)
     const merge = (old = {}) => ({ ...old, ...Object.fromEntries(Object.entries(written).map(([s, f]) => [s, { ...old[s], ...f }])) })
-    now.set({ generated: merge(now.generated), content: merge(now.content), provider, model, ...(all ? { textKey } : {}) })
+    now.set({ generated: merge(now.generated), content: merge(now.content), provider, model, ...(whole ? { textKey } : {}) })
     await now.save()
     return now
   })

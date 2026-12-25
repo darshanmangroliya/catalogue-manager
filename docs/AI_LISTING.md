@@ -1,9 +1,9 @@
-# AI Listing Generator
+# Write with AI (New Catalogue, step 4)
 
-Turns saree photos, and a short description of your own, into 10 title ideas, separate Meesho and Flipkart text, keywords and selling suggestions. You check and
-edit everything, then **Use in Catalogue** opens it as a new draft on New Catalogue. It never uploads anything.
+Turns a design's photos, and a short description of your own, into 10 title ideas, separate Meesho and Flipkart text, keywords
+and selling suggestions. You check and edit everything, then **Use in this design** fills the form. It never uploads anything.
 
-It is optional. Without a key the page says that AI is not set up, and the rest of the app works as before.
+It is optional. Without a key the window says that AI is not set up, and the rest of the app works as before.
 
 ## Set it up on Windows (once, free)
 
@@ -22,7 +22,7 @@ It is optional. Without a key the page says that AI is not set up, and the rest 
    ```
 
 5. Stop the app with `Ctrl+C` and start it again: `npm run dev`.
-6. Open **AI Listing Generator** in the menu. The line under the photos shows *Gemini* and the requests used today.
+6. On **New Catalogue**, step 4, add a photo and press **Write with AI**. The line under the photos shows *Gemini* and the requests used today.
 
 Photos upload to your Cloudinary account, the same as on New Catalogue (Settings → Photo hosting).
 
@@ -32,31 +32,37 @@ Keep the key private. It stays on the backend, is never sent to the browser, and
 
 ## Use it
 
-1. Add up to 8 photos of one saree and say what each shows. The front view becomes the main photo.
-2. In **Your description of this saree**, type what you know, such as fabric, border, work and blouse piece. It is optional. The
+1. On **New Catalogue**, do steps 1 to 3 as usual. In step 4, add the photos to colour 1 of the design. If it has more than one
+   colour, pick colour 1's **Color** too.
+2. Press **Write with AI**. Say what each photo shows. It uses up to 8 photos; photos added with Paste link from another website
+   can't be read.
+3. In **Your description of this saree**, type what you know, such as fabric, border, work and blouse piece. It is optional. The
    AI treats it as fact, and follows it where the photo looks different.
-3. Press **Analyse photos**, then correct the details. Only **ticked** details are stated in the listing. Yellow ones could not
+4. Press **Analyse photos**, then correct the details. Only **ticked** details are stated in the listing. Yellow ones could not
    be proven from the photo or your description: tick them if they are right.
-4. Check the fabric, work and other facts. The AI takes them only from your description, never from a photo. Type any that are missing.
-5. Press **Generate listing**. Edit any text, or press **Regenerate** beside one part to rewrite only that part.
-6. Read the yellow warnings: claims you have not confirmed, words Meesho refuses, promises and offers.
-7. Pick a marketplace and account, and press **Use in Catalogue**. For both marketplaces, press it once for each.
+5. Check the fabric, work and other facts. The AI takes them only from your description, never from a photo. Type any that are missing.
+6. Press **Generate listing**. Edit any text, or press **Regenerate** beside one part to rewrite only that part.
+7. Read the yellow warnings: claims you have not confirmed, words Meesho refuses, promises and offers.
+8. Press **Use in this design**. The line beside the button says what it replaces.
 
-| What | Meesho draft | Flipkart draft |
+| What | Meesho | Flipkart |
 |---|---|---|
-| Name | Product name | Not filled: Flipkart writes its own title |
+| Name | Product name | Copy only: Flipkart writes its own title |
 | Description | Filled | Filled |
 | Search keywords, key features | Copy only | Filled, when your template has these columns |
-| Photos, marketplace, account | Filled | Filled |
-| SKU, MRP, price, GST, colour, fabric, category and all other details | Left for you | Left for you |
+| SKU, MRP, price, GST, colour, fabric, photos and all other details | Not changed | Not changed |
 
-Edits are saved by themselves. **Earlier listings** opens the latest 30.
+With Meesho and Flipkart together, each gets its own description box. Tick **Same description on Meesho and Flipkart** to use
+Meesho's for both; un-tick it to bring Flipkart's back. The text is written for colour 1, and the design's other colours get it
+with their own colour names.
+
+Edits in the window are saved by themselves, and the button opens the same text again, also from a saved draft.
 
 ## Free limits
 
 Google doesn't publish the free numbers; see yours at https://aistudio.google.com/rate-limit. In December 2026 other sites
 reported about 500 requests a day for the default model. A saree takes 2 requests, and each Regenerate takes 1. Analysing the
-same photos with the same description again on a new listing reuses the saved result. The daily count starts again at midnight Pacific time (12:30 or
+same photos with the same description again in another design reuses the saved result. The daily count starts again at midnight Pacific time (12:30 or
 1:30 PM in India).
 
 On the free plan Google may use what you send to improve its products, and people may review it. Avoid photos with a

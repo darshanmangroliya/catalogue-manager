@@ -1,0 +1,74 @@
+// "Use in this design" (Write with AI), and one description for each marketplace: what is filled, and just as
+// important, what stays as it was.
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { alreadyUsed, replacedParts, textIssues, textPatch, withoutDescription } from '../src/aiListing/toDesign.js'
+import { designFields, formFields, platformRows, setSameDescription } from '../src/utils/platforms.js'
+import { designIssues, savedState, wizardFromSaved } from '../src/utils/wizard.js'
+
+const col = (header, patch = {}) => ({ header, source: 'row', options: [], ...patch })
+const images = (n) => Array.from({ length: n }, (_, i) => col(`Image ${i + 1}`, { rowField: `image${i + 1}` }))
+const Meesho = { id: 'tm', marketplace: 'Meesho', columns: [col('Product Name', { rowField: 'productName' }), col('SKU ID', { rowField: 'sku' }), ...images(4), col('Color', { required: true }), col('Product Description'), col('Saree Fabric', { source: 'category' }), col('GST %', { source: 'fixed', fixedValue: '5' })] }
+const Flipkart = { id: 'tf', marketplace: 'Flipkart', columns: [col('Seller SKU ID', { rowField: 'sku' }), ...images(6), col('Color'), col('Description', { required: true }), col('Search Keywords', { source: 'category', multi: true }), col('Key Features', { multi: true }), col('Fabric', { source: 'category' })] }
+const used = { Meesho, Flipkart }
+const content = {
+  meesho: { productName: 'Blue Saree with Gold Border', description: 'Meesho words, blue.', highlights: ['H1'], searchKeywords: ['m1'] },
+  flipkart: { title: 'Festive Blue Saree', description: 'Flipkart words, blue.', keyFeatures: ['K1', '', ' K2 '], searchKeywords: ['1', '2', '3', '4', '5', '6'] },
+}
+const colour = (sku, name) => ({ key: sku, sku, images: [`https://x/${sku}.jpg`], extra: { Color: name } })
+const design = { key: 'k', productName: '', price: '899', mrp: '1999', extra: { Pattern: 'Woven' }, colours: [colour('A 001', 'Blue'), colour('A 002', 'Red')] }
+const patch = (platforms, d = design) => textPatch({ design: d, content, platforms, used })
+
+test('Meesho: only the name and description change', () => {
+  assert.deepEqual(patch(['Meesho']), { productName: 'Blue Saree with Gold Border', extra: { Pattern: 'Woven', 'Product Description': 'Meesho words, blue.' } })
+})
+
+test('Flipkart: description, keywords and key features; no name, because its file has no title column', () => {
+  assert.deepEqual(patch(['Flipkart']), { extra: { Pattern: 'Woven', Description: 'Flipkart words, blue.', 'Search Keywords': '1::2::3::4::5', 'Key Features': 'K1::K2' } })
+})
+
+test('both: each file gets its own text, with the other colours renamed; SKU, prices and photos are not touched', () => {
+  const d = { ...design, ...patch(['Meesho', 'Flipkart']) }
+  assert.equal(d.dSame, false)
+  const m = platformRows([d], 'Meesho', Meesho, { separatePrice: true })
+  const f = platformRows([d], 'Flipkart', Flipkart, { separatePrice: true })
+  assert.deepEqual(m.map((r) => r.extra['Product Description']), ['Meesho words, blue.', 'Meesho words, red.'])
+  assert.deepEqual(f.map((r) => r.extra.Description), ['Flipkart words, blue.', 'Flipkart words, red.'])
+  const plain = platformRows([design], 'Meesho', Meesho, { separatePrice: true })
+  m.forEach((r, i) => assert.deepEqual([r.sku, r.price, r.mrp, r.images, r.extra.Color], [plain[i].sku, plain[i].price, plain[i].mrp, plain[i].images, plain[i].extra.Color]))
+  // The marks this adds to a design are kept in a draft, and never sent with the sarees.
+  const again = wizardFromSaved(JSON.parse(JSON.stringify(savedState({ ...wizardFromSaved({}), designs: [{ ...d, ai: { id: 'l1' } }] })))).designs[0]
+  assert.deepEqual([again.dSame, again.ai], [false, { id: 'l1' }])
+  assert.deepEqual(platformRows([again], 'Flipkart', Flipkart, { separatePrice: true }), f)
+})
+
+test('what is missing or replaced is said before the button is pressed', () => {
+  assert.deepEqual(textIssues({ content, platforms: ['Meesho', 'Flipkart'], used }), [])
+  assert.match(textIssues({ content: { flipkart: content.flipkart }, platforms: ['Meesho', 'Flipkart'], used }).join(), /Meesho product name.*Meesho description/)
+  const short = { Meesho: { ...Meesho, columns: Meesho.columns.map((c) => (c.header === 'Product Description' ? { ...c, maxLength: 5 } : c)) } }
+  assert.match(textIssues({ content, platforms: ['Meesho'], used: short }).join(), /to 5 characters/)
+  assert.deepEqual(replacedParts(design, patch(['Meesho'])), [])
+  const typed = { ...design, productName: 'Mine', extra: { 'Product Description': 'Mine too' } }
+  assert.deepEqual(replacedParts(typed, patch(['Meesho'], typed)), ['product name', 'Product Description'])
+  assert.equal(alreadyUsed(design, patch(['Meesho'])), false)
+  assert.equal(alreadyUsed({ ...design, ...patch(['Meesho']) }, patch(['Meesho'])), true)
+  const bare = { Flipkart: { ...Flipkart, columns: Flipkart.columns.filter((c) => c.header !== 'Description') } }
+  assert.deepEqual(withoutDescription(['Flipkart'], bare), ['Flipkart'])
+  assert.deepEqual(textIssues({ content: {}, platforms: ['Flipkart'], used: bare }), [])
+})
+
+test('the description is one box for both, unless the design has its own text for each', () => {
+  const field = formFields(used).shared.find((f) => f.key === 'description')
+  assert.deepEqual(designFields([field], design), [field])
+  let d = { ...design, extra: { 'Product Description': 'One', Description: 'One' } }
+  d = { ...d, ...setSameDescription(field, d, false) }
+  assert.deepEqual(designFields([field], d).map((f) => [f.label, f.column.header]), [['Meesho description', 'Product Description'], ['Flipkart description', 'Description']])
+  d.extra = { ...d.extra, Description: 'Two' }
+  d = { ...d, ...setSameDescription(field, d, true) }
+  assert.equal(d.extra.Description, 'One')
+  d = { ...d, ...setSameDescription(field, d, false) }
+  assert.deepEqual(d.extra, { 'Product Description': 'One', Description: 'Two' }) // un-ticking brings Flipkart's text back
+  // An empty Flipkart box is asked for, as its file needs it.
+  const issues = designIssues([{ ...d, extra: { 'Product Description': 'One' } }], { fields: formFields(used) })
+  assert.ok(issues.some((x) => x.message === 'The design: fill Flipkart description.'))
+})

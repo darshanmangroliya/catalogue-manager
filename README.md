@@ -20,7 +20,7 @@ To put the app online for free (Render + Atlas + Cloudinary), see **[docs/FREE_H
 | 5 | Uploads: Upload History tracks every file made (uploaded, waiting for QC, needs fixing, live), reads the marketplace's QC result file and retries refused sarees in a new file. **Failed QC** takes any refused file, of any account, explains each reason and makes the corrected file. Neither marketplace lets an app create listings, so you upload the file on the seller panel | Done |
 | 6 | Dashboard: real counts for products, products not listed yet, catalogues, accounts, live, failed, pending and duplicate listings, filters by marketplace and account, live listings per account, accounts that need attention and recent upload activity | Done. Still planned: a breakdown of active, paused, blocked and inactive listings (imports don't record these yet) |
 | 7 | Testing: backend API tests against a temporary database, frontend logic tests, and screen tests for Login, Dashboard, New Catalogue, Upload History, Bulk Upload and Seller Accounts. `npm test` runs them all on Windows and Mac | Done |
-| 8 | **AI Listing Generator** (optional): saree photos to titles, descriptions and keywords for each marketplace, handed to New Catalogue as a draft. Uses a free AI key: [docs/AI_LISTING.md](docs/AI_LISTING.md) | Done |
+| 8 | **Write with AI** (optional) in New Catalogue, step 4: a design's photos and a short description to titles, descriptions and keywords for each marketplace. Uses a free AI key: [docs/AI_LISTING.md](docs/AI_LISTING.md) | Done |
 
 ## Run the app on Windows
 

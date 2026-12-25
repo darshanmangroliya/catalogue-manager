@@ -137,7 +137,7 @@ export function readText(raw, targets) {
 // ---- Requests from the browser ----
 const attributes = z.partialRecord(
   z.enum([...Object.keys(ATTRIBUTES), ...OWN_ATTRIBUTES]),
-  z.object({ value: z.string().max(1000, 'Keep each detail under 1000 characters'), confirmed: z.boolean().default(false), source: z.enum(['photo', 'check', 'notes', 'you']).default('you') }),
+  z.object({ value: z.string().max(1000, 'Keep each detail under 1000 characters'), confirmed: z.boolean().default(false), source: z.enum(['photo', 'check', 'notes', 'form', 'you']).default('you') }),
 )
 const saved = (f) => (f.kind === 'text' ? z.string().max(5000, 'Keep each text under 5000 characters') : z.array(z.string().max(500, 'Keep each line under 500 characters')).max(40))
 const content = z.object(Object.fromEntries(Object.entries(TEXT).map(([s, fields]) => [s, z.object(Object.fromEntries(Object.entries(fields).map(([k, f]) => [k, saved(f)]))).partial().optional()])))
@@ -158,7 +158,5 @@ export const generateSchema = z.object({
 export const saveSchema = z.object({
   attributes: attributes.optional(),
   content: content.optional(),
-  marketplace: z.enum([...MARKETPLACES, '']).optional(),
-  accountId: z.union([objectId, z.literal('')]).optional(),
-  transfer: z.object({ draftId: objectId, marketplace: z.enum(MARKETPLACES), accountId: objectId }).optional(),
+  transfers: z.array(z.object({ marketplace: z.enum(MARKETPLACES), accountId: objectId })).max(20).optional(),
 })

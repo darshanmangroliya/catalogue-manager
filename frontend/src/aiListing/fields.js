@@ -39,4 +39,3 @@ export const TIPS = [
   ['sellingPoints', 'Strongest selling points', 'list'], ['highlight', 'Show these first', 'list'], ['attractive', 'What makes it attractive', 'list'],
   ['questions', 'What customers may ask before buying', 'list'], ['extraPhotos', 'Photos worth adding', 'list'],
 ]
-export const ALL_SECTIONS = ['titles', 'flipkart', 'meesho', 'keywords', 'tips']

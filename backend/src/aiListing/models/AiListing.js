@@ -3,9 +3,9 @@ import { MARKETPLACES } from '../../validators/account.schemas.js'
 
 export const PHOTO_ROLES = ['front', 'back', 'border', 'pallu', 'blouse', 'other']
 
-// One saree on the AI Listing Generator: its photo links, the details seen in them, the text the AI wrote and the
+// One design written with AI on New Catalogue: its photo links, the details seen in them, the text the AI wrote and the
 // text after your edits. A collection of its own: no existing collection changes. The photos themselves are the
-// Cloudinary links New Catalogue uses, so nothing is stored twice.
+// Cloudinary links the design has, so nothing is stored twice.
 const aiListingSchema = new mongoose.Schema(
   {
     photos: {
@@ -20,18 +20,15 @@ const aiListingSchema = new mongoose.Schema(
     textKey: { type: String, default: '' }, // fingerprint of the details the full text was written from
     provider: { type: String, default: '' },
     model: { type: String, default: '' },
-    marketplace: { type: String, enum: [...MARKETPLACES, ''], default: '' },
-    account: { type: mongoose.Schema.Types.ObjectId, ref: 'SellerAccount', default: null },
-    // Each "Use in Catalogue": which New Catalogue draft was made, for which account.
+    // Each "Use in this design": the marketplaces and accounts picked on New Catalogue then.
     transfers: {
-      type: [new mongoose.Schema({ draftId: String, marketplace: String, account: { type: mongoose.Schema.Types.ObjectId, ref: 'SellerAccount' }, at: { type: Date, default: Date.now } }, { _id: false })],
+      type: [new mongoose.Schema({ marketplace: { type: String, enum: MARKETPLACES }, account: { type: mongoose.Schema.Types.ObjectId, ref: 'SellerAccount' }, at: { type: Date, default: Date.now } }, { _id: false })],
       default: [],
     },
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   },
   { timestamps: true, minimize: false },
 )
-aiListingSchema.index({ updatedAt: -1 })
 aiListingSchema.index({ photosKey: 1, updatedAt: -1 })
 
 export default mongoose.model('AiListing', aiListingSchema)
