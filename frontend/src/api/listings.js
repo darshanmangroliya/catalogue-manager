@@ -10,7 +10,7 @@ export const listingsApi = {
   remove: (id) => api.delete(`/listings/${id}`).then((r) => r.data),
   link: (id, catalogueId) => api.post(`/listings/${id}/link`, { catalogueId }).then((r) => r.data.listing),
   unlink: (id) => api.post(`/listings/${id}/unlink`).then((r) => r.data.listing),
-  // CSV of an account's existing listings. dryRun = preview only.
+  // An account's existing listings: CSV, or Excel for Meesho. dryRun = preview only.
   importCsv: (accountId, file, dryRun) => {
     const form = new FormData()
     form.append('accountId', accountId)

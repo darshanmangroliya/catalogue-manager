@@ -305,13 +305,14 @@ Register a saree once, then make a listing for each account from it. Example: th
 Import each account on its own, because a listing belongs to exactly one account and the duplicate check needs to know which one.
 
 1. Sign in to the seller panel of one account.
-   - Meesho: Catalog / Inventory → download the listings file.
+   - Meesho: Inventory → **Bulk Stock Update** → download the sheet. Don't change it.
    - Flipkart: Seller Hub → Listings → download the listings file. It can be imported as it is, including its second explanation row.
-2. If the file is Excel, save it as **CSV UTF-8** (Excel: File → Save As → CSV UTF-8). Up to 5,000 rows per file.
+2. Flipkart: if the file is Excel, save it as **CSV UTF-8** (Excel: File → Save As → CSV UTF-8). Meesho: the Excel file is read as it is. Up to 5,000 rows per file.
 3. In the app, open **Existing Listings** and choose the same account in the account drop-down (it shows store name and marketplace).
-4. Press **Import CSV**, then **Choose CSV file**.
+4. Press **Import file**, then **Choose CSV file** (Flipkart) or **Choose file** (Meesho).
 5. The app checks the file without saving anything and shows a preview: each row marked **New**, **Update** or **No change**, rows **linked to your catalogues by SKU**, **uncertain uploads confirmed**, rows **with problems (skipped)**, and columns it did not use.
-6. Read the amber note if listings recorded for this account are missing from the file. They are kept; delete them by hand only if they were really removed from the seller panel.
+6. Meesho: an amber note shows when the file's Catalog IDs already belong to your other Meesho store. Stop and check which store you downloaded it from.
+   Read the amber note if listings recorded for this account are missing from the file. They are kept; delete them by hand only if they were really removed from the seller panel.
 7. Press **Import N listings**. A message reports how many were added, updated, linked and skipped.
 8. Fix skipped rows in the file (usually a missing Seller SKU) and import again. Importing the same file twice is safe: known SKUs are updated, never duplicated.
 9. Repeat for the other three accounts.
@@ -326,7 +327,8 @@ No export file? Press **Download template** in the import window, fill in Seller
 | --- | --- |
 | Account | The seller account it belongs to (chosen before import). The marketplace follows from the account. |
 | Seller SKU | Your SKU in that account. This is what the duplicate check matches. |
-| Listing ID | Flipkart Listing ID, or Meesho Catalog ID. |
+| Listing ID | Flipkart Listing ID, or Meesho Catalog ID. Several sarees of one Meesho catalogue share its Catalog ID. |
+| SKU on Meesho | The sheet's Style ID, which is the same as the SKU in every file this app makes. |
 | FSN / Product ID | Flipkart FSN, or Meesho Product ID. |
 | Title | Product title from the file. |
 | Status | See 5.3. |
@@ -348,7 +350,7 @@ The app keeps six statuses. On import, the marketplace's own words are translate
 | (set by hand) Failed | Failed | No, unless it has a listing ID |
 | (set by hand) Duplicate | Duplicate | Yes |
 
-Inactive, paused and blocked listings still exist in the account, so they count as live and still block a new copy. Showing paused, blocked and inactive as separate statuses is **Planned**.
+Inactive, paused and blocked listings still exist in the account, so they count as live and still block a new copy. For Meesho, the page shows what the file says. The Bulk Stock Update sheet has no status column, so its listings show as *In stock* or *Out of stock* (all sizes together). It doesn't say which are paused or blocked; check those in the Supplier Panel. For Flipkart, showing them separately is **Planned**.
 
 ### 5.4 Connect listings to catalogues
 
@@ -946,7 +948,7 @@ All four open decisions were settled and built. None is open.
 | --- | --- |
 | Dashboard | Status breakdown (active, paused, blocked, inactive) |
 | Products | Add by hand, edit, replace images, product cost, procurement type, supplier, notes, active or inactive status |
-| Existing Listings | Category, listing date and marketplace-specific columns; separate paused, blocked and inactive statuses; marketplace-wide view; status filter; import history; linking to Products; creating a product from a listing |
+| Existing Listings | Category, listing date and marketplace-specific columns; separate paused, blocked and inactive statuses for Flipkart; marketplace-wide view; status filter; import history; linking to Products; creating a product from a listing |
 | Duplicate detection | Possible Duplicate (similar image) with manual confirmation; Manual Review result |
 | New Catalogue | Saved drafts on the server; separate Validated and Ready for Upload states |
 | Bulk Upload | Upload step for the older catalogues (New Catalogue files are uploaded and tracked on Upload History) |

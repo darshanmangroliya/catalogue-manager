@@ -13,7 +13,7 @@ const ACTION = {
   unchanged: <span className="text-slate-500">No change</span>,
 }
 
-// Import one seller account's existing listings from a CSV (the seller panel's listing export or our template).
+// Import one seller account's existing listings: the seller panel's own file (CSV, or Excel for Meesho) or our template.
 export default function ListingImportModal({ open, account, onClose, onImported }) {
   const toast = useToast()
   const fileRef = useRef(null)
@@ -46,6 +46,7 @@ export default function ListingImportModal({ open, account, onClose, onImported 
     }
   }
 
+  const isMeesho = account?.marketplace === 'Meesho'
   const importable = preview ? preview.new + preview.updated + preview.unchanged : 0
 
   return (
@@ -69,25 +70,29 @@ export default function ListingImportModal({ open, account, onClose, onImported 
         <li className="rounded-lg border border-slate-200 p-3">
           <p className="font-medium text-slate-800">1. Export from the seller panel</p>
           <p className="mt-0.5 text-xs text-slate-500">
-            {account?.marketplace === 'Meesho' ? 'Meesho: Catalog / Inventory → download.' : 'Flipkart: Seller Hub → Listings → download the listings file (CSV). It can be imported as it is.'} Or fill in our template.
+            {isMeesho ? 'Meesho Supplier Panel: Inventory → Bulk Stock Update → download the sheet.' : 'Flipkart: Seller Hub → Listings → download the listings file (CSV). It can be imported as it is.'} Or fill in our template.
           </p>
           <a className="btn-secondary mt-2 w-full" href={listingsApi.templateUrl} download>
             <Download className="h-4 w-4" /> Download template
           </a>
         </li>
         <li className="rounded-lg border border-slate-200 p-3">
-          <p className="font-medium text-slate-800">2. Save as CSV</p>
+          <p className="font-medium text-slate-800">{isMeesho ? '2. Leave the file as it is' : '2. Save as CSV'}</p>
           <p className="mt-0.5 text-xs text-slate-500">
-            Needs a <b>Seller SKU</b> column. Listing ID, FSN / product ID, title and status are used when present. Excel: File → Save As → <b>CSV UTF-8</b>. Up to 5,000 rows.
+            {isMeesho ? (
+              <>Excel (.xlsx, .xls) and CSV both work. The Style ID is used as the SKU when there is no SKU ID column. Prices and stock numbers are not saved. Up to 5,000 rows.</>
+            ) : (
+              <>Needs a <b>Seller SKU</b> column. Listing ID, FSN / product ID, title and status are used when present. Excel: File → Save As → <b>CSV UTF-8</b>. Up to 5,000 rows.</>
+            )}
           </p>
         </li>
         <li className="rounded-lg border border-slate-200 p-3">
           <p className="font-medium text-slate-800">3. Check and import</p>
           <p className="mt-0.5 text-xs text-slate-500">Nothing is saved until you press Import. Nothing is ever deleted.</p>
           <button className="btn-secondary mt-2 w-full" onClick={() => fileRef.current?.click()} disabled={!!busy}>
-            {busy === 'check' ? <Spinner className="h-4 w-4" /> : <FileSpreadsheet className="h-4 w-4" />} {file ? 'Choose another file' : 'Choose CSV file'}
+            {busy === 'check' ? <Spinner className="h-4 w-4" /> : <FileSpreadsheet className="h-4 w-4" />} {file ? 'Choose another file' : isMeesho ? 'Choose file' : 'Choose CSV file'}
           </button>
-          <input ref={fileRef} type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => { const f = e.target.files[0]; e.target.value = ''; if (f) { setFile(f); run(true, f) } }} />
+          <input ref={fileRef} type="file" accept={isMeesho ? '.xlsx,.xls,.csv' : '.csv,text/csv'} aria-label="Listings file" className="hidden" onChange={(e) => { const f = e.target.files[0]; e.target.value = ''; if (f) { setFile(f); run(true, f) } }} />
         </li>
       </ol>
 
@@ -107,6 +112,25 @@ export default function ListingImportModal({ open, account, onClose, onImported 
           {preview.ignoredColumns.length > 0 && (
             <p className="mb-2 flex items-center gap-1.5 text-xs text-slate-500"><Info className="h-3.5 w-3.5" /> Columns not used: {preview.ignoredColumns.join(', ')}</p>
           )}
+          {preview.otherStore && (
+            <p className="mb-2 flex items-start gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+              {preview.otherStore.count} Catalog ID{preview.otherStore.count === 1 ? '' : 's'} in this file already belong{preview.otherStore.count === 1 ? 's' : ''} to {preview.otherStore.label}. Check that you downloaded it from {account.label} before importing.
+            </p>
+          )}
+          {preview.statusFromStock && (
+            <p className="mb-2 flex items-start gap-1.5 text-xs text-slate-500">
+              <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" /> This sheet doesn't say which listings are paused or blocked, only what is in stock. Paused listings can show as Out of stock.
+            </p>
+          )}
+          {preview.joinedRows > 0 && (
+            <p className="mb-2 flex items-center gap-1.5 text-xs text-slate-500"><Info className="h-3.5 w-3.5" /> {preview.joinedRows} extra size rows were joined with their product.</p>
+          )}
+          {preview.otherSheets?.length > 0 && (
+            <p className="mb-2 flex items-start gap-1.5 text-xs text-amber-700">
+              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" /> Only the sheet “{preview.sheet}” is read. Not read: {preview.otherSheets.join(', ')}.
+            </p>
+          )}
           {preview.notInFile.count > 0 && (
             <p className="mb-2 flex items-start gap-1.5 text-xs text-amber-700">
               <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
@@ -116,7 +140,7 @@ export default function ListingImportModal({ open, account, onClose, onImported 
           <div className="max-h-80 overflow-auto rounded-lg border border-slate-200">
             <table className="w-full">
               <thead className="sticky top-0 bg-slate-50">
-                <tr><th className="th w-16">Row</th><th className="th">Seller SKU</th><th className="th">Listing ID</th><th className="th">Title</th><th className="th">Result</th></tr>
+                <tr><th className="th w-16">Row</th><th className="th">Seller SKU</th><th className="th">{isMeesho ? 'Catalog ID' : 'Listing ID'}</th><th className="th">Title</th><th className="th">Result</th></tr>
               </thead>
               <tbody>
                 {preview.rows.slice(0, 500).map((r) => (
@@ -130,7 +154,7 @@ export default function ListingImportModal({ open, account, onClose, onImported 
                         <span className="flex gap-1 text-red-700"><XCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" /> {r.error}</span>
                       ) : (
                         <div className="space-y-0.5">
-                          <span className="flex items-center gap-1.5"><CheckCircle2 className="h-3.5 w-3.5 text-green-600" /> {ACTION[r.action]} {r.status && <Badge status={r.status} />}</span>
+                          <span className="flex items-center gap-1.5"><CheckCircle2 className="h-3.5 w-3.5 text-green-600" /> {ACTION[r.action]} {(r.panelStatus || r.status) && <Badge status={r.panelStatus || r.status} />}</span>
                           {r.linkedTo && <span className="flex items-center gap-1 text-indigo-700"><Link2 className="h-3 w-3" /> {r.linkedTo}</span>}
                           {r.warning && <span className="block text-amber-700">{r.warning}</span>}
                         </div>
