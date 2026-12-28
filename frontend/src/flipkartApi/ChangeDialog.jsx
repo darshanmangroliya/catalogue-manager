@@ -195,7 +195,7 @@ export default function ChangeDialog({ account, rows, onClose, onDone }) {
                       {FIELDS.filter(([f]) => r[f] !== undefined).map(([f, name]) => (
                         <p key={f}><span className="mr-2 text-slate-500">{name}</span><OldAndNew field={f} from={oldValue(r.sku, f)} to={r[f]} /></p>
                       ))}
-                      {r.result === 'accepted' && <p className="mt-1 text-xs text-slate-500">Flipkart accepted it but doesn't show it yet. Press Refresh in a few minutes.</p>}
+                      {r.result === 'accepted' && <p className="mt-1 text-xs text-slate-500">Flipkart accepted it but doesn't show it yet. In about 15 minutes, open Change history and press Check again.</p>}
                       {r.message && <p className="mt-1 text-xs break-words text-slate-500">{r.message}</p>}
                     </td>
                   </tr>

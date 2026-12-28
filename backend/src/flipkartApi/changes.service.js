@@ -3,7 +3,7 @@ import FlipkartConnection from './models/FlipkartConnection.js'
 import FlipkartChange from './models/FlipkartChange.js'
 import SellerAccount from '../models/SellerAccount.js'
 import ApiError from '../utils/ApiError.js'
-import { changingAccount } from './auth.service.js'
+import { changingAccount, connectedAccount } from './auth.service.js'
 import { callFlipkart, FlipkartError } from './client.js'
 import { PER_CALL, priceOf, readDetails, statusOf, stockOf } from './listings.service.js'
 
@@ -73,7 +73,11 @@ function changedSinceReview(kind, now, reviewed) {
 }
 
 function bodyOf(kind, { detail, now, to }) {
-  if (kind === 'stock') return { product_id: detail.product_id, locations: [{ id: detail.locations[0].id, inventory: to.stock }] }
+  if (kind === 'stock') {
+    // Flipkart's newer docs require the location's status, the older ones don't name it. It is sent back as it is.
+    const { id, status } = detail.locations[0]
+    return { product_id: detail.product_id, locations: [{ id, ...(status ? { status } : {}), inventory: to.stock }] }
+  }
   return { product_id: detail.product_id, price: { mrp: to.mrp ?? now.mrp, selling_price: to.sellingPrice ?? now.sellingPrice, currency: 'INR' } }
 }
 
@@ -108,6 +112,22 @@ async function sendBatch(kind, access, group) {
   }
 }
 
+const shown = (detail, to) => {
+  const now = valuesOf(detail)
+  return Object.entries(to).every(([field, value]) => now[field] === value)
+}
+
+/** What Flipkart has instead of the new value. For the screen only: these values are not saved. */
+function stillShows(kind, detail) {
+  if (!detail) return 'Flipkart has no such listing in this store.'
+  const now = valuesOf(detail)
+  if (kind === 'price') return `Flipkart still shows MRP ${now.mrp ?? 'unknown'} and selling price ${now.sellingPrice ?? 'unknown'}.`
+  const place = detail.locations?.[0]
+  const pending = place?.pending_inventory ? ` ${place.pending_inventory} are pending.` : ''
+  const off = place?.status === 'DISABLED' ? ' This stock location is switched off on Flipkart.' : ''
+  return `Flipkart still shows stock ${now.stock ?? 'unknown'}.${pending}${off}`
+}
+
 /** Compares what Flipkart shows now with what was sent. A problem here changes no result. */
 async function readBack(access, sent) {
   for (const pause of [0, READ_AGAIN_MS]) {
@@ -118,8 +138,9 @@ async function readBack(access, sent) {
       const found = await readDetails(access, open.map((c) => c.sku))
       for (const c of open) {
         const detail = found.get(c.sku)
-        const now = detail && valuesOf(detail)
-        if (now && Object.entries(c.to).every(([field, value]) => now[field] === value)) Object.assign(c, { result: 'updated', message: c.result === 'accepted' ? c.message : null })
+        c.shows = null
+        if (detail && shown(detail, c.to)) Object.assign(c, { result: 'updated', message: c.result === 'accepted' ? c.message : null })
+        else c.shows = stillShows(c.kind, detail)
       }
     } catch (err) {
       if (!(err instanceof ApiError)) throw err
@@ -170,7 +191,24 @@ export async function sendChanges(accountId, { batch, items }) {
   await FlipkartChange.bulkWrite(pending.map(({ sku, kind, result }) => ({
     updateOne: { filter: { account: access.accountId, batch, sku, kind }, update: { $set: { result } } },
   })))
-  return changes.map(({ sku, kind, to, result, message }) => ({ sku, kind, ...to, result, message }))
+  return changes.map(({ sku, kind, to, result, message, shows }) => ({ sku, kind, ...to, result, message: [message, shows].filter(Boolean).join(' ') || null }))
+}
+
+const isUnfinished = (c) => c.result === 'pending' && Date.now() - c.createdAt > UNFINISHED_MS
+
+/** Looks once more for the value of a change without a final result. Reads only: nothing is sent again. */
+export async function checkChange(id) {
+  const change = await FlipkartChange.findById(id)
+  if (!change) throw ApiError.notFound('This change is no longer in the history.')
+  if (change.result === 'pending' && !isUnfinished(change)) throw ApiError.conflict('This change is still being sent. Try again in a few minutes.')
+  if (!['accepted', 'unknown', 'pending'].includes(change.result)) return { result: change.result, message: null }
+  const detail = (await readDetails(await connectedAccount(change.account), [change.sku])).get(change.sku)
+  const to = Object.fromEntries(FIELDS[change.kind].filter((f) => change[f] != null).map((f) => [f, change[f]]))
+  if (detail && shown(detail, to)) {
+    await FlipkartChange.updateOne({ _id: change._id }, { $set: { result: 'updated' } })
+    return { result: 'updated', message: null }
+  }
+  return { result: change.result === 'pending' ? 'unknown' : change.result, message: stillShows(change.kind, detail) }
 }
 
 /** The change history of every store, newest first. The history of a deleted seller account is removed. */
@@ -185,7 +223,7 @@ export async function listChanges({ page, limit }) {
     changes: changes.map((c) => ({
       id: String(c._id), account: c.account?.label || null, sku: c.sku, kind: c.kind, mrp: c.mrp, sellingPrice: c.sellingPrice, stock: c.stock, at: c.createdAt,
       // The app stopped before it knew the result.
-      result: c.result === 'pending' && Date.now() - c.createdAt > UNFINISHED_MS ? 'unknown' : c.result,
+      result: isUnfinished(c) ? 'unknown' : c.result,
     })),
   }
 }

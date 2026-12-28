@@ -66,7 +66,7 @@ export default function FlipkartApi() {
   return (
     <>
       <PageHeader title="Flipkart API" subtitle="Connect your Flipkart stores directly. Your Excel files and uploads work as before." />
-      <nav className="mb-6 flex gap-1 overflow-x-auto border-b border-slate-200" aria-label="Flipkart API">
+      <nav className="mb-6 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-slate-200" aria-label="Flipkart API">
         {TABS.map((t) => (
           <NavLink
             key={t.to}

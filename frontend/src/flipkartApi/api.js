@@ -15,6 +15,8 @@ export const flipkartApi = {
   reviewChanges: (accountId, items) => api.post(`/flipkart-api/accounts/${accountId}/changes/review`, { items }, { timeout: 45000 }).then((r) => r.data),
   // Changes live listings: [{ sku, kind, mrp, sellingPrice, stock, result, message }]. Up to 10 calls to Flipkart.
   sendChanges: (accountId, body) => api.post(`/flipkart-api/accounts/${accountId}/changes`, body, { timeout: 180000 }).then((r) => r.data.results),
+  // Looks at Flipkart again, sends nothing: { result, message }
+  checkChange: (id) => api.post(`/flipkart-api/changes/${id}/check`, undefined, { timeout: 45000 }).then((r) => r.data),
   // { changes, total }
   changes: (page, limit) => api.get('/flipkart-api/changes', { params: { page, limit } }).then((r) => r.data),
 }

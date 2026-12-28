@@ -280,13 +280,21 @@ test('changes: at most 20 listings can be chosen', async () => {
   expect(screen.getByRole('checkbox', { name: 'Choose SKU-21' })).toBeDisabled()
 })
 
-test('change history shows new values and results, and an empty one says so', async () => {
+test('change history shows new values and results, and an accepted change can be checked again', async () => {
+  const user = userEvent.setup()
   flipkartApi.connections.mockResolvedValue(answer(changing))
   flipkartApi.changes.mockResolvedValue({ total: 1, changes: [{ id: '1', account: 'Luxaro', sku: 'SKU-1', kind: 'price', sellingPrice: 599, result: 'accepted', at: '2026-12-28T10:00:00.000Z' }] })
   await open('/flipkart-api/history')
   const row = within((await screen.findByText('SKU-1')).closest('tr'))
   expect(row.getByText('₹599')).toBeInTheDocument()
-  expect(row.getByText('Accepted')).toBeInTheDocument()
+  expect(row.getByText('Accepted, not shown yet')).toBeInTheDocument()
+  flipkartApi.checkChange.mockResolvedValueOnce({ result: 'accepted', message: 'Flipkart still shows stock 7.' }).mockResolvedValueOnce({ result: 'updated', message: null })
+  await user.click(row.getByRole('button', { name: 'Check again' }))
+  expect(await row.findByText(/still shows stock 7. Checked at/)).toBeInTheDocument()
+  await user.click(row.getByRole('button', { name: 'Check again' }))
+  expect(await row.findByText('Updated')).toBeInTheDocument()
+  expect(row.queryByRole('button')).not.toBeInTheDocument()
+  expect(flipkartApi.checkChange.mock.calls).toEqual([['1'], ['1']])
 })
 
 test('changes: warns before typing when Flipkart refused prices for this store', async () => {

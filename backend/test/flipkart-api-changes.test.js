@@ -14,7 +14,7 @@ let calls
 let stores // store number -> { sku: listing }
 let answer
 const json = (status, body) => new Response(JSON.stringify(body), { status })
-const listing = (patch) => ({ product_id: 'SARFSN0000000001', listing_status: 'ACTIVE', archived_status: 'NONE', price: { mrp: 1999, selling_price: 899, currency: 'INR' }, locations: [{ id: 'LOC1', inventory: 7 }], ...patch })
+const listing = (patch) => ({ product_id: 'SARFSN0000000001', listing_status: 'ACTIVE', archived_status: 'NONE', price: { mrp: 1999, selling_price: 899, currency: 'INR' }, locations: [{ id: 'LOC1', status: 'ENABLED', inventory: 7 }], ...patch })
 
 async function pretendFlipkart(url, options) {
   const path = String(url).replace('https://api.flipkart.net', '').split('?')[0]
@@ -135,7 +135,7 @@ test('sends exact values for one store only, reads them back and keeps the histo
       A: { product_id: 'SARFSN0000000001', price: { mrp: 1999, selling_price: 799, currency: 'INR' } },
       'C ': { product_id: 'SARFSN0000000001', price: { mrp: 2499, selling_price: 899, currency: 'INR' } },
     }],
-    ['/sellers/listings/v3/update/inventory', { A: { product_id: 'SARFSN0000000001', locations: [{ id: 'LOC1', inventory: 0 }] } }],
+    ['/sellers/listings/v3/update/inventory', { A: { product_id: 'SARFSN0000000001', locations: [{ id: 'LOC1', status: 'ENABLED', inventory: 0 }] } }],
   ])
   assert.ok(calls.every((c) => c.auth === 'Bearer token-of-app-1'))
   assert.equal(stores[2].A.price.selling_price, 400, 'the same SKU in the other store is untouched')
@@ -175,7 +175,7 @@ test('one refused SKU does not hide the others, and a value not visible yet is n
     return json(200, { A: { status: 'SUCCESS' }, B: { status: 'failure', errors: [{ code: 1, description: 'Price too low.' }] }, 'C ': { status: 'warning', attribute_errors: [{ description: 'Checking.' }] } })
   }
   const res = await send(one, ['A', 'B', 'C '].map((sku) => ({ sku, sellingPrice: 850, reviewed: was }))).expect(200)
-  assert.deepEqual(res.body.results.map((r) => [r.result, r.message]), [['updated', null], ['failed', 'Flipkart refused this change. Price too low.'], ['accepted', 'Checking.']])
+  assert.deepEqual(res.body.results.map((r) => [r.result, r.message]), [['updated', null], ['failed', 'Flipkart refused this change. Price too low.'], ['accepted', 'Checking. Flipkart still shows MRP 1999 and selling price 899.']])
 })
 
 test('a store where Flipkart sets prices by settlement is remembered, and stock still works there', async () => {
@@ -193,6 +193,26 @@ test('a store where Flipkart sets prices by settlement is remembered, and stock 
   assert.deepEqual(await refusedAt(), [true, false], 'a stock change says nothing about prices')
   await send(one, [{ sku: 'B', sellingPrice: 898, reviewed: was }]).expect(200)
   assert.deepEqual(await refusedAt(), [false, false])
+})
+
+test('an accepted change can be checked again later, without sending anything', async () => {
+  const one = await connect(1)
+  answer = (path) => (path.endsWith('/inventory') ? json(200, { A: { status: 'SUCCESS' } }) : undefined)
+  const res = await send(one, [{ sku: 'A', stock: 499, reviewed: was }]).expect(200)
+  assert.deepEqual([res.body.results[0].result, res.body.results[0].message], ['accepted', 'Flipkart still shows stock 7.'])
+  const [{ id }] = (await history()).changes
+  const check = async () => (await agent.post(`/api/flipkart-api/changes/${id}/check`).expect(200)).body
+  Object.assign(stores[1].A.locations[0], { status: 'DISABLED', pending_inventory: 2 })
+  assert.deepEqual(await check(), { result: 'accepted', message: 'Flipkart still shows stock 7. 2 are pending. This stock location is switched off on Flipkart.' })
+  const saved = JSON.stringify(await mongoose.connection.db.collection('flipkartchanges').find().toArray())
+  assert.ok(!saved.includes('still shows'), 'what Flipkart shows is not saved')
+  stores[1].A.locations[0].inventory = 499
+  await allow(one, false).expect(200)
+  assert.deepEqual(await check(), { result: 'updated', message: null })
+  assert.equal((await history()).changes[0].result, 'updated')
+  assert.equal(writes().length, 1)
+  await agent.post('/api/flipkart-api/changes/nope/check').expect(404)
+  await agent.post(`/api/flipkart-api/changes/${new mongoose.Types.ObjectId()}/check`).expect(404)
 })
 
 test('after a lost answer the app reads the value back and never sends it again', async () => {

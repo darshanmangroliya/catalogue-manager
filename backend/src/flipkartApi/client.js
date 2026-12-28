@@ -54,7 +54,7 @@ const CALLS = {
             price: z.object({ mrp: number, selling_price: number, flipkart_selling_price: number }).nullish().catch(null),
             listing_status: text,
             archived_status: text,
-            locations: z.array(z.object({ id: text, inventory: number })).nullish().catch(null),
+            locations: z.array(z.object({ id: text, status: text, inventory: number, pending_inventory: number })).nullish().catch(null),
           }).nullish(),
         )
         .nullish(),

@@ -13,6 +13,8 @@ router.use(requireAuth)
 
 router.param('accountId', (_req, _res, next, id) => (mongoose.isValidObjectId(id) ? next() : next(ApiError.notFound('Seller account not found.'))))
 
+router.param('changeId', (_req, _res, next, id) => (mongoose.isValidObjectId(id) ? next() : next(ApiError.notFound('This change is no longer in the history.'))))
+
 router.get('/connections', flipkartApi.listConnections)
 router.post('/connections/:accountId/test', flipkartApi.test)
 router.post('/connections/:accountId/disconnect', flipkartApi.disconnect)
@@ -24,5 +26,6 @@ router.post('/accounts/:accountId/listings/details', validate({ body: listingDet
 router.post('/accounts/:accountId/changes/review', validate({ body: reviewChangesSchema }), flipkartApi.reviewChanges)
 router.post('/accounts/:accountId/changes', validate({ body: sendChangesSchema }), flipkartApi.sendChanges)
 router.get('/changes', validate({ query: listChangesSchema }), flipkartApi.listChanges)
+router.post('/changes/:changeId/check', flipkartApi.checkChange) // only reads
 
 export default router

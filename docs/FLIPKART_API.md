@@ -52,7 +52,7 @@ reads everything again. A dash means Flipkart sent no value.
 | Result | Meaning |
 | --- | --- |
 | Updated | Flipkart shows the new value |
-| Accepted | Flipkart accepted it but didn't show it yet. Look again in a few minutes |
+| Accepted, not shown yet | Flipkart accepted it but didn't show it yet. After about 15 minutes, open **Change history** and press **Check again** |
 | Skipped | Nothing was sent, for example because the value changed after the review |
 | Not changed | Flipkart refused it. The reason is shown |
 | Check in Seller Hub | No clear answer came, so the change may or may not have arrived. The app never sends it again by itself |
@@ -84,6 +84,7 @@ reads everything again. A dash means Flipkart sent no value.
 | POST | `/api/flipkart-api/accounts/:accountId/changes/review` | Current and new values. Changes nothing |
 | POST | `/api/flipkart-api/accounts/:accountId/changes` | Send reviewed changes. A review can be sent once |
 | GET | `/api/flipkart-api/changes` | Change history of every store |
+| POST | `/api/flipkart-api/changes/:changeId/check` | Look for the new value on Flipkart again. Sends nothing |
 
 ## Cost
 

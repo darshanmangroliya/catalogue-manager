@@ -20,7 +20,7 @@ export function OldAndNew({ field, from, to }) {
 // Result from the server -> Badge colour, and the word shown
 const RESULTS = {
   updated: ['active', 'Updated'],
-  accepted: ['connected', 'Accepted'],
+  accepted: ['archived', 'Accepted, not shown yet'],
   skipped: ['archived', 'Skipped'],
   failed: ['error', 'Not changed'],
   unknown: ['archived', 'Check in Seller Hub'],

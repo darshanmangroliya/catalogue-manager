@@ -66,3 +66,8 @@ export async function sendChanges(req, res) {
 export async function listChanges(req, res) {
   res.json(await changes.listChanges(req.validQuery))
 }
+
+// POST /api/flipkart-api/changes/:changeId/check
+export async function checkChange(req, res) {
+  res.set('Cache-Control', 'no-store').json(await changes.checkChange(req.params.changeId))
+}

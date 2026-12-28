@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import EmptyState from '../components/ui/EmptyState.jsx'
 import Pagination from '../components/ui/Pagination.jsx'
+import Spinner from '../components/ui/Spinner.jsx'
 import SkeletonRows from '../components/ui/SkeletonRows.jsx'
 import { apiError } from '../api/client.js'
 import { formatDateTime } from '../utils/format.js'
@@ -14,6 +15,9 @@ export default function History() {
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
 
+  const [checking, setChecking] = useState(null) // id of the change being checked
+  const [notes, setNotes] = useState({}) // id -> what Flipkart shows now. Not saved.
+
   const load = useCallback(async () => {
     setError(null)
     try {
@@ -23,6 +27,20 @@ export default function History() {
     }
   }, [page])
   useEffect(() => { load() }, [load])
+
+  const check = async (id) => {
+    setChecking(id)
+    let note
+    try {
+      const { result, message } = await flipkartApi.checkChange(id)
+      note = message
+      setData((old) => ({ ...old, changes: old.changes.map((c) => (c.id === id ? { ...c, result } : c)) }))
+    } catch (err) {
+      note = apiError(err).message
+    }
+    setNotes((old) => ({ ...old, [id]: note && `${note} Checked at ${formatDateTime(new Date())}.` }))
+    setChecking(null)
+  }
 
   if (error) {
     return (
@@ -37,7 +55,7 @@ export default function History() {
   }
   return (
     <>
-      <p className="mb-4 text-sm text-slate-500">New values you sent, for every store. Old values are shown only while you review a change, because Flipkart limits saving its data.</p>
+      <p className="mb-4 text-sm text-slate-500">New values you sent, for every store. Old values are shown only while you review a change, because Flipkart limits saving its data. A change can take about 15 minutes to show on Flipkart.</p>
       <div className="card overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[720px]">
@@ -54,7 +72,17 @@ export default function History() {
                   <td className="td tabular-nums">
                     {FIELDS.filter(([f]) => c[f] !== undefined).map(([f, name]) => <p key={f}><span className="text-slate-500">{name}</span> <b className="text-slate-900">{showValue(f, c[f])}</b></p>)}
                   </td>
-                  <td className="td"><ResultBadge result={c.result} /></td>
+                  <td className="td">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <ResultBadge result={c.result} />
+                      {['accepted', 'unknown'].includes(c.result) && (
+                        <button className="btn-secondary" disabled={Boolean(checking)} onClick={() => check(c.id)}>
+                          {checking === c.id && <Spinner className="h-4 w-4" />} Check again
+                        </button>
+                      )}
+                    </div>
+                    {notes[c.id] && <p className="mt-1 max-w-xs text-xs text-slate-500" role="status">{notes[c.id]}</p>}
+                  </td>
                 </tr>
               ))}
             </tbody>
