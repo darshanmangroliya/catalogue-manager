@@ -11,8 +11,9 @@ import Spinner from '../components/ui/Spinner.jsx'
 import { apiError } from '../api/client.js'
 import { formatINR } from '../utils/format.js'
 import { flipkartApi } from './api.js'
+import ChangeDialog from './ChangeDialog.jsx'
 
-const LIMIT = 20 // the most SKUs the details request takes
+const LIMIT = 20 // the most SKUs the details request takes, and the most that can be changed at a time
 const SHOW = [
   { value: '', label: 'Active and inactive' },
   { value: 'ACTIVE', label: 'Active' },
@@ -20,11 +21,16 @@ const SHOW = [
 ]
 const STATUS = { ACTIVE: 'active', INACTIVE: 'inactive', ARCHIVED: 'archived' } // Flipkart's word -> Badge status
 
-function ListingRow({ listing, detail, loading }) {
+function ListingRow({ listing, detail, loading, pick }) {
   const status = STATUS[detail?.status]
   const value = (v) => (loading ? <span className="text-slate-400">…</span> : (v ?? '—'))
   return (
     <tr className="border-t border-slate-100 hover:bg-slate-50">
+      {pick && (
+        <td className="td w-10">
+          <input type="checkbox" aria-label={`Choose ${listing.sku}`} {...pick} />
+        </td>
+      )}
       <td className="td">
         <p className="font-medium break-all text-slate-900">{listing.sku}</p>
         {detail?.title && <p className="mt-0.5 max-w-md text-xs text-slate-500">{detail.title}</p>}
@@ -42,7 +48,7 @@ function ListingRow({ listing, detail, loading }) {
 
 // One account and one status filter. The parent gives it a new key when either changes, so listings of two accounts
 // are never on the page together.
-function ListingsTable({ account, status }) {
+function ListingsTable({ account, status, reload }) {
   const [listings, setListings] = useState(null)
   const [nextPageId, setNextPageId] = useState(null)
   const [details, setDetails] = useState({}) // sku -> detail, or null when Flipkart has none
@@ -51,6 +57,8 @@ function ListingsTable({ account, status }) {
   const [text, setText] = useState('')
   const [q, setQ] = useState('')
   const [page, setPage] = useState(1)
+  const [picked, setPicked] = useState([]) // SKUs to change
+  const [changing, setChanging] = useState(null) // the listings in the dialog
   const run = useRef(0) // answers to an older refresh are dropped
 
   const load = useCallback(async (pageId = null) => {
@@ -60,6 +68,7 @@ function ListingsTable({ account, status }) {
     if (!pageId) {
       setListings(null)
       setDetails({})
+      setPicked([])
       setPage(1)
     }
     try {
@@ -116,10 +125,29 @@ function ListingsTable({ account, status }) {
           <button className="btn-secondary" onClick={error.retry}>Try again</button>
         </div>
       )}
+      {changing && (
+        <ChangeDialog
+          account={account}
+          rows={changing}
+          onClose={() => setChanging(null)}
+          onDone={() => {
+            setChanging(null)
+            setPicked([])
+            reload() // whether Flipkart takes prices for this store may be known now
+            setDetails({}) // read again, so the table shows what Flipkart has now
+          }}
+        />
+      )}
       <div className="card overflow-hidden">
         <div className="flex flex-wrap items-center gap-3 border-b border-slate-200 p-4">
           <SearchInput value={text} onChange={setText} placeholder="Search SKU or FSN" className="w-full sm:w-72" />
-          <button className="btn-secondary ml-auto" onClick={() => load()} disabled={busy}>
+          {account.changesAllowed && (
+            <span className="ml-auto flex flex-wrap items-center gap-3 text-sm text-slate-600">
+              {picked.length ? `${picked.length} chosen (up to ${LIMIT})` : 'Tick the listings to change'}
+              <button className="btn-primary" disabled={!picked.length} onClick={() => setChanging(picked.map((sku) => details[sku]))}>Change price and stock</button>
+            </span>
+          )}
+          <button className={`btn-secondary ${account.changesAllowed ? '' : 'ml-auto'}`} onClick={() => load()} disabled={busy}>
             {busy ? <Spinner className="h-4 w-4" /> : <RefreshCw className="h-4 w-4" />} Refresh
           </button>
         </div>
@@ -133,6 +161,7 @@ function ListingsTable({ account, status }) {
             <table className="w-full min-w-[760px]">
               <thead className="bg-slate-50">
                 <tr>
+                  {account.changesAllowed && <th className="th"><span className="sr-only">Choose</span></th>}
                   <th className="th">Seller SKU</th>
                   <th className="th">FSN</th>
                   <th className="th text-right">MRP</th>
@@ -142,8 +171,20 @@ function ListingsTable({ account, status }) {
                 </tr>
               </thead>
               <tbody>
-                {!listings && !error && <SkeletonRows rows={8} cols={6} />}
-                {rows.map((l) => <ListingRow key={l.listingId || l.sku} listing={l} detail={details[l.sku]} loading={!(l.sku in details) && !error} />)}
+                {!listings && !error && <SkeletonRows rows={8} cols={account.changesAllowed ? 7 : 6} />}
+                {rows.map((l) => (
+                  <ListingRow
+                    key={l.listingId || l.sku}
+                    listing={l}
+                    detail={details[l.sku]}
+                    loading={!(l.sku in details) && !error}
+                    pick={account.changesAllowed && {
+                      checked: picked.includes(l.sku),
+                      disabled: !details[l.sku] || details[l.sku].status === 'ARCHIVED' || (picked.length >= LIMIT && !picked.includes(l.sku)),
+                      onChange: (e) => setPicked((old) => (e.target.checked ? [...old, l.sku] : old.filter((sku) => sku !== l.sku))),
+                    }}
+                  />
+                ))}
               </tbody>
             </table>
           </div>
@@ -164,7 +205,7 @@ function ListingsTable({ account, status }) {
   )
 }
 
-export default function Listings({ connections }) {
+export default function Listings({ connections, reload }) {
   const [params, setParams] = useSearchParams()
   const [status, setStatus] = useState('')
   const connected = connections.filter((c) => c.status === 'connected' && c.active)
@@ -189,8 +230,11 @@ export default function Listings({ connections }) {
           <Select inputId="fk-status" value={status} onChange={setStatus} options={SHOW} />
         </div>
       </div>
-      <p className="mb-4 text-sm text-slate-500">Read live from Flipkart for <b className="text-slate-700">{account.label}</b>. Nothing is saved, and nothing changes on Flipkart.</p>
-      <ListingsTable key={`${account.accountId} ${status}`} account={account} status={status} />
+      <p className="mb-4 text-sm text-slate-500">Read live from Flipkart for <b className="text-slate-700">{account.label}</b>. No listing is saved. {account.changesAllowed
+          ? 'Nothing changes on Flipkart until you review and confirm it.'
+          : <>This page only reads. To change prices and stock, allow it in <Link className="font-medium text-indigo-700 hover:underline" to="/flipkart-api/connections">Connections</Link>.</>}
+      </p>
+      <ListingsTable key={`${account.accountId} ${status}`} account={account} status={status} reload={reload} />
     </>
   )
 }

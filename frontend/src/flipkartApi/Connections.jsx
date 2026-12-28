@@ -4,6 +4,7 @@ import { useApp } from '../context/AppContext.jsx'
 import { useToast } from '../context/ToastContext.jsx'
 import ConfirmDialog from '../components/ui/ConfirmDialog.jsx'
 import Spinner from '../components/ui/Spinner.jsx'
+import Toggle from '../components/ui/Toggle.jsx'
 import { apiError } from '../api/client.js'
 import { formatDate, formatDateTime } from '../utils/format.js'
 import { flipkartApi } from './api.js'
@@ -135,6 +136,16 @@ function ConnectionCard({ connection: c, reload }) {
             </>
           )}
         </dl>
+      )}
+
+      {c.active && c.status === 'connected' && (
+        <div className="mt-4 flex items-center justify-between gap-4 rounded-lg border border-slate-200 p-4" role="group" aria-label={`Price and stock changes for ${c.label}`}>
+          <div>
+            <p className="text-sm font-medium text-slate-900">Allow price and stock changes</p>
+            <p className="text-xs text-slate-500">{c.changesAllowed ? `On. You can change ${c.label}'s listings from this app.` : 'Off. This app can only read this store.'}</p>
+          </div>
+          <Toggle checked={c.changesAllowed} disabled={busy} onChange={(allowed) => run(() => flipkartApi.allowChanges(c.accountId, allowed))} />
+        </div>
       )}
 
       {c.active && (editing || !c.keysSaved) && <KeysForm connection={c} busy={busy} onSave={save} onCancel={c.keysSaved ? () => setEditing(false) : null} />}

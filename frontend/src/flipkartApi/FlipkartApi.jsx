@@ -9,10 +9,12 @@ import { flipkartApi } from './api.js'
 import Overview from './Overview.jsx'
 import Connections from './Connections.jsx'
 import Listings from './Listings.jsx'
+import History from './History.jsx'
 
 const TABS = [
   { to: '/flipkart-api', label: 'Dashboard', end: true },
   { to: '/flipkart-api/listings', label: 'Listings' },
+  { to: '/flipkart-api/history', label: 'Change history' },
   { to: '/flipkart-api/connections', label: 'Connections' },
 ]
 
@@ -53,7 +55,8 @@ export default function FlipkartApi() {
     body = (
       <Routes>
         <Route index element={<Overview {...data} />} />
-        <Route path="listings" element={<Listings {...data} />} />
+        <Route path="listings" element={<Listings {...data} reload={load} />} />
+        <Route path="history" element={<History />} />
         <Route path="connections" element={<Connections {...data} reload={load} />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
@@ -63,7 +66,7 @@ export default function FlipkartApi() {
   return (
     <>
       <PageHeader title="Flipkart API" subtitle="Connect your Flipkart stores directly. Your Excel files and uploads work as before." />
-      <nav className="mb-6 flex gap-1 overflow-x-auto border-b border-slate-200" aria-label="Flipkart API">
+      <nav className="mb-6 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-slate-200" aria-label="Flipkart API">
         {TABS.map((t) => (
           <NavLink
             key={t.to}
