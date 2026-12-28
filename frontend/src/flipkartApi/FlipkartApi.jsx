@@ -69,7 +69,7 @@ export default function FlipkartApi() {
             key={t.to}
             to={t.to}
             end={t.end}
-            className={({ isActive }) => `-mb-px border-b-2 px-4 py-2.5 text-sm font-semibold whitespace-nowrap ${isActive ? 'border-indigo-600 text-indigo-700' : 'border-transparent text-slate-500 hover:text-slate-800'}`}
+            className={({ isActive }) => `-mb-px border-b-2 px-3 py-2.5 text-sm font-semibold whitespace-nowrap ${isActive ? 'border-indigo-600 text-indigo-700' : 'border-transparent text-slate-500 hover:text-slate-700'}`}
           >
             {t.label}
           </NavLink>

@@ -181,7 +181,7 @@ export default function Products() {
                       <p>{dash(p.fabric)}</p>
                       {p.colour && (
                         <p className="flex items-center gap-1.5 text-xs text-slate-500">
-                          <span className="h-3 w-3 rounded-full ring-1 ring-black/10" style={{ background: p.colourHex || '#d5d7da' }} /> {p.colour}
+                          <span className="h-3 w-3 rounded-full ring-1 ring-black/10" style={{ background: p.colourHex || 'var(--color-slate-300)' }} /> {p.colour}
                         </p>
                       )}
                     </td>

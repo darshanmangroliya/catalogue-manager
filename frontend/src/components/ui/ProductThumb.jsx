@@ -2,7 +2,7 @@
 export default function ProductThumb({ product, size = 'md', src }) {
   const dims = { sm: 'h-9 w-9', md: 'h-12 w-12', lg: 'h-24 w-24', xl: 'h-40 w-full' }[size]
   if (src) return <img src={src} alt="" className={`${dims} rounded-lg object-cover`} />
-  const hex = product?.hex || '#a4a7ae'
+  const hex = product?.hex || 'var(--color-slate-400)'
   return (
     <div
       className={`${dims} shrink-0 overflow-hidden rounded-lg ring-1 ring-black/5`}

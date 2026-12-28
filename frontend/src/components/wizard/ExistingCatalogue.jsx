@@ -43,7 +43,7 @@ export function ExistingCataloguePicker({ marketplace, account, batches, value, 
               const on = value === b.id
               return (
                 <button key={b.id} type="button" role="radio" aria-checked={on} onClick={() => onChange(on ? '' : b.id)}
-                  className={`flex w-full items-start gap-3 rounded-lg border p-3 text-left transition-colors ${on ? 'border-indigo-600 bg-indigo-50/40 shadow-[0_0_0_1px_var(--color-indigo-600)]' : 'border-slate-200 bg-white hover:border-slate-300'}`}>
+                  className={`flex w-full items-start gap-3 rounded-lg border p-3 text-left transition-colors ${on ? 'border-indigo-600 bg-indigo-50/40 ring-1 ring-indigo-600' : 'border-slate-200 bg-white hover:border-slate-300'}`}>
                   <span aria-hidden="true" className={`mt-0.5 flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-full border-2 ${on ? 'border-indigo-600' : 'border-slate-300'}`}>
                     {on && <span className="h-2 w-2 rounded-full bg-indigo-600" />}
                   </span>
