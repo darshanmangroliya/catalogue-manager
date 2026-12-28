@@ -10,13 +10,23 @@ import AccountCatalogue from '../src/models/AccountCatalogue.js'
 
 const XLSX = createRequire(import.meta.url)('xlsx')
 
-// Made-up sheets. Replace the column names with those of a real Supplier Panel sheet once one is available.
+// Made-up listings. A sheet with a SKU and a status column:
 const HEADER = ['Catalog ID', 'Catalog Name', 'Product ID', 'SKU ID', 'Status', 'Stock']
 const ROWS = [
   [900001, 'Dot Saree', 111, 'DOT - BLUE 001', 'Active', 50],
   [900001, 'Dot Saree', 112, 'DOT - RED 001', 'PAUSED', 0],
   [900001, 'Dot Saree', 113, 'DOT - PINK 001', 'Blocked', 5],
   [900002, 'Morlo Saree', 114, 'MORLO - BLUE 001', 'Activation Pending', 5],
+]
+// The columns of the real Bulk Stock Update sheet (December 2026).
+const STOCK_SHEET = [
+  ['SERIAL NO', 'CATALOG NAME', 'CATALOG ID', 'PRODUCT NAME', 'PRODUCT ID', 'STYLE ID', 'VARIATION ID', 'VARIATION', 'STOCK', 'SYSTEM STOCK COUNT', 'YOUR STOCK COUNT'],
+  ['Row identifier', 'Catalog name', 'Catalog id', 'Product name', 'Product id', 'Product ID/Style ID', 'Variation id', 'Variation', 'Stock type (IN_STOCK / OUT_OF_STOCK / ALL)', 'Current system stock count', 'Edit this (keep empty if no change in stock)'],
+  ['1', 'Asha Sarees', '900001', 'Blue Dot Saree', '111', 'DOT - BLUE 001', '167', 'Free Size', 'ALL', '500', ''],
+  ['2', 'Asha Sarees', '900001', 'Red Dot Saree', '112', 'DOT - RED 001', '167', 'Free Size', 'ALL', '0', ''],
+  ['3', 'Asha Blouses', '900002', 'Pink Blouse', '113', 'BLOUSE PINK', '51', '28', 'ALL', '0', ''],
+  ['4', 'Asha Blouses', '900002', 'Pink Blouse', '113', 'BLOUSE PINK', '52', '30', 'ALL', '7', ''],
+  ['5', 'Old Sarees', '900003', 'Blue Dot Saree old', '114', 'DOT - BLUE 001', '167', 'Free Size', 'ALL', '9', ''],
 ]
 const excel = (sheets, bookType = 'xlsx') => {
   const wb = XLSX.utils.book_new()
@@ -76,6 +86,26 @@ test('Meesho import: an Excel sheet with a title row, a shared Catalog ID and re
   assert.equal((await bySku(ms)).get('DOT - RED 001').panelStatus, 'Active')
 })
 
+test('Meesho import: the Bulk Stock Update sheet, by Style ID, one listing per product', async () => {
+  const ms = await addAccount('Meesho')
+  await AccountCatalogue.create({ account: ms.id, marketplace: 'Meesho', sellerSku: 'DOT - RED 001', status: 'Processing', source: 'app' })
+  const file = excel({ 'Inventory-Update-Data-Fill This': STOCK_SHEET })
+  const res = (await importFile(ms, file)).body
+  assert.deepEqual([res.total, res.new, res.updated, res.errors, res.reconciled, res.joinedRows, res.statusFromStock], [4, 2, 1, 1, 1, 1, true])
+  assert.match(res.rows[3].error, /Same SKU as row 3, but another listing on Meesho/)
+  assert.deepEqual(
+    [...(await bySku(ms)).values()].map((l) => [l.sellerSku, l.title, l.listingId, l.marketplaceProductId, l.status, l.panelStatus]).sort(),
+    [
+      ['BLOUSE PINK', 'Pink Blouse', '900002', '113', 'Uploaded', 'In stock'],
+      ['DOT - BLUE 001', 'Blue Dot Saree', '900001', '111', 'Uploaded', 'In stock'],
+      ['DOT - RED 001', 'Red Dot Saree', '900001', '112', 'Uploaded', 'Out of stock'],
+    ],
+  )
+  // The same sheet saved as CSV gives the same result.
+  const csv = await importFile(ms, Buffer.from(STOCK_SHEET.map((r) => r.join(',')).join('\n')), { name: 'stock.csv' })
+  assert.deepEqual([csv.body.unchanged, csv.body.errors], [3, 1])
+})
+
 test('Meesho import: old .xls and CSV files work too', async () => {
   const ms = await addAccount('Meesho')
   assert.equal((await importFile(ms, excel({ Inventory: [HEADER, ...ROWS] }, 'biff8'), { name: 'inventory.xls' })).body.new, 4)
@@ -102,9 +132,9 @@ test('Meesho import: warns when the Catalog IDs belong to the other store, not w
 
 test('Meesho import: files that are not a listings sheet are refused with a clear reason', async () => {
   const ms = await addAccount('Meesho')
-  const noSku = await importFile(ms, excel({ Inventory: [['Catalog ID', 'Style ID'], [1, 'A']] }))
+  const noSku = await importFile(ms, excel({ Inventory: [['Catalog ID', 'Price'], [1, 5]] }))
   assert.equal(noSku.status, 400)
-  assert.match(noSku.body.error.message, /No "SKU ID" column.*Catalog ID, Style ID/)
+  assert.match(noSku.body.error.message, /No "SKU ID" or "Style ID" column.*Catalog ID, Price/)
   const template = await importFile(ms, await meeshoTemplate())
   assert.equal(template.status, 400)
   assert.match(template.body.error.message, /uploading new catalogues/)

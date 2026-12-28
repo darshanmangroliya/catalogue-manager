@@ -24,6 +24,7 @@ const tones = {
   // Meesho's own listing statuses (Existing Listings)
   Active: 'bg-green-50 text-green-700 ring-green-200',
   Inactive: 'bg-slate-100 text-slate-600 ring-slate-200',
+  'In stock': 'bg-green-50 text-green-700 ring-green-200',
   'Low stock': 'bg-amber-50 text-amber-800 ring-amber-200',
   'Out of stock': 'bg-amber-50 text-amber-800 ring-amber-200',
   'Activation pending': 'bg-yellow-50 text-yellow-800 ring-yellow-200',

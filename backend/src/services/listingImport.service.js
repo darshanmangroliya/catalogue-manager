@@ -5,7 +5,7 @@ import AccountCatalogue from '../models/AccountCatalogue.js'
 import ApiError from '../utils/ApiError.js'
 import { norm } from './bulkCreate.service.js'
 import { skuKey } from './duplicate.service.js'
-import { meeshoStatus, readMeeshoSheet } from '../meesho/listingSheet.js'
+import { fitMeeshoColumns, isMeeshoHelpRow, joinSizes, meeshoStatus, readMeeshoSheet } from '../meesho/listingSheet.js'
 
 // Import of a seller account's EXISTING listings from a CSV (or, for Meesho, an Excel sheet), so duplicate detection knows what is already in
 // each account without any marketplace API. Export the listings from the seller panel (Flipkart: Listings →
@@ -55,7 +55,7 @@ export function isColumnHelpRow(r) {
   )
 }
 
-export function parseListingsCsv(buffer) {
+export function parseListingsCsv(buffer, marketplace = 'Flipkart') {
   let records
   try {
     records = parse(buffer, { bom: true, skip_empty_lines: true, relax_column_count: true, trim: true })
@@ -67,24 +67,26 @@ export function parseListingsCsv(buffer) {
     throw ApiError.badRequest(`Too many rows (${records.length - 1}). Import at most ${MAX_LISTING_ROWS} listings per file.`)
   }
   const [header, ...rows] = records
-  return readListingRows(header, rows.map((cells, i) => ({ rowNumber: i + 2, cells })))
+  return readListingRows(header, rows.map((cells, i) => ({ rowNumber: i + 2, cells })), marketplace)
 }
 
 const isExcel = (buffer) => buffer.subarray(0, 2).toString('latin1') === 'PK' || buffer.subarray(0, 4).toString('hex') === 'd0cf11e0'
 
 /** Rows of an account's listings file: CSV for both marketplaces, and Excel for Meesho. */
 export async function parseListingsFile(buffer, marketplace) {
-  if (!isExcel(buffer)) return parseListingsCsv(buffer)
+  if (!isExcel(buffer)) return parseListingsCsv(buffer, marketplace)
   if (marketplace !== 'Meesho') throw ApiError.badRequest('Choose a .csv file. In Excel use File → Save As → "CSV UTF-8 (Comma delimited)".')
   const { header, rows, sheet, otherSheets } = await readMeeshoSheet(buffer, (h) => lookup.get(norm(h)) === 'sellerSku')
   if (!rows.length) throw ApiError.badRequest('The Excel file has no listing rows under the header row.')
   if (rows.length > MAX_LISTING_ROWS) throw ApiError.badRequest(`Too many rows (${rows.length}). Import at most ${MAX_LISTING_ROWS} listings per file.`)
-  return { ...readListingRows(header, rows), sheet, otherSheets }
+  return { ...readListingRows(header, rows, marketplace), sheet, otherSheets }
 }
 
 // rows: [{ rowNumber, cells }] under the header row.
-function readListingRows(header, rows) {
+function readListingRows(header, rows, marketplace) {
+  const isMeesho = marketplace === 'Meesho'
   const columns = header.map((h) => ({ header: h, field: lookup.get(norm(h)) || null }))
+  if (isMeesho) fitMeeshoColumns(columns)
   // Only the first column for each field counts (seller panels sometimes repeat a column).
   const seen = new Set()
   for (const c of columns) {
@@ -105,8 +107,13 @@ function readListingRows(header, rows) {
       r.empty = cells.every((c) => String(c).trim() === '')
       return r
     })
-    .filter((r, i) => !r.empty && !(i < 2 && isColumnHelpRow(r)))
-  return { rows: parsed, ignoredColumns }
+    .filter((r, i) => !r.empty && !(i < 2 && (isColumnHelpRow(r) || (isMeesho && isMeeshoHelpRow(r)))))
+  if (!isMeesho) return { rows: parsed, ignoredColumns }
+  const joined = joinSizes(parsed)
+  // Without a status column, the stock is the only thing the file says about a listing's state.
+  const statusFromStock = !seen.has('status') && seen.has('stock')
+  if (statusFromStock) for (const r of joined) if (r.stock !== null) r.panelStatus = r.stock > 0 ? 'In stock' : 'Out of stock'
+  return { rows: joined, ignoredColumns, joinedRows: parsed.length - joined.length, statusFromStock }
 }
 
 const LIMITS = { sellerSku: 100, listingId: 100, marketplaceProductId: 100, title: 300 }
@@ -137,7 +144,7 @@ export async function importListings(buffer, account, { dryRun = false } = {}) {
 
 async function doImport(buffer, account, dryRun) {
   const isMeesho = account.marketplace === 'Meesho'
-  const { rows, ignoredColumns, sheet = null, otherSheets = [] } = await parseListingsFile(buffer, account.marketplace)
+  const { rows, ignoredColumns, sheet = null, otherSheets = [], joinedRows = 0, statusFromStock = false } = await parseListingsFile(buffer, account.marketplace)
   const now = new Date()
 
   const existing = await AccountCatalogue.find({ account: account._id })
@@ -176,7 +183,9 @@ async function doImport(buffer, account, dryRun) {
     }
     const k = skuKey(r.sellerSku)
     if (seenSku.has(k)) {
-      out.error = `Same seller SKU as row ${seenSku.get(k)} in this file`
+      out.error = isMeesho
+        ? `Same SKU as row ${seenSku.get(k)}, but another listing on Meesho. Only the first is saved`
+        : `Same seller SKU as row ${seenSku.get(k)} in this file`
       continue
     }
     seenSku.set(k, r.rowNumber)
@@ -216,7 +225,8 @@ async function doImport(buffer, account, dryRun) {
     if (r.listingId) fields[isMeesho ? 'catalogId' : 'listingId'] = r.listingId
     if (r.marketplaceProductId) fields.marketplaceProductId = r.marketplaceProductId
     if (r.title) fields.title = r.title
-    if (isMeesho && r.status) fields.panelStatus = out.panelStatus = meeshoStatus(r.status)
+    const panelStatus = isMeesho ? r.panelStatus || meeshoStatus(r.status) : null
+    if (panelStatus) fields.panelStatus = out.panelStatus = panelStatus
 
     if (!rec) {
       out.action = 'new'
@@ -311,6 +321,8 @@ async function doImport(buffer, account, dryRun) {
     ignoredColumns,
     sheet,
     otherSheets,
+    joinedRows,
+    statusFromStock,
     otherStore,
     rows: results,
   }

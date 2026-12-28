@@ -328,6 +328,7 @@ No export file? Press **Download template** in the import window, fill in Seller
 | Account | The seller account it belongs to (chosen before import). The marketplace follows from the account. |
 | Seller SKU | Your SKU in that account. This is what the duplicate check matches. |
 | Listing ID | Flipkart Listing ID, or Meesho Catalog ID. Several sarees of one Meesho catalogue share its Catalog ID. |
+| SKU on Meesho | The sheet's Style ID, which is the same as the SKU in every file this app makes. |
 | FSN / Product ID | Flipkart FSN, or Meesho Product ID. |
 | Title | Product title from the file. |
 | Status | See 5.3. |
@@ -349,7 +350,7 @@ The app keeps six statuses. On import, the marketplace's own words are translate
 | (set by hand) Failed | Failed | No, unless it has a listing ID |
 | (set by hand) Duplicate | Duplicate | Yes |
 
-Inactive, paused and blocked listings still exist in the account, so they count as live and still block a new copy. For Meesho, the page shows the panel's own status (*Active*, *Paused*, *Blocked*, *Out of stock* and so on) from the last import. For Flipkart, showing them separately is **Planned**.
+Inactive, paused and blocked listings still exist in the account, so they count as live and still block a new copy. For Meesho, the page shows what the file says. The Bulk Stock Update sheet has no status column, so its listings show as *In stock* or *Out of stock* (all sizes together). It doesn't say which are paused or blocked; check those in the Supplier Panel. For Flipkart, showing them separately is **Planned**.
 
 ### 5.4 Connect listings to catalogues
 

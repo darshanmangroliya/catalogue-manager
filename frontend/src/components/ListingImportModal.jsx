@@ -80,7 +80,7 @@ export default function ListingImportModal({ open, account, onClose, onImported 
           <p className="font-medium text-slate-800">{isMeesho ? '2. Leave the file as it is' : '2. Save as CSV'}</p>
           <p className="mt-0.5 text-xs text-slate-500">
             {isMeesho ? (
-              <>Excel (.xlsx, .xls) and CSV both work. Needs an <b>SKU ID</b> column. Catalog ID, product ID, name and status are used when present. Up to 5,000 rows.</>
+              <>Excel (.xlsx, .xls) and CSV both work. The Style ID is used as the SKU when there is no SKU ID column. Prices and stock numbers are not saved. Up to 5,000 rows.</>
             ) : (
               <>Needs a <b>Seller SKU</b> column. Listing ID, FSN / product ID, title and status are used when present. Excel: File → Save As → <b>CSV UTF-8</b>. Up to 5,000 rows.</>
             )}
@@ -117,6 +117,14 @@ export default function ListingImportModal({ open, account, onClose, onImported 
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
               {preview.otherStore.count} Catalog ID{preview.otherStore.count === 1 ? '' : 's'} in this file already belong{preview.otherStore.count === 1 ? 's' : ''} to {preview.otherStore.label}. Check that you downloaded it from {account.label} before importing.
             </p>
+          )}
+          {preview.statusFromStock && (
+            <p className="mb-2 flex items-start gap-1.5 text-xs text-slate-500">
+              <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" /> This sheet doesn't say which listings are paused or blocked, only what is in stock. Paused listings can show as Out of stock.
+            </p>
+          )}
+          {preview.joinedRows > 0 && (
+            <p className="mb-2 flex items-center gap-1.5 text-xs text-slate-500"><Info className="h-3.5 w-3.5" /> {preview.joinedRows} extra size rows were joined with their product.</p>
           )}
           {preview.otherSheets?.length > 0 && (
             <p className="mb-2 flex items-start gap-1.5 text-xs text-amber-700">

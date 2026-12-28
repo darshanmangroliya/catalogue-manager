@@ -15,7 +15,7 @@ const preview = (patch = {}) => ({
 describe('Existing Listings', () => {
   test('a Meesho Excel sheet is previewed with its status, and the other store is named', async () => {
     const meesho = account({ marketplace: 'Meesho', storeName: 'Luxaro' })
-    listingsApi.importCsv.mockResolvedValue(preview({ otherStore: { label: 'Trendsphere', count: 1 }, otherSheets: ['Paused items'] }))
+    listingsApi.importCsv.mockResolvedValue(preview({ otherStore: { label: 'Trendsphere', count: 1 }, otherSheets: ['Paused items'], statusFromStock: true, joinedRows: 3 }))
     await renderApp('/listings', { accounts: [meesho] })
     const user = userEvent.setup()
     await user.click((await screen.findAllByRole('button', { name: 'Import file' }))[0])
@@ -28,6 +28,8 @@ describe('Existing Listings', () => {
     await waitFor(() => expect(listingsApi.importCsv).toHaveBeenCalledWith(meesho.id, file, true))
     expect(await dialog.findByText('Paused')).toBeInTheDocument()
     expect(dialog.getByText(/already belongs to Trendsphere/)).toBeInTheDocument()
+    expect(dialog.getByText(/doesn't say which listings are paused or blocked/)).toBeInTheDocument()
+    expect(dialog.getByText(/3 extra size rows/)).toBeInTheDocument()
     expect(dialog.getByText(/Not read: Paused items/)).toBeInTheDocument()
   })
 
