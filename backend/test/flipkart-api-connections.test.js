@@ -253,3 +253,39 @@ test('a deleted seller account leaves nothing behind, and the account record its
   assert.deepEqual(await list(), [])
   assert.equal(await Connection().countDocuments(), 0)
 })
+
+test('an unexpected answer says what came back, without keys, tokens or listing values', async () => {
+  const one = await addAccount(1)
+  await saveKeys(one, 'app-one-1', 'secret-one')
+  const reading = (status, body) => (url) => (url.includes('product/search') ? json(status, body) : undefined)
+  for (const [reply, expected] of [
+    [reading(400, { errors: [{ severity: 'ERROR', code: 'BAD_INPUT', description: 'No access for app-one-1 token-of-app-one-1', path: 'x' }] }),
+      /reading listings; status 400; .*fields \{errors list of 1: \{severity, code, description, path\}\}; Flipkart says: BAD_INPUT, No access for .*\[hidden\]/],
+    [reading(404, '<html>secret-one</html>'), /reading listings; status 404; .*not JSON/],
+    [reading(200, { response: { items: [{ sku: 'MY-SKU' }] } }), /status 200; .*fields \{response \{items list of 1: \{sku\}\}\}/],
+    [reading(200, { totalListingsCount: 'MY-SKU' }), /fields \{totalListingsCount\}; totalListingsCount: Expected number/],
+    [(url) => (url.includes('/oauth/') ? json(200, { access_token: 'token-of-app-one-1', 'secret-one': 1 }) : undefined), /sign-in; status 200; .*fields \{access_token, \[hidden\]\}/],
+    [(url) => (url.includes('/oauth/') ? json(404, { error: 'x', error_description: 'secret-one' }) : undefined), /sign-in; status 404; .*x, \[hidden\]/],
+  ]) {
+    answer = reply
+    const res = await testKeys(one).expect(200)
+    assert.equal(res.body.connection.status, 'error')
+    assert.match(res.body.connection.message, expected)
+    for (const secret of ['secret-one', 'app-one-1', 'token-of-', 'MY-SKU']) assert.ok(!res.text.includes(secret), secret)
+  }
+})
+
+test('empty or missing fields in the listings answer do not fail the test', async () => {
+  const one = await addAccount(1)
+  await saveKeys(one, 'app-one-1', 'secret-one')
+  for (const [body, sellerId] of [
+    [{ totalListingsCount: 0 }, null],
+    [{ listingData: [] }, null],
+    [{ totalListingsCount: null, listingData: [null, { sellerId: null }] }, null],
+    [{ totalListingsCount: 1, listingData: [{ sellerId: 123 }] }, '123'],
+  ]) {
+    answer = (url) => (url.includes('product/search') ? json(200, body) : undefined)
+    const { connection } = (await testKeys(one).expect(200)).body
+    assert.deepEqual([connection.status, connection.flipkartSellerId], ['connected', sellerId])
+  }
+})

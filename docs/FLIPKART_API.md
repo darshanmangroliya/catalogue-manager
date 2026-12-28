@@ -23,6 +23,7 @@ Never send the keys to anyone. Flipkart can deactivate a seller account whose ke
 | Flipkart accepted the keys but does not let them read listings | Check the application in Developer Access |
 | ... has the same Application ID | Each store needs its own application |
 | These keys belong to the store already connected as ... | You were signed in to the other store. Create the keys in this store's dashboard |
+| Flipkart gave an answer the app does not understand. Details: ... | Send the whole message to the developer. The details never contain keys or tokens |
 | The connection has expired | Press **Test connection** |
 | The saved keys can't be read on this computer | `CREDENTIALS_KEY` in `backend/.env` differs from the computer that saved them. Enter the keys again |
 

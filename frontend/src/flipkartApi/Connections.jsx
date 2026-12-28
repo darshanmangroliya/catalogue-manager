@@ -122,7 +122,7 @@ function ConnectionCard({ connection: c, reload }) {
       </div>
 
       {!c.active && <p className="mt-3 text-sm text-amber-800">This account is switched off. Turn it on in Seller Accounts to connect it.</p>}
-      {c.message && <p className="mt-3 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{c.message}</p>}
+      {c.message && <p className="mt-3 rounded-md bg-red-50 px-3 py-2 text-sm break-words text-red-700">{c.message}</p>}
 
       {c.keysSaved && (
         <dl className="mt-4 grid grid-cols-2 gap-4 text-sm">

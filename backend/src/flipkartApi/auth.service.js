@@ -48,18 +48,20 @@ async function accountWithSameKeys(account, clientId) {
 
 async function requestToken(account, keys) {
   const basic = Buffer.from(`${keys.clientId}:${keys.clientSecret}`).toString('base64')
-  const t = await callFlipkart('token', { accountId: account._id, authorization: `Basic ${basic}` })
+  const t = await callFlipkart('token', { accountId: account._id, authorization: `Basic ${basic}`, secrets: [keys.clientId, keys.clientSecret] })
   return { accessToken: t.access_token, expiresAt: new Date(Date.now() + t.expires_in * 1000) }
 }
 
 // The seller Flipkart says the token belongs to, or null when the account has no active listings to tell from.
-async function readSellerId(account, token) {
+async function readSellerId(account, keys, token) {
   const r = await callFlipkart('productSearch', {
     accountId: account._id,
     authorization: `Bearer ${token.accessToken}`,
     body: { batchNo: 0, internalState: 'ACTIVE' },
+    secrets: [keys.clientId, keys.clientSecret],
   })
-  return r.listingData?.find((l) => l.sellerId)?.sellerId || null
+  const sellerId = r.listingData?.find((l) => l?.sellerId)?.sellerId
+  return sellerId ? String(sellerId) : null
 }
 
 // True while the account still has the keys a test started with (they can be replaced while Flipkart answers).
@@ -121,7 +123,7 @@ export async function testConnection(accountId) {
   let sellerId
   try {
     token = await requestToken(account, keys)
-    sellerId = await readSellerId(account, token)
+    sellerId = await readSellerId(account, keys, token)
   } catch (err) {
     if (!(err instanceof FlipkartError)) throw err
     // No internet or a Flipkart outage says nothing about the keys: a working connection stays as it was.
