@@ -76,7 +76,7 @@ async function keysUnchanged(account) {
   return same(now?.credentialsHint?.updatedAt, account.credentialsHint?.updatedAt)
 }
 
-const cleared = { tokenEncrypted: null, tokenExpiresAt: null, listingCount: null, moreListings: false, listingMarks: [] }
+const cleared = { tokenEncrypted: null, tokenExpiresAt: null, listingCount: null, moreListings: false, listingMarks: [], changesAllowed: false }
 
 async function saveFailure(account, message) {
   await FlipkartConnection.updateOne(
@@ -86,6 +86,8 @@ async function saveFailure(account, message) {
 }
 
 async function saveConnected(account, token, store) {
+  // New keys can open another store, so changes must be allowed again.
+  await FlipkartConnection.updateOne({ account: account._id, keysSavedAt: { $ne: account.credentialsHint.updatedAt } }, { $set: { changesAllowed: false } })
   const set = {
     status: 'connected',
     message: null,
@@ -163,6 +165,21 @@ export async function connectedAccount(accountId) {
   return { accountId: account._id, authorization: `Bearer ${accessToken}`, secrets: [keys.clientId, keys.clientSecret] }
 }
 
+/** The same for a call that changes listings. Refuses an account where changes are not allowed. */
+export async function changingAccount(accountId) {
+  const access = await connectedAccount(accountId)
+  if (!(await FlipkartConnection.exists({ account: access.accountId, changesAllowed: true }))) {
+    throw ApiError.badRequest('Price and stock changes are off for this store. Allow them in Connections first.')
+  }
+  return access
+}
+
+/** Allows or stops price and stock changes for one account. */
+export async function allowChanges(accountId, allowed) {
+  const { accountId: account } = allowed ? await connectedAccount(accountId) : { accountId: (await flipkartAccount(accountId, { active: false }))._id }
+  await FlipkartConnection.updateOne({ account }, { $set: { changesAllowed: allowed } })
+}
+
 /** Forgets the token. The saved keys stay on the seller account until they are removed. */
 export async function disconnect(accountId) {
   const account = await flipkartAccount(accountId, { active: false })
@@ -191,6 +208,7 @@ export function publicConnection(account, connection, requests) {
     moreListings: current ? connection.moreListings : false,
     tokenExpiresAt: current && !expired ? connection.tokenExpiresAt : null,
     lastTestedAt: current ? connection.lastTestedAt : null,
+    changesAllowed: Boolean(current && !expired && connection.status === 'connected' && connection.changesAllowed),
     requestsLastHour: requests,
   }
 }

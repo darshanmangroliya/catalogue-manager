@@ -1,0 +1,71 @@
+import { useCallback, useEffect, useState } from 'react'
+import EmptyState from '../components/ui/EmptyState.jsx'
+import Pagination from '../components/ui/Pagination.jsx'
+import SkeletonRows from '../components/ui/SkeletonRows.jsx'
+import { apiError } from '../api/client.js'
+import { formatDateTime } from '../utils/format.js'
+import { flipkartApi } from './api.js'
+import { FIELDS, ResultBadge, showValue } from './changeParts.jsx'
+
+const LIMIT = 20
+
+export default function History() {
+  const [page, setPage] = useState(1)
+  const [data, setData] = useState(null)
+  const [error, setError] = useState(null)
+
+  const load = useCallback(async () => {
+    setError(null)
+    try {
+      setData(await flipkartApi.changes(page, LIMIT))
+    } catch (err) {
+      setError(apiError(err).message)
+    }
+  }, [page])
+  useEffect(() => { load() }, [load])
+
+  if (error) {
+    return (
+      <div className="card p-5 text-sm text-red-700" role="alert">
+        <p>{error}</p>
+        <button className="btn-secondary mt-3" onClick={load}>Try again</button>
+      </div>
+    )
+  }
+  if (data && !data.total) {
+    return <div className="card"><EmptyState title="No changes yet" message="Price and stock changes you send from Listings appear here." /></div>
+  }
+  return (
+    <>
+      <p className="mb-4 text-sm text-slate-500">New values you sent, for every store. Old values are shown only while you review a change, because Flipkart limits saving its data.</p>
+      <div className="card overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[720px]">
+            <thead className="bg-slate-50">
+              <tr><th className="th">Time</th><th className="th">Store</th><th className="th">Seller SKU</th><th className="th">New value</th><th className="th">Result</th></tr>
+            </thead>
+            <tbody>
+              {!data && <SkeletonRows rows={5} cols={5} />}
+              {data?.changes.map((c) => (
+                <tr key={c.id} className="border-t border-slate-100 hover:bg-slate-50">
+                  <td className="td whitespace-nowrap">{formatDateTime(c.at)}</td>
+                  <td className="td">{c.account}</td>
+                  <td className="td font-medium break-all text-slate-900">{c.sku}</td>
+                  <td className="td tabular-nums">
+                    {FIELDS.filter(([f]) => c[f] !== undefined).map(([f, name]) => <p key={f}><span className="text-slate-500">{name}</span> <b className="text-slate-900">{showValue(f, c[f])}</b></p>)}
+                  </td>
+                  <td className="td"><ResultBadge result={c.result} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {data && (
+          <div className="flex justify-end border-t border-slate-200 px-4 py-3 text-sm text-slate-600">
+            <Pagination page={page} limit={LIMIT} total={data.total} onPage={setPage} />
+          </div>
+        )}
+      </div>
+    </>
+  )
+}

@@ -9,10 +9,12 @@ import { flipkartApi } from './api.js'
 import Overview from './Overview.jsx'
 import Connections from './Connections.jsx'
 import Listings from './Listings.jsx'
+import History from './History.jsx'
 
 const TABS = [
   { to: '/flipkart-api', label: 'Dashboard', end: true },
   { to: '/flipkart-api/listings', label: 'Listings' },
+  { to: '/flipkart-api/history', label: 'Change history' },
   { to: '/flipkart-api/connections', label: 'Connections' },
 ]
 
@@ -54,6 +56,7 @@ export default function FlipkartApi() {
       <Routes>
         <Route index element={<Overview {...data} />} />
         <Route path="listings" element={<Listings {...data} />} />
+        <Route path="history" element={<History />} />
         <Route path="connections" element={<Connections {...data} reload={load} />} />
         <Route path="*" element={<NotFound />} />
       </Routes>

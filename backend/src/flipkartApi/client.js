@@ -8,6 +8,10 @@ import FlipkartConnection from './models/FlipkartConnection.js'
 const number = z.coerce.number().nullish().catch(null)
 const text = z.string().nullish().catch(null)
 
+// What Flipkart says about each SKU of a change. One SKU can fail while the others succeed.
+const reasons = z.array(z.object({ description: text }).nullish()).nullish().catch(null)
+const changeResults = z.record(z.string(), z.object({ status: text, errors: reasons, attribute_errors: reasons }).nullish().catch(null))
+
 const HOST = 'https://api.flipkart.net'
 
 const CALLS = {
@@ -44,15 +48,31 @@ const CALLS = {
         .record(
           z.string(),
           z.object({
+            product_id: text,
             title: text, // not in Flipkart's docs, shown when it is sent
             price: z.object({ mrp: number, selling_price: number, flipkart_selling_price: number }).nullish().catch(null),
             listing_status: text,
             archived_status: text,
-            locations: z.array(z.object({ inventory: number })).nullish().catch(null),
+            locations: z.array(z.object({ id: text, inventory: number })).nullish().catch(null),
           }).nullish(),
         )
         .nullish(),
     }),
+  },
+  // These two change live listings, up to 10 SKUs at a time. Only changes.service.js uses them, after the user confirmed.
+  updatePrice: {
+    label: 'changing prices',
+    method: 'POST',
+    path: '/sellers/listings/v3/update/price',
+    timeoutMs: 15000,
+    response: changeResults,
+  },
+  updateStock: {
+    label: 'changing stock',
+    method: 'POST',
+    path: '/sellers/listings/v3/update/inventory',
+    timeoutMs: 15000,
+    response: changeResults,
   },
 }
 

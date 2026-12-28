@@ -5,7 +5,7 @@ import { callFlipkart, FlipkartError } from './client.js'
 // Reads an account's listings live from Flipkart. Nothing is saved: Flipkart's licence (clause 5.4) limits storing
 // what its API returns. Nothing is changed on Flipkart either.
 
-const PER_CALL = 10 // SKUs in one details call
+export const PER_CALL = 10 // SKUs in one details call
 
 async function read(name, access, body) {
   try {
@@ -27,30 +27,28 @@ export async function searchListings(accountId, { status, pageId }) {
   }
 }
 
-function stockOf(locations) {
+export function stockOf(locations) {
   const counts = (locations || []).map((l) => l.inventory).filter((n) => n != null)
   return counts.length ? counts.reduce((a, b) => a + b, 0) : null
 }
 
-const statusOf = (d) => (d.archived_status === 'ARCHIVED' ? 'ARCHIVED' : d.listing_status || null)
+export const statusOf = (d) => (d.archived_status === 'ARCHIVED' ? 'ARCHIVED' : d.listing_status || null)
 
-/** Price, stock and status by SKU. A SKU Flipkart has no details for is left out. */
-export async function listingDetails(accountId, skus) {
-  const access = await connectedAccount(accountId)
-  const details = []
-  for (let i = 0; i < skus.length; i += PER_CALL) {
-    const r = await read('listingDetails', access, { sku_ids: skus.slice(i, i + PER_CALL) })
-    for (const [sku, d] of Object.entries(r.available || {})) {
-      if (!d) continue
-      details.push({
-        sku,
-        title: d.title || null,
-        mrp: d.price?.mrp ?? null,
-        sellingPrice: d.price?.selling_price ?? d.price?.flipkart_selling_price ?? null,
-        stock: stockOf(d.locations),
-        status: statusOf(d),
-      })
-    }
+export const priceOf = (d) => ({ mrp: d.price?.mrp ?? null, sellingPrice: d.price?.selling_price ?? d.price?.flipkart_selling_price ?? null })
+
+/** What Flipkart sends for these SKUs, by SKU. A SKU it has no details for is left out. */
+export async function readDetails(access, skus) {
+  const unique = [...new Set(skus)]
+  const found = new Map()
+  for (let i = 0; i < unique.length; i += PER_CALL) {
+    const r = await read('listingDetails', access, { sku_ids: unique.slice(i, i + PER_CALL) })
+    for (const [sku, d] of Object.entries(r.available || {})) if (d) found.set(sku, d)
   }
-  return details
+  return found
+}
+
+/** Price, stock and status by SKU. */
+export async function listingDetails(accountId, skus) {
+  const found = await readDetails(await connectedAccount(accountId), skus)
+  return [...found].map(([sku, d]) => ({ sku, title: d.title || null, ...priceOf(d), stock: stockOf(d.locations), status: statusOf(d) }))
 }

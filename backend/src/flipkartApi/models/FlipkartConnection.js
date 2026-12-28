@@ -21,6 +21,8 @@ const flipkartConnectionSchema = new mongoose.Schema(
     // One-way marks of those listings' IDs, to see that two accounts aren't connected to the same store.
     // The listings themselves are not saved.
     listingMarks: { type: [String], default: [], select: false },
+    // Off until the user switches it on. Off again after a disconnect, a failed test or new keys.
+    changesAllowed: { type: Boolean, default: false },
     lastTestedAt: { type: Date, default: null },
     // When each request of the last hour was sent, for Flipkart's hourly limit.
     requestTimes: { type: [Date], default: [], select: false },

@@ -10,4 +10,11 @@ export const flipkartApi = {
   searchListings: (accountId, body) => api.post(`/flipkart-api/accounts/${accountId}/listings/search`, body).then((r) => r.data),
   // Up to 20 SKUs, two calls to Flipkart: [{ sku, title, mrp, sellingPrice, stock, status }]
   listingDetails: (accountId, skus) => api.post(`/flipkart-api/accounts/${accountId}/listings/details`, { skus }, { timeout: 45000 }).then((r) => r.data.details),
+  allowChanges: (accountId, allowed) => api.put(`/flipkart-api/connections/${accountId}/changes`, { allowed }).then((r) => r.data.connection),
+  // Changes nothing: { batch, items: [{ sku, problem, now: { mrp, sellingPrice, stock }, changes: [{ field, from, to, warning }] }] }
+  reviewChanges: (accountId, items) => api.post(`/flipkart-api/accounts/${accountId}/changes/review`, { items }, { timeout: 45000 }).then((r) => r.data),
+  // Changes live listings: [{ sku, kind, mrp, sellingPrice, stock, result, message }]. Up to 10 calls to Flipkart.
+  sendChanges: (accountId, body) => api.post(`/flipkart-api/accounts/${accountId}/changes`, body, { timeout: 180000 }).then((r) => r.data.results),
+  // { changes, total }
+  changes: (page, limit) => api.get('/flipkart-api/changes', { params: { page, limit } }).then((r) => r.data),
 }

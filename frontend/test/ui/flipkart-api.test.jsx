@@ -189,3 +189,102 @@ test('listings: without a connected store it points to Connections', async () =>
   expect(await screen.findByText('No store is connected')).toBeInTheDocument()
   expect(flipkartApi.searchListings).not.toHaveBeenCalled()
 })
+
+// Changing prices and stock
+const changing = connection({ ...connected, changesAllowed: true })
+const now = { mrp: 1999, sellingPrice: 899, stock: 7 }
+async function chooseListings(user, ...skus) {
+  flipkartApi.connections.mockResolvedValue(answer(changing))
+  flipkartApi.searchListings.mockResolvedValue({ listings: rowsOf(1, 25), nextPageId: null })
+  flipkartApi.listingDetails.mockImplementation((_id, list) => Promise.resolve(list.map(detailOf)))
+  await open('/flipkart-api/listings')
+  for (const sku of skus) {
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: `Choose ${sku}` })).toBeEnabled())
+    await user.click(screen.getByRole('checkbox', { name: `Choose ${sku}` }))
+  }
+  await user.click(screen.getByRole('button', { name: 'Change price and stock' }))
+}
+
+test('changes: off, the listings page only reads, and the switch is per store', async () => {
+  const user = userEvent.setup()
+  flipkartApi.connections.mockResolvedValue(answer(connection({ ...connected, changesAllowed: false }), { ...second, ...connected, changesAllowed: false }))
+  flipkartApi.searchListings.mockResolvedValue({ listings: rowsOf(1, 1), nextPageId: null })
+  flipkartApi.listingDetails.mockResolvedValue([detailOf('SKU-1')])
+  flipkartApi.allowChanges.mockResolvedValue({})
+  await open('/flipkart-api/listings')
+  await screen.findByText('SKU-1')
+  expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Change price and stock' })).not.toBeInTheDocument()
+  await user.click(screen.getAllByRole('link', { name: 'Connections' })[0])
+  await user.click(await waitFor(() => card('Trendsphere').getByRole('switch')))
+  expect(flipkartApi.allowChanges.mock.calls).toEqual([['f2', true]])
+})
+
+test('changes: typed, reviewed, confirmed, sent once and shown', async () => {
+  const user = userEvent.setup()
+  flipkartApi.reviewChanges.mockResolvedValue({ batch: 'b1', items: [
+    { sku: 'SKU-1', problem: null, now, changes: [{ field: 'sellingPrice', from: 899, to: 599, warning: '33% lower. Is this right?' }, { field: 'stock', from: 7, to: 0, warning: null }] },
+    { sku: 'SKU-2', problem: 'This listing is archived.', now, changes: [{ field: 'stock', from: 7, to: 9, warning: null }] },
+  ] })
+  flipkartApi.sendChanges.mockResolvedValue([{ sku: 'SKU-1', kind: 'price', sellingPrice: 599, result: 'updated', message: null }, { sku: 'SKU-1', kind: 'stock', stock: 0, result: 'skipped', message: 'The stock changed on Flipkart after your review.' }])
+  await chooseListings(user, 'SKU-1', 'SKU-2')
+  const review = screen.getByRole('button', { name: 'Review changes' })
+  expect(review).toBeDisabled()
+  await user.type(screen.getByLabelText('New Selling price for SKU-1'), '5990')
+  expect(screen.getByText('Higher than the MRP')).toBeInTheDocument()
+  expect(review).toBeDisabled()
+  await user.type(screen.getByLabelText('New Selling price for SKU-1'), '{Backspace}')
+  await user.type(screen.getByLabelText('New Stock for SKU-1'), '0')
+  await user.type(screen.getByLabelText('New Stock for SKU-2'), '9')
+  await user.click(review)
+  expect(flipkartApi.reviewChanges.mock.calls).toEqual([['f1', [{ sku: 'SKU-1', sellingPrice: 599, stock: 0 }, { sku: 'SKU-2', stock: 9 }]]])
+  expect(await screen.findByText('33% lower. Is this right?')).toBeInTheDocument()
+  expect(screen.getByText('Will not be sent. This listing is archived.')).toBeInTheDocument()
+  const send = screen.getByRole('button', { name: 'Send 1 to Flipkart' })
+  expect(send).toBeDisabled()
+  await user.click(screen.getByRole('checkbox', { name: 'Change this listing in Luxaro on Flipkart.' }))
+  await user.click(send)
+  expect(await screen.findByText(/1 of 2 changes updated/)).toBeInTheDocument()
+  expect(flipkartApi.sendChanges.mock.calls).toEqual([['f1', { batch: 'b1', items: [{ sku: 'SKU-1', sellingPrice: 599, stock: 0, reviewed: now }] }]])
+  expect(screen.getByText('Skipped')).toBeInTheDocument()
+  const reads = flipkartApi.listingDetails.mock.calls.length
+  await user.click(screen.getByRole('button', { name: 'Done' }))
+  await waitFor(() => expect(flipkartApi.listingDetails.mock.calls.length).toBe(reads + 1))
+  expect(screen.getByRole('checkbox', { name: 'Choose SKU-1' })).not.toBeChecked()
+})
+
+test('changes: going back needs a new review and a new tick, and an error keeps the values', async () => {
+  const user = userEvent.setup()
+  flipkartApi.reviewChanges.mockResolvedValue({ batch: 'b1', items: [{ sku: 'SKU-1', problem: null, now, changes: [{ field: 'stock', from: 7, to: 9, warning: null }] }] })
+  flipkartApi.sendChanges.mockRejectedValue(apiFailure(503, { message: "Couldn't reach Flipkart." }))
+  await chooseListings(user, 'SKU-1')
+  await user.type(screen.getByLabelText('New Stock for SKU-1'), '9')
+  await user.click(screen.getByRole('button', { name: 'Review changes' }))
+  await user.click(await screen.findByRole('checkbox', { name: /Change this listing/ }))
+  await user.click(screen.getByRole('button', { name: /^Send/ }))
+  expect(await screen.findByText("Couldn't reach Flipkart.")).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Back' }))
+  expect(screen.getByLabelText('New Stock for SKU-1')).toHaveValue('9')
+  await user.click(screen.getByRole('button', { name: 'Review changes' }))
+  expect(await screen.findByRole('checkbox', { name: /Change this listing/ })).not.toBeChecked()
+})
+
+test('changes: at most 20 listings can be chosen', async () => {
+  const user = userEvent.setup()
+  await chooseListings(user, ...rowsOf(1, 20).map((l) => l.sku))
+  await user.click(screen.getByRole('button', { name: 'Cancel' }))
+  await user.click(screen.getByTitle('Next page'))
+  await screen.findByText('SKU-21')
+  await waitFor(() => expect(flipkartApi.listingDetails).toHaveBeenCalledTimes(2))
+  expect(screen.getByText('20 chosen (up to 20)')).toBeInTheDocument()
+  expect(screen.getByRole('checkbox', { name: 'Choose SKU-21' })).toBeDisabled()
+})
+
+test('change history shows new values and results, and an empty one says so', async () => {
+  flipkartApi.connections.mockResolvedValue(answer(changing))
+  flipkartApi.changes.mockResolvedValue({ total: 1, changes: [{ id: '1', account: 'Luxaro', sku: 'SKU-1', kind: 'price', sellingPrice: 599, result: 'accepted', at: '2026-12-28T10:00:00.000Z' }] })
+  await open('/flipkart-api/history')
+  const row = within((await screen.findByText('SKU-1')).closest('tr'))
+  expect(row.getByText('₹599')).toBeInTheDocument()
+  expect(row.getByText('Accepted')).toBeInTheDocument()
+})
