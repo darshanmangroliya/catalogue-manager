@@ -27,11 +27,29 @@ export function sareeSwatch(name) {
   return known ? DYES[known] : null
 }
 
-/** The saree's own colour in a colour's typed values (not the blouse's): "Color", "Saree Color" … */
-export function sareeColourName(extra) {
-  const entry = Object.entries(extra || {}).find(([k, v]) => /colou?r/i.test(k) && !/blouse|brand/i.test(k) && !k.startsWith('@') && v)
+const nameIn = (extra, wanted) => {
+  const entry = Object.entries(extra || {}).find(([k, v]) => wanted(k) && !k.startsWith('@') && v)
   return entry ? String(entry[1]).split('::')[0].split(',')[0].trim() : ''
 }
+const isListColour = (k) => /colou?r/i.test(k) && !/blouse|brand/i.test(k)
+export const isBrandColour = (header) => /^brand colou?r$/i.test(String(header || '').trim())
+
+/** The value picked in the marketplace's colour list: "Color", "Saree Color" … (not the blouse's or Brand Color). */
+export const listColourName = (extra) => nameIn(extra, isListColour)
+
+/**
+ * The saree's real shade, used in names, descriptions and keywords. Flipkart's short Color list has no Rama or Peach, so
+ * the shade is what is typed in Brand Color. With Meesho's longer list the shade is in Color itself, and Flipkart's
+ * nearest colour is picked beside it ("@Flipkart/Color").
+ */
+export function sareeColourName(extra) {
+  const listed = listColourName(extra)
+  const nearestPicked = Object.entries(extra || {}).some(([k, v]) => /^@flipkart\/colou?r$/i.test(k) && v)
+  return (nearestPicked && listed) || nameIn(extra, isBrandColour) || listed
+}
+
+/** The swatch of a colour's typed values: of its shade, or of the list colour when the shade's name isn't known. */
+export const colourSwatch = (extra) => sareeSwatch(sareeColourName(extra)) || sareeSwatch(listColourName(extra))
 
 /** CSS background for a swatch (multicolour is a woven stripe of a few dyes). */
 export function swatchBackground(swatch) {

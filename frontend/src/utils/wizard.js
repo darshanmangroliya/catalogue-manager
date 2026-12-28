@@ -5,7 +5,7 @@
 // Flipkart. New marketplaces share the sarees typed in step 4; an Existing marketplace works with one catalogue
 // already made for one of its accounts.
 import { blankDesign, designsFromDraft, isColourField } from './designs.js'
-import { PLATFORMS, allowedValue, fieldValue, flipkartPrice } from './platforms.js'
+import { PLATFORMS, allowedValue, designFields as fieldsOfDesign, fieldValue, flipkartPrice } from './platforms.js'
 
 export const STEPS = [
   { id: 'accounts', title: 'Marketplace & accounts', short: 'Accounts', description: 'Where the catalogue goes' },
@@ -136,10 +136,10 @@ export function designIssues(designs, { fields, askName, skuLimit, separatePrice
       if (!(m > 0)) out.push({ d, field: 'mrp', message: `${name}: enter the ${tag}MRP.` })
       if (p > 0 && m > 0 && p > m) out.push({ d, field: 'price', message: `${name}: the ${tag}selling price (₹${p}) is more than the MRP (₹${m}).` })
     }
-    for (const f of designFields) {
+    for (const f of fieldsOfDesign(designFields, dz)) {
       if (f.column.hasFormula) continue
       const v = fieldValue(f, dz.extra)
-      if (f.column.required && !str(v)) out.push({ d, field: f.column.header, message: `${name}: fill ${f.column.header}.` })
+      if (f.column.required && !str(v)) out.push({ d, field: f.column.header, message: `${name}: fill ${f.label || f.column.header}.` })
       else if (str(v)) out.push(...ownValueIssues(f, dz.extra, name, d))
     }
     dz.colours.forEach((cz, c) => {

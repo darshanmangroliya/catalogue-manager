@@ -7,6 +7,7 @@
 // When a shared dropdown value is not in one platform's list, that platform gets its own value, kept as
 // "@Flipkart/Color" (for example), and used only while the shared value isn't allowed there.
 import { flattenDesigns, isColourField, isDescriptionField, isListingTextField } from './designs.js'
+import { isBrandColour, sareeColourName } from './sareeSwatch.js'
 
 export const PLATFORMS = ['Meesho', 'Flipkart']
 
@@ -28,6 +29,12 @@ export function allowedValue(column, value) {
 }
 
 export const overrideKey = (platform, header) => `@${platform}/${header}`
+
+/** Whether Flipkart gets its nearest colour in Color, because the shade picked is not in its list. */
+export function nearestUsed(columns, extra) {
+  const c = columns.find((x) => /^colou?r$/i.test(x.header.trim()))
+  return Boolean(c && str(extra?.[overrideKey('Flipkart', c.header)]) && !allowedValue(c, extra?.[c.header]))
+}
 
 // Meesho's "Wrong/Defective Return Discount(₹)": optional on Meesho, so the form doesn't ask for it and the file leaves it empty.
 export const isReturnDiscount = (header) => /^wrong\/defective return discount/i.test(String(header || '').trim())
@@ -82,6 +89,25 @@ export function setFieldValue(field, extra, value) {
   return next
 }
 
+/**
+ * The fields a design shows. The description of both platforms is one box, or one for each platform once the design
+ * has its own text for Flipkart (dSame: false).
+ */
+export function designFields(fields, design) {
+  return fields.flatMap((f) => (f.links.length > 1 && f.key === 'description' && design?.dSame === false
+    ? f.links.map((l) => ({ ...f, key: `description:${l.platform}`, label: `${l.platform} description`, column: l.column, links: [l], platforms: [l.platform] }))
+    : [f]))
+}
+
+/** One description for both platforms again (Meesho's), or one for each. Flipkart's own text is kept for unticking. */
+export function setSameDescription(field, design, same) {
+  const text = fieldValue(field, design.extra)
+  const flipkart = field.links.find((l) => l.platform === 'Flipkart').column.header
+  return same
+    ? { dSame: true, fDescription: design.extra?.[flipkart] || '', extra: setFieldValue(field, design.extra, text) }
+    : { dSame: false, extra: { ...design.extra, [flipkart]: design.fDescription || design.extra?.[flipkart] || text || '' } }
+}
+
 /** The platforms whose list does not have this field's value (they need their own value). */
 export const platformsNeedingOwn = (field, extra) => field.links.filter((l) => !allowedValue(l.column, fieldValue(field, extra)))
 
@@ -108,6 +134,9 @@ export function platformRows(designs, platform, template, { separatePrice = fals
       if (isListingTextField(c.header) && v !== undefined) v = String(v).split(SEP).map((x) => x.trim()).filter(Boolean).join(SEP)
       if (v !== undefined) extra[c.header] = v
     }
+    // Flipkart's list doesn't have the shade (Rama), so its nearest colour is sent: Brand Color then says the shade.
+    const brand = columns.find((c) => isBrandColour(c.header))
+    if (platform === 'Flipkart' && brand && !str(extra[brand.header]) && nearestUsed(columns, r.extra)) extra[brand.header] = sareeColourName(r.extra)
     const ownPrice = platform === 'Flipkart' && separatePrice && d.fSame === false
     return {
       ...r,

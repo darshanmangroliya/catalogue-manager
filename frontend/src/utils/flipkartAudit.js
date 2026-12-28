@@ -5,6 +5,10 @@
 // only. No AI: everything here is worked out from what is typed and saved in the app.
 import { isColourField, isDescriptionField } from './designs.js'
 import { allowedValue, overrideKey } from './platforms.js'
+import { sareeColourName } from './sareeSwatch.js'
+
+// Asks valueReader for the saree's real shade (Rama), which Flipkart's Color may not have.
+const SHADE = '(shade)'
 
 const SEP = '::'
 const str = (v) => (v === null || v === undefined ? '' : String(v).trim())
@@ -51,6 +55,7 @@ export function valueReader({ template, category, design, colour, platform = 'Fl
   const categoryValues = category?.presets?.find((p) => p.template === template?.id)?.values || {}
   const byHeader = new Map((template?.columns || []).map((c) => [lower(c.header), c]))
   return (header) => {
+    if (header === SHADE) return sareeColourName(colour?.extra)
     const c = byHeader.get(lower(header))
     if (!c) return ''
     const typed = isColourField(c.header) ? colour?.extra?.[c.header] : design?.extra?.[c.header]
@@ -75,6 +80,7 @@ export function detailsOf(get) {
   }
   return {
     colour: first('Color')[0] || first('Brand Color')[0] || '',
+    shade: get(SHADE) || first('Color')[0] || first('Brand Color')[0] || '', // the name the text uses
     // Flipkart names first, then Meesho's.
     fabric: first('Fabric', 'Saree Fabric'),
     purity: first('Sari Purity', 'Saree Purity')[0] || '',
@@ -125,7 +131,7 @@ export function suggestKeywords(get) {
   const d = detailsOf(get)
   const fabric = lower(d.fabric[0])
   const type = lower(d.type)
-  const colour = lower(d.colour)
+  const colour = lower(d.shade)
   const work = lower(d.decorative[0])
   if (!fabric && !type) return ''
   const list = uniq([
@@ -207,7 +213,7 @@ export function suggestDescription(get, { colourNote = false } = {}) {
   if (!d.fabric.length && !d.type) return ''
   const fabric = d.fabric.length ? d.fabric.join(' and ').toLowerCase() : ''
   const lines = []
-  const what = [d.colour.toLowerCase(), fabric, d.type && lower(d.type) !== fabric ? d.type : ''].filter(Boolean).join(' ')
+  const what = [d.shade.toLowerCase(), fabric, d.type && lower(d.type) !== fabric ? d.type : ''].filter(Boolean).join(' ')
   // "Block" → "block print"; "Woven Design", "Ethnic Motifs" stay as they are.
   const design = uniq([...d.print.map((p) => (/print|design|woven|motif|weave/i.test(p) ? p : `${p} print`)), ...d.pattern]).map((x) => x.toLowerCase())
   const work = d.decorative.map((x) => x.toLowerCase())
@@ -219,7 +225,7 @@ export function suggestDescription(get, { colourNote = false } = {}) {
   if (d.occasion.length) lines.push(`A good choice for ${listText(d.occasion.map((o) => o.toLowerCase()))} occasions.`)
   if (d.care.length) lines.push(`${sentenceCase(d.care.join(', '))}.`)
   // Meesho: an honest colour note prevents "colour is different" returns.
-  if (colourNote && d.colour) lines.push(`Colour: ${d.colour.toLowerCase()}; it may look slightly different on some screens.`)
+  if (colourNote && d.shade) lines.push(`Colour: ${d.shade.toLowerCase()}; it may look slightly different on some screens.`)
   lines.push('Pair it with matching jewellery for a complete traditional look.')
   // The details again, in the words buyers search with.
   const facts = [
@@ -274,7 +280,7 @@ export function auditDesign({ template, category, design, price, mrp, imageSlots
     else {
       if (desc.length < MIN_DESCRIPTION) add('High', `Description is short (${desc.length} characters). Write at least ${MIN_DESCRIPTION}: fabric, work, border, blouse and occasion.`)
       if (descCol.maxLength && desc.length > descCol.maxLength) add('High', `Description is too long (${desc.length} of ${descCol.maxLength} characters).`)
-      const missing = [['the colour', d.colour], ['the fabric', d.fabric[0]], ['the word “saree”', 'saree']].filter(([, w]) => w && !lower(desc).includes(lower(w)) && !(w === 'saree' && /\bsari\b/i.test(desc)))
+      const missing = [['the colour', d.shade], ['the fabric', d.fabric[0]], ['the word “saree”', 'saree']].filter(([, w]) => w && !lower(desc).includes(lower(w)) && !(w === 'saree' && /\bsari\b/i.test(desc)))
       if (missing.length) add('Medium', `Description doesn't mention ${listText(missing.map(([name, w]) => (w === 'saree' ? name : `${name} (${w})`)))}. Buyers search with these words.`)
       if (PROMO.test(desc)) add('High', `Description has offer or promotion words (“${PROMO.exec(desc)[0]}”). Flipkart doesn't allow offers or promotion text in it.`)
     }

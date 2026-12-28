@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import FieldInput from '../FieldInput.jsx'
 import Spinner from '../ui/Spinner.jsx'
 import { isDescriptionField } from '../../utils/designs.js'
-import { sareeColourName, sareeSwatch, swatchBackground, swatchIsLight } from '../../utils/sareeSwatch.js'
+import { colourSwatch, isBrandColour, sareeColourName, swatchBackground, swatchIsLight } from '../../utils/sareeSwatch.js'
 import { fieldValue, overrideKey, platformsNeedingOwn, setFieldValue } from '../../utils/platforms.js'
 
 // Pieces of the New Catalogue form (moved here unchanged from the one-page screen, so the wizard's steps share them).
@@ -33,7 +33,7 @@ export function DesignPart({ title, hint, children }) {
 // A colour's strip of cloth: dyed with the saree colour once it's picked, plain with its number until then.
 export function Swatch({ extra, n, className = '' }) {
   const name = sareeColourName(extra)
-  const swatch = sareeSwatch(name)
+  const swatch = colourSwatch(extra)
   return (
     <span title={name || `Colour ${n}: no colour picked yet`}
       className={`swatch ${swatch ? '' : 'swatch-empty'} ${swatchIsLight(swatch) ? 'text-slate-800' : 'text-white'} ${className}`}
@@ -87,6 +87,9 @@ function autoReturns(price) {
   return Number.isFinite(p) && p > 28 ? `Auto: ${p - 28}` : 'Auto'
 }
 
+// Left empty, Brand Color is filled with the shade (platformRows), or with Color when that is in Flipkart's list.
+const shadeHint = (extra) => (sareeColourName(extra) ? `Empty = ${sareeColourName(extra)}` : 'The real shade, e.g. Rama')
+
 export function PlatformField({ field, extra, onExtra, price, colourName, many }) {
   const c = field.column
   const value = fieldValue(field, extra)
@@ -95,7 +98,7 @@ export function PlatformField({ field, extra, onExtra, price, colourName, many }
   const description = isDescriptionField(c.header)
   return (
     <div className={description ? 'sm:col-span-2 lg:col-span-4' : ''}>
-      <label className="label">{c.hasFormula && !/₹/.test(c.header) ? `${c.header} (₹)` : c.header}{c.required && <span className="text-red-500"> *</span>}</label>
+      <label className="label">{field.label || (c.hasFormula && !/₹/.test(c.header) ? `${c.header} (₹)` : c.header)}{c.required && <span className="text-red-500"> *</span>}</label>
       {description ? (
         <>
           <FieldInput column={c} value={value} onChange={set} placeholder={`Write it for colour 1, e.g. “${colourName || 'Maroon'} saree with …”`} />
@@ -107,7 +110,7 @@ export function PlatformField({ field, extra, onExtra, price, colourName, many }
         // its newer "Return Discount" is never shown).
         <input className="input" inputMode="decimal" value={value || ''} placeholder={autoReturns(price)} onChange={(e) => set(e.target.value)} />
       ) : (
-        <FieldInput compact column={c} value={value} onChange={set} />
+        <FieldInput compact column={c} value={value} onChange={set} placeholder={isBrandColour(field.links[0].column.header) ? shadeHint(extra) : undefined} />
       )}
       {own.map((l) => (
         <div key={l.platform} className="mt-2 rounded-lg bg-amber-50 p-2">
