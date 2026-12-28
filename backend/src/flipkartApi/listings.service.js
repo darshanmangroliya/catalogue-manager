@@ -7,9 +7,10 @@ import { callFlipkart, FlipkartError } from './client.js'
 
 export const PER_CALL = 10 // SKUs in one details call
 
-async function read(name, access, body) {
+/** One call that reads. `request` is { body } or { target }. */
+export async function read(name, access, request) {
   try {
-    return await callFlipkart(name, { ...access, body })
+    return await callFlipkart(name, { ...access, ...request })
   } catch (err) {
     if (!(err instanceof FlipkartError)) throw err
     // Never passed on as a 401: the browser would take that as signed out of this app.
@@ -20,7 +21,7 @@ async function read(name, access, body) {
 
 /** One page of up to 500 listings: ID, FSN and SKU only. `status` is ACTIVE, INACTIVE or null for both. */
 export async function searchListings(accountId, { status, pageId }) {
-  const r = await read('listingSearch', await connectedAccount(accountId), { filters: status ? { listing_status: status } : {}, page_id: pageId })
+  const r = await read('listingSearch', await connectedAccount(accountId), { body: { filters: status ? { listing_status: status } : {}, page_id: pageId } })
   return {
     listings: r.listings.filter((l) => l?.sku_id).map((l) => ({ sku: l.sku_id, fsn: l.product_id || null, listingId: l.listing_id || null })),
     nextPageId: (r.has_more && r.next_page_id) || null,
@@ -41,7 +42,7 @@ export async function readDetails(access, skus) {
   const unique = [...new Set(skus)]
   const found = new Map()
   for (let i = 0; i < unique.length; i += PER_CALL) {
-    const r = await read('listingDetails', access, { sku_ids: unique.slice(i, i + PER_CALL) })
+    const r = await read('listingDetails', access, { body: { sku_ids: unique.slice(i, i + PER_CALL) } })
     for (const [sku, d] of Object.entries(r.available || {})) if (d) found.set(sku, d)
   }
   return found

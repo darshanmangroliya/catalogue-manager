@@ -3,8 +3,8 @@
 Connects each Flipkart seller account to Flipkart's official Seller API. It is separate from the Excel workflow,
 which works the same with or without it. Meesho is not involved.
 
-Built so far: **account connections**, a live **listings** page, and **changing prices and stock**. Orders come in a later
-phase.
+Built so far: **account connections**, a live **listings** page, **changing prices and stock**, and live **orders** and
+**returns** pages.
 
 ## Connect a store
 
@@ -62,6 +62,17 @@ reads everything again. A dash means Flipkart sent no value.
 - Stock can be changed for listings with one stock location. Others are refused, so stock never goes to the wrong place.
 - **Change history** keeps the store, SKU, new values, result and time. It doesn't keep the old values, because of clause 5.4 of the licence. Add them only after Flipkart agrees.
 
+## See orders and returns
+
+Both pages only read. Pack, dispatch and handle returns in Seller Hub as before. They are read live and nothing is saved.
+
+- **Orders** shows the orders to dispatch, with **Today** and **Late** marks, or the shipped and delivered or cancelled orders of the dates you choose. Shipped orders are chosen by order date, cancelled ones by cancellation date.
+- **Returns** shows buyer returns, and courier returns (parcels that were not delivered), by the date the return was made.
+- The price is shown as Flipkart sends it. Its docs don't say if that is for one piece or for the whole quantity.
+- Search looks through the orders that are loaded. **Load more** gets the next ones.
+- No buyer's name, address or phone number is asked for, and buyers' comments are dropped.
+- Not included: orders Flipkart ships from its own warehouse (FBF), orders on hold for Flipkart's checks, and settlement amounts (that API is paid).
+
 ## How it works
 
 - Code: `backend/src/flipkartApi/` and `frontend/src/flipkartApi/`. Collections: `flipkartconnections` and `flipkartchanges`.
@@ -80,6 +91,8 @@ reads everything again. A dash means Flipkart sent no value.
 | POST | `/api/flipkart-api/connections/:accountId/disconnect` | Forget the token, keep the keys |
 | POST | `/api/flipkart-api/accounts/:accountId/listings/search` | One page of listings: SKU, FSN, listing ID |
 | POST | `/api/flipkart-api/accounts/:accountId/listings/details` | Price, stock and status of up to 20 SKUs |
+| POST | `/api/flipkart-api/accounts/:accountId/orders/search` | Orders: to dispatch, sent or cancelled |
+| POST | `/api/flipkart-api/accounts/:accountId/returns/search` | Buyer and courier returns, with their SKUs |
 | PUT | `/api/flipkart-api/connections/:accountId/changes` | Allow or stop price and stock changes |
 | POST | `/api/flipkart-api/accounts/:accountId/changes/review` | Current and new values. Changes nothing |
 | POST | `/api/flipkart-api/accounts/:accountId/changes` | Send reviewed changes. A review can be sent once |

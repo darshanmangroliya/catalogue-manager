@@ -10,6 +10,17 @@ export const listingDetailsSchema = z.object({
   skus: z.array(z.string().min(1).max(200)).min(1).max(20),
 })
 
+// Days in India. `next` is where the last answer stopped, sent back exactly as it was given.
+const day = z.iso.date('Choose a date').refine((d) => d >= '2015-01-01' && d <= '2100-01-01', 'Choose a date')
+const next = z.array(z.object({ part: z.number().int().min(0).max(5), page: z.string().min(1).max(5000) })).min(1).max(5).nullish().default(null)
+const inOrder = [(b) => !b.from || !b.to || b.from <= b.to, 'The first date must be before the last one']
+
+export const searchOrdersSchema = z
+  .object({ show: z.enum(['open', 'sent', 'cancelled']), from: day.nullish(), to: day.nullish(), next })
+  .refine((b) => b.show === 'open' || (b.from && b.to), 'Choose the dates')
+  .refine(...inOrder)
+export const searchReturnsSchema = z.object({ show: z.enum(['all', 'buyer', 'courier']), from: day, to: day, next }).refine(...inOrder)
+
 export const allowChangesSchema = z.object({ allowed: z.boolean() })
 
 const rupees = z.number().int('Use whole rupees').min(1, 'A price must be 1 or more').max(1000000, 'This price is too high').optional()
