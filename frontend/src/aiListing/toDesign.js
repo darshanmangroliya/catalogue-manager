@@ -1,4 +1,4 @@
-// "Use in this design": puts the generated text into one design of New Catalogue. Only the product name (Meesho), the
+// "Approve and insert": puts the generated text into one design of New Catalogue. Only the product name (Meesho), the
 // description, and Flipkart's search keywords and key features are filled. SKU, prices, colours, photos and every other
 // detail stay as they are.
 import { isDescriptionField, ownText } from '../utils/designs.js'
@@ -10,14 +10,20 @@ const LINE = { Meesho: 'line', Flipkart: 'flipkartLine' } // the field with a co
 const str = (v) => String(v ?? '').trim()
 const lines = (v, max) => (Array.isArray(v) ? v : []).map(str).filter(Boolean).slice(0, max).join('::')
 const sectionOf = (marketplace) => marketplace.toLowerCase()
-const descriptionColumn = (template) => typedColumns(template).find((c) => isDescriptionField(c.header))
+export const descriptionColumn = (template) => typedColumns(template).find((c) => isDescriptionField(c.header))
 
 /** What still has to be done before the button works: [] when ready. `used` is { Meesho: template, Flipkart: template }. */
 export function textIssues({ content, platforms, used }) {
   const out = []
   for (const m of platforms) {
     const text = content?.[sectionOf(m)]
-    if (m === 'Meesho' && !str(text?.productName)) out.push('Fill the Meesho product name.')
+    if (m === 'Meesho') {
+      const name = str(text?.productName)
+      const max = used.Meesho?.columns.find((c) => c.rowField === 'productName')?.maxLength
+      if (!name) out.push('Fill the Meesho product name.')
+      else if (max && name.length > max) out.push(`Shorten the Meesho product name to ${max} characters (it has ${name.length}).`)
+      for (const c of content.colours || []) if (max && str(c.productName).length > max) out.push(`${c.name}: shorten the Meesho product name to ${max} characters.`)
+    }
     const column = descriptionColumn(used[m])
     if (!column) continue
     const description = str(text?.description)
@@ -35,12 +41,15 @@ export function textIssues({ content, platforms, used }) {
 export const withoutDescription = (platforms, used) => platforms.filter((m) => !descriptionColumn(used[m]))
 
 /** The own text of one colour from its set, or null: { colour, productName?, extra, append }. See ownText in designs.js. */
-function colourPatch(set, platforms, used) {
-  const text = { colour: set.name, extra: {}, append: {} }
+function colourPatch(set, platforms, used, now) {
+  // Text of a marketplace that is not filled this time stays.
+  const text = { colour: set.name, ...(now?.productName && { productName: now.productName }), extra: { ...now?.extra }, append: { ...now?.append } }
+  const done = new Set()
   if (platforms.includes('Meesho') && str(set.productName)) text.productName = str(set.productName)
   for (const m of platforms) {
     const column = descriptionColumn(used[m])
-    if (column && str(set[LINE[m]]) && !text.append[column.header]) text.append[column.header] = str(set[LINE[m]])
+    if (column && str(set[LINE[m]]) && !done.has(column.header)) text.append[column.header] = str(set[LINE[m]])
+    done.add(column?.header)
   }
   if (platforms.includes('Flipkart')) {
     const { keywords } = listingTextColumns(used.Flipkart)
@@ -50,7 +59,10 @@ function colourPatch(set, platforms, used) {
   return text.productName || Object.keys(text.extra).length || Object.keys(text.append).length ? text : null
 }
 
-/** The changes to the design: { productName?, extra, dSame?, colours? }. */
+/**
+ * The changes to the design: { productName?, extra, dSame?, colours? }. `platforms` are the ones to fill; `used` has the
+ * template of every marketplace of the catalogue.
+ */
 export function textPatch({ design, content, platforms, used }) {
   const patch = { extra: { ...design.extra } }
   const descriptions = []
@@ -71,12 +83,15 @@ export function textPatch({ design, content, platforms, used }) {
     }
   }
   // Each marketplace has its own text now, so the form shows a description box for each.
-  if (descriptions.length > 1 && descriptions[0][0] !== descriptions[1][0]) patch.dSame = false
+  const both = ['Meesho', 'Flipkart'].map((m) => descriptionColumn(used[m])?.header)
+  if (descriptions.length && both.every(Boolean) && both[0] !== both[1]) {
+    patch.dSame = false // filling only one leaves the other's text as it was
+  }
   // The other colours: only their own text is added; SKU, colour and photos stay.
   const setOf = (c) => (content.colours || []).find((s) => s.name === sareeColourName(c.extra))
   if (design.colours.slice(1).some(setOf)) {
     patch.colours = design.colours.map((c, i) => {
-      const text = i > 0 && setOf(c) ? colourPatch(setOf(c), platforms, used) : null
+      const text = i > 0 && setOf(c) ? colourPatch(setOf(c), platforms, used, ownText(c)) : null
       return text ? { ...c, text } : c
     })
   }

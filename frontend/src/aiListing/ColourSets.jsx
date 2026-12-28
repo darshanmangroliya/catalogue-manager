@@ -12,7 +12,7 @@ export default function ColourSets({ colours, sets, platforms, busy, disabled, w
         {colours.map(({ name, languages }) => {
           const set = sets.find((s) => s.name === name)
           return (
-            <div key={name} role="group" aria-label={`Text for ${name}`} className="rounded-md border border-slate-200 p-3">
+            <div key={name} role="group" aria-label={`Text for ${name}`} className="rounded-lg border border-slate-200 p-3">
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                 <p className="text-sm font-semibold text-slate-900">{name}{languages.length > 0 && <span className="font-normal text-slate-500"> · {languageNames(languages.slice(0, 2))} first</span>}</p>
                 <RegenerateButton target={`colours:${name}`} label={`${name} text`} busy={busy} disabled={disabled} onClick={() => onRegenerate([name], `colours:${name}`)} />

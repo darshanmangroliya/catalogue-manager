@@ -1,4 +1,4 @@
-import { badKey, badModel, dayLimit, minuteLimit, parseJson, postJson, refused, unavailable } from './errors.js'
+import { badKey, badModel, dayLimit, minuteLimit, paidPlan, parseJson, postJson, refused, unavailable } from './errors.js'
 
 // Groq (free plan). Its vision model takes 3 photos per request, but each photo is about 2,000 tokens of a small
 // per-minute allowance, so 2 are sent.
@@ -6,6 +6,7 @@ const label = 'Groq'
 
 function problem({ status, body, headers }, model) {
   const text = JSON.stringify(body?.error || {})
+  if (status === 402) return paidPlan(label)
   if (status === 429) {
     if (/per day|\((?:RPD|TPD)\)/i.test(text)) return dayLimit(label)
     return minuteLimit(label, Math.ceil(Number(headers.get('retry-after'))) || 0)

@@ -4,6 +4,7 @@ import { z } from '../validators/zod.js'
 import { MARKETPLACES } from '../validators/account.schemas.js'
 import { PHOTO_ROLES } from './models/AiListing.js'
 import { LANGUAGES } from './localWords.js'
+import { ENGINES } from './engines.js'
 
 const text = (describe) => ({ kind: 'text', describe })
 const list = (max, describe) => ({ kind: 'list', max, describe })
@@ -46,6 +47,8 @@ export const TEXT = {
     primary: list(6, '3 to 6 main search words'),
     secondary: list(10, '5 to 10 supporting search words'),
     longTail: list(10, '5 to 10 longer search phrases of 4 or more words'),
+    phrases: list(10, '5 to 10 search phrases that fit only this product: its colour together with its border, pallu, print or work'),
+    alternatives: list(12, '5 to 12 other words buyers use for the same thing, e.g. sari, sadi, ladies saree, local language words'),
   },
   tips: {
     sellingPoints: list(6, 'strongest selling points of this saree'),
@@ -74,6 +77,7 @@ export const ATTRIBUTES = {
   border: 'Border design, width and colour',
   pallu: 'Pallu design',
   blouse: 'Blouse piece, only if one is visible',
+  technique: 'Whether the design looks printed, embroidered or woven, starting with "Looks", e.g. "Looks printed"',
   decoration: 'Decorative elements that are visible (shine, dots, stones, thread-like work), described by look only',
   style: 'Overall style',
   occasions: 'Suitable occasions, comma separated',
@@ -82,6 +86,7 @@ export const ATTRIBUTES = {
 // Known to the seller only. The AI fills them from the seller's own description, never from a photo.
 export const SELLER_ATTRIBUTES = {
   fabric: 'Fabric',
+  type: 'Saree type, e.g. Banarasi, Paithani, daily wear',
   work: 'Work or technique, e.g. zari weaving, embroidery',
   facts: 'Other facts that fit no other field, e.g. saree length, blouse piece length, washing',
 }
@@ -89,7 +94,7 @@ export const SELLER_ATTRIBUTES = {
 export const OWN_ATTRIBUTES = [...Object.keys(SELLER_ATTRIBUTES), 'notes']
 export const MAX_NOTES = 1000
 // A photo can suggest these but never prove them, so they always start as "please confirm".
-export const ALWAYS_CONFIRM = ['fabricLook', 'decoration', 'blouse']
+export const ALWAYS_CONFIRM = ['fabricLook', 'technique', 'decoration', 'blouse']
 
 const strict = (properties) => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false })
 const jsonOf = (f) => (f.kind === 'text' ? { type: 'string', description: f.describe } : { type: 'array', items: { type: 'string' }, description: f.describe })
@@ -180,6 +185,10 @@ const content = z.object({
 // The languages whose words go into a set of keywords (localWords.js).
 const languages = z.array(z.enum(LANGUAGES)).max(LANGUAGES.length).default([])
 // The other AI's answer, pasted by the seller, in place of a request to the AI service.
+const engine = z.enum(ENGINES).optional()
+// Length limits of the marketplaces' templates, where they have one.
+const limit = z.number().int().min(20).max(20000).optional()
+const limits = z.partialRecord(z.enum(MARKETPLACES), z.object({ name: limit, description: limit })).default({})
 const answer = z.string().max(100000, 'That is too long. Paste only the answer.').optional()
 const objectId = z.string().regex(/^[0-9a-f]{24}$/i, 'Choose one from the list')
 
@@ -187,6 +196,7 @@ export const analyseSchema = z.object({
   id: objectId.optional(),
   photos: z.array(z.object({ url: z.url('Each photo must be a web link').max(1000), role: z.enum(PHOTO_ROLES).default('other') })).min(1, 'Add at least one photo').max(8, 'Use up to 8 photos'),
   notes: z.string().trim().max(MAX_NOTES, `Keep your description under ${MAX_NOTES} characters`).default(''),
+  engine,
   fresh: z.boolean().default(false),
   answer,
 })
@@ -195,6 +205,8 @@ export const generateSchema = z.object({
   content: content.default({}),
   targets: z.array(z.string().max(60)).min(1).max(10).refine((t) => t.every(readTarget), 'Unknown section'),
   languages,
+  engine,
+  limits,
   colours: z.array(z.object({ name: colourName, languages })).max(MAX_COLOURS, `Up to ${MAX_COLOURS} colours at a time`).default([]),
   fresh: z.boolean().default(false),
   answer,

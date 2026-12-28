@@ -21,8 +21,10 @@ const SAVED = 'Your work is saved.'
 export const minuteLimit = (label, seconds) =>
   new AiError('minute', `${label}: too many requests in the last minute. Wait ${seconds ? `about ${seconds} seconds` : 'a minute'}, then try again. ${SAVED}`)
 export const dayLimit = (label, hint = '') =>
-  new AiError('day', `${label}: today's free limit is used up.${hint ? ` ${hint}` : ''} ${SAVED} New Catalogue works as usual.`)
+  new AiError('day', `${label}: today's free limit is used up.${hint ? ` ${hint}` : ''} ${SAVED} You can go on without AI.`)
 export const badKey = (label, where) => new AiError('key', `${label} did not accept the API key. Check ${where} in backend/.env, then restart the app.`)
+// A paid project without credit answers 402. The app is meant to run on the free plan only.
+export const paidPlan = (label) => new AiError('key', `${label} asked for payment, so this key belongs to a paid project. Nothing was written. Use a key from a project without billing.`)
 export const badModel = (label, model, where) => new AiError('setup', `${label} does not have the model “${model}”. Check ${where} in backend/.env, then restart the app.`)
 export const unavailable = (label) => new AiError('unavailable', `${label} is not answering right now. Try again in a few minutes. ${SAVED}`)
 export const refused = (label) => new AiError('refused', `${label} refused this request. Try other photos, or change the details, then try again.`)

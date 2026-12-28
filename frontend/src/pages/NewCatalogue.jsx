@@ -1313,7 +1313,7 @@ export default function NewCatalogue() {
       </div>
 
       {writingDesign && (
-        <WriteWithAi key={writingDesign.key} design={writingDesign} label={`Design ${designs.indexOf(writingDesign) + 1}`} platforms={platforms} used={used}
+        <WriteWithAi key={writingDesign.key} design={writingDesign} label={`Design ${designs.indexOf(writingDesign) + 1}`} platforms={platforms} used={used} category={category}
           accountIds={Object.fromEntries(platforms.map((m) => [m, newBy[m].map((a) => a.id)]))}
           onKeep={(ai) => patchDesign(writingDesign.key, { ai })} onClose={() => setWriting(null)}
           onUse={(patch) => { patchDesign(writingDesign.key, patch); toast('Text added to the design. Read it through, then fill the SKU, prices and other details.') }} />

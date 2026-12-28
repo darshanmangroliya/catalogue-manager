@@ -3,6 +3,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { LANGUAGES, languagesFor } from '../src/aiListing/fields.js'
+import { formDetails, withFormDetails } from '../src/aiListing/formDetails.js'
 import { alreadyUsed, replacedParts, textIssues, textPatch, withoutDescription } from '../src/aiListing/toDesign.js'
 import { designFields, formFields, platformRows, setSameDescription } from '../src/utils/platforms.js'
 import { designIssues, savedState, wizardFromSaved } from '../src/utils/wizard.js'
@@ -18,7 +19,7 @@ const content = {
 }
 const colour = (sku, name) => ({ key: sku, sku, images: [`https://x/${sku}.jpg`], extra: { Color: name } })
 const design = { key: 'k', productName: '', price: '899', mrp: '1999', extra: { Pattern: 'Woven' }, colours: [colour('A 001', 'Blue'), colour('A 002', 'Red')] }
-const patch = (platforms, d = design) => textPatch({ design: d, content, platforms, used })
+const patch = (platforms, d = design) => textPatch({ design: d, content, platforms, used: Object.fromEntries(platforms.map((m) => [m, used[m]])) })
 
 test('Meesho: only the name and description change', () => {
   assert.deepEqual(patch(['Meesho']), { productName: 'Blue Saree with Gold Border', extra: { Pattern: 'Woven', 'Product Description': 'Meesho words, blue.' } })
@@ -111,4 +112,30 @@ test('seven colours share out the states, and every one gets Hindi', () => {
   assert.equal(new Set(sets.map((s) => s[1])).size, 7)
   assert.deepEqual(languagesFor(['ta'], 3), ['ta'])
   assert.deepEqual(languagesFor([], 3), [])
+})
+
+test('one of two marketplaces is filled: the other one keeps its description and its text for each colour', () => {
+  const colours = [{ name: 'Red', keywords: ['red saree'], productName: 'Red Saree', line: 'Meesho end.', flipkartLine: 'Flipkart end.' }]
+  const mine = { ...design, dSame: true, extra: { 'Product Description': 'Mine.', Description: 'Mine.' } }
+  const meesho = { ...mine, ...textPatch({ design: mine, content: { ...content, colours }, platforms: ['Meesho'], used }) }
+  assert.deepEqual([meesho.dSame, meesho.extra.Description, meesho.extra['Search Keywords']], [false, 'Mine.', undefined])
+  const both = { ...meesho, ...textPatch({ design: meesho, content: { ...content, colours }, platforms: ['Flipkart'], used }) }
+  assert.equal(both.extra['Product Description'], 'Meesho words, blue.')
+  assert.deepEqual(both.colours[1].text, { colour: 'Red', productName: 'Red Saree', extra: { 'Search Keywords': 'red saree' }, append: { 'Product Description': 'Meesho end.', Description: 'Flipkart end.' } })
+})
+
+test('a product name over the template limit has to be shortened first', () => {
+  const short = { Meesho: { ...Meesho, columns: Meesho.columns.map((c) => (c.rowField === 'productName' ? { ...c, maxLength: 20 } : c)) } }
+  assert.match(textIssues({ content, platforms: ['Meesho'], used: short }).join(), /product name to 20 characters \(it has 27\)/)
+})
+
+test('details of the form and the category are used as facts, but never over your own', () => {
+  const category = { presets: [{ template: 'tm', values: { 'Saree Fabric': 'Art Silk' } }] }
+  const form = formDetails({ design: { ...design, extra: {} }, category, platforms: ['Meesho'], used })
+  assert.deepEqual(form, { fabric: { value: 'Art Silk', confirmed: true, source: 'form' } })
+  const at = (fabric) => withFormDetails(fabric ? { fabric } : {}, form).fabric
+  assert.equal(at(null).value, 'Art Silk')
+  assert.equal(at({ value: 'Silk?', confirmed: false, source: 'check' }).value, 'Art Silk')
+  assert.equal(at({ value: 'Cotton', confirmed: true, source: 'you' }).value, 'Cotton')
+  assert.equal(at({ value: 'Art Silk', confirmed: false, source: 'form' }).confirmed, false) // you unticked it
 })

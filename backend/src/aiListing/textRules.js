@@ -80,6 +80,9 @@ export function cleanGenerated(sections, { attributes, meeshoWords, blockedWords
   return out
 }
 
+/** Words of 4 or more letters that a title has twice. */
+const repeatedWords = (t) => [...new Set((String(t || '').toLowerCase().match(/\p{L}{4,}/gu) || []).filter((w, i, all) => w !== 'with' && all.indexOf(w) !== i))]
+
 /** Warnings for the page: [{ path: "meesho.description", message }]. Nothing is blocked; the seller decides. */
 export function checkContent(content = {}, { attributes, meeshoWords, blockedWords }) {
   const out = []
@@ -97,6 +100,14 @@ export function checkContent(content = {}, { attributes, meeshoWords, blockedWor
     }
     if (PROMISES.test(t)) add(`“${PROMISES.exec(t)[0]}” is a promise or an offer. Marketplaces don't allow it.`)
   }
+  const checkTitle = (path, t) => {
+    const twice = repeatedWords(t)
+    if (twice.length) out.push({ path, message: `Uses ${quote(twice)} twice. Say it once and use the space for another word buyers search.` })
+  }
+  for (const k of Object.keys(TEXT.titles)) checkTitle(`titles.${k}`, content.titles?.[k])
+  checkTitle('flipkart.title', content.flipkart?.title)
+  checkTitle('meesho.productName', content.meesho?.productName)
+  for (const c of content.colours || []) checkTitle(`colours.${c.name}.productName`, c.productName)
   for (const [s, fields] of Object.entries(TEXT)) {
     if (s === 'tips') continue
     for (const k of Object.keys(fields)) if (k !== 'confirm') check(`${s}.${k}`, words(content[s]?.[k]), s === 'meesho')

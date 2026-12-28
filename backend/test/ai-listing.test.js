@@ -9,7 +9,7 @@ import request from 'supertest'
 import { startTestApp, stopTestApp, clearDB, owner } from './helpers.js'
 import { TEXT } from '../src/aiListing/schemas.js'
 
-const KEYS = ['AI_PROVIDER', 'AI_BACKUP_PROVIDER', 'GEMINI_API_KEY', 'GEMINI_MODEL', 'GROQ_API_KEY', 'GROQ_MODEL', 'OLLAMA_URL', 'OLLAMA_MODEL']
+const KEYS = ['AI_LOCAL_ONLY', 'AI_PROVIDER', 'AI_BACKUP_PROVIDER', 'GEMINI_API_KEY', 'GEMINI_MODEL', 'GROQ_API_KEY', 'GROQ_MODEL', 'OLLAMA_URL', 'OLLAMA_MODEL']
 const before_ = Object.fromEntries(KEYS.map((k) => [k, process.env[k]]))
 const realFetch = globalThis.fetch
 const CLOUD = 'https://res.cloudinary.com/demo/image/upload/'
@@ -289,7 +289,7 @@ test('ai: unconfirmed claims are flagged, and allowed once you confirm them', as
 
 test('ai: keywords with an unconfirmed claim are dropped, and Meesho text gets the refused words replaced', async () => {
   const l = (await analyse()).body.listing
-  answer = () => gemini({ keywords: { primary: ['blue saree', 'pure silk saree'], secondary: ['party saree'], longTail: ['blue saree with gold border'] }, meesho: { description: 'A maroon saree.' } })
+  answer = () => gemini({ keywords: { primary: ['blue saree', 'pure silk saree'], secondary: ['party saree'], longTail: ['blue saree with gold border'], phrases: ['blue saree with dots'], alternatives: ['blue sadi'] }, meesho: { description: 'A maroon saree.' } })
   const c = (await write(l, ['keywords', 'meesho.description'])).body.listing.content
   assert.deepEqual(c.keywords.primary, ['blue saree'])
   assert.equal(c.meesho.description, 'A deep red saree.')
@@ -314,6 +314,96 @@ test('ai: only its own two collections are written', async () => {
   const end = await count()
   const changed = Object.keys(end).filter((k) => end[k] !== (start[k] || 0)).sort()
   assert.deepEqual(changed, ['ailistings', 'aiusages'])
+})
+
+test('ai: "Without AI" writes a full listing with no service at all, even when online AI is switched off', async () => {
+  Object.assign(process.env, { AI_LOCAL_ONLY: 'true' })
+  const engine = 'basic'
+  const notes = 'Soft art silk Banarasi saree, 4 inch zari border, contrast pallu, 0.8 m unstitched blouse piece. For wedding and party. No embroidery'
+  const l = (await analyse({ photos, notes, engine })).body.listing
+  const value = (k) => l.attributes[k]?.value
+  assert.deepEqual([value('fabric'), value('type'), value('border'), value('blouse'), value('occasions')], ['Soft art silk', 'Banarasi', '4 inch zari border', '0.8 m unstitched blouse piece', 'wedding, party'])
+  assert.equal(l.attributes.fabric.source, 'notes')
+  assert.equal(value('work'), undefined) // "No embroidery"
+  const attributes = { ...l.attributes, baseColour: { value: 'Blue', confirmed: true, source: 'form' } }
+  const sevenColours = ['Red', 'Green', 'Pink', 'Rama', 'Maroon', 'Yellow'].map((name) => ({ name, languages: ['hi', 'gu', 'mr'] }))
+  const all = [...Object.keys(TEXT), 'colours']
+  const ask = (patch = {}) => write({ ...l, attributes }, all, { engine, colours: sevenColours, languages: ['hi', 'gu', 'mr'], limits: { Meesho: { name: 60, description: 300 } }, ...patch })
+  const r = await ask()
+  assert.equal(r.status, 200, JSON.stringify(r.body))
+  const { content, warnings, provider } = r.body.listing
+  assert.equal(provider, 'Without AI')
+  assert.deepEqual(warnings, [])
+  assert.equal(new Set(Object.values(content.titles)).size, 10)
+  assert.ok(Object.values(content.titles).every((t) => t.length <= 100))
+  assert.ok(content.meesho.productName.length <= 60 && content.meesho.description.length <= 300)
+  assert.notEqual(content.meesho.description, content.flipkart.description)
+  assert.ok(content.flipkart.description.length >= 250)
+  for (const c of content.colours) assert.ok(c.keywords.length >= 25, `${c.name}: ${c.keywords.length}`)
+  assert.equal(new Set(content.colours.map((c) => c.keywords[1])).size, 6)
+  assert.ok(content.colours[0].keywords.includes('lal shaadi wali sadi'))
+  assert.ok(!JSON.stringify(content.colours).includes('blue'))
+  // Again: other words. And not one request to any AI service.
+  const again = (await write({ ...l, attributes, content }, ['flipkart.description'], { engine })).body.listing.content
+  assert.notEqual(again.flipkart.description, content.flipkart.description)
+  assert.equal(calls.length, 0)
+  // Picking Gemini while online AI is off is refused, not sent.
+  assert.match((await analyse({ photos, engine: 'gemini' })).body.error.message, /switched off/)
+  assert.equal(calls.length, 0)
+  delete process.env.AI_LOCAL_ONLY
+})
+
+test('ai: "Without AI" states nothing that is not confirmed', async () => {
+  const l = (await analyse({ photos, engine: 'basic' })).body.listing
+  const no = (value) => ({ value, confirmed: false, source: 'check' })
+  const attributes = { baseColour: { value: 'Rama', confirmed: true, source: 'form' }, fabric: no('Silk'), border: no('Zari border'), pallu: no('Peacock'), occasions: no('Wedding') }
+  const { titles, flipkart, meesho } = (await write({ ...l, attributes }, ['titles', 'flipkart', 'meesho'], { engine: 'basic' })).body.listing.content
+  assert.ok(!/silk|zari|peacock|wedding|shaadi/i.test(JSON.stringify([titles, flipkart, meesho])))
+  assert.ok(flipkart.confirm.includes('Fabric'))
+})
+
+test('ai: the status lists the ways to write, and Ollama says what is missing', async () => {
+  delete process.env.GEMINI_API_KEY
+  let tags = null
+  const inner = globalThis.fetch
+  globalThis.fetch = async (url, init) => (String(url).endsWith('/api/tags') ? (tags ? json(200, { models: tags.map((name) => ({ name })) }) : Promise.reject(new TypeError('refused'))) : inner(url, init))
+  const engines = async () => Object.fromEntries((await agent.get('/api/ai-listing/status')).body.status.engines.map((e) => [e.id, e]))
+  let e = await engines()
+  assert.deepEqual(Object.keys(e), ['gemini', 'ollama', 'basic'])
+  assert.deepEqual([e.gemini.ready, e.ollama.ready, e.basic.ready], [false, false, true])
+  assert.match(e.ollama.message, /not running/)
+  tags = ['other:1b']
+  assert.match((await engines()).ollama.message, /ollama pull qwen3-vl:2b/)
+  tags = ['qwen3-vl:2b']
+  e = await engines()
+  assert.equal(e.ollama.ready, true)
+
+  // The small model looks at the photos and rewrites one text; the full listing is written by the rules.
+  answer = (c) => json(200, { message: { content: JSON.stringify(c.body.format.properties.isSaree ? analysis() : fill(c.body.format)) } })
+  const l = (await analyse({ photos, engine: 'ollama' })).body.listing
+  assert.equal(calls.length, 1)
+  assert.equal((await write(l, ['titles', 'meesho'], { engine: 'ollama' })).body.listing.provider, 'Without AI')
+  assert.equal(calls.length, 1)
+  assert.equal((await write(l, ['meesho.description'], { engine: 'ollama' })).body.listing.provider, 'Ollama')
+  assert.equal(calls.length, 2)
+  assert.ok(calls.every((c) => c.url.startsWith('http://127.0.0.1:11434/')))
+})
+
+test('ai: a key of a paid project is refused with a clear message, and the backup is not tried', async () => {
+  Object.assign(process.env, { AI_BACKUP_PROVIDER: 'groq', GROQ_API_KEY: 'k' })
+  answer = () => json(402, { error: {} })
+  const res = await analyse()
+  assert.equal(res.status, 400)
+  assert.match(res.body.error.message, /asked for payment/)
+  assert.equal(calls.length, 1)
+})
+
+test('ai: a word used twice in a title is flagged; length limits are in the request', async () => {
+  const l = (await analyse()).body.listing
+  const w = (await agent.put(`/api/ai-listing/${l.id}`).send({ content: { titles: { best: 'Blue Saree with Border, Festive Saree' } } })).body.listing.warnings
+  assert.match(w.find((x) => x.path === 'titles.best').message, /“saree” twice/)
+  await write(l, ['meesho'], { limits: { Meesho: { name: 75 } } })
+  assert.match(calls.at(-1).body.contents[0].parts[0].text, /Meesho product name: 75 characters/)
 })
 
 const colours = [{ name: 'Red', languages: ['hi', 'mr'] }, { name: 'Deep Green', languages: ['ta'] }]

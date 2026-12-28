@@ -1,7 +1,11 @@
 import crypto from 'node:crypto'
 import AiListing from './models/AiListing.js'
-import { askAi, readAnswer } from './providers/index.js'
-import { analysisSchema, readAnalysis, readTarget, readText, SECTIONS, SELLER_ATTRIBUTES, textSchema } from './schemas.js'
+import { askAi, BASIC_LABEL, readAnswer } from './providers/index.js'
+import { aiConfig } from './config.js'
+import { BASIC } from './engines.js'
+import { detailsInNotes, writeBasic } from './basicWriter.js'
+import { photoColours } from './photoColours.js'
+import { analysisSchema, ATTRIBUTES, readAnalysis, readTarget, readText, SECTIONS, SELLER_ATTRIBUTES, TEXT, textSchema } from './schemas.js'
 import { ANALYSE_SYSTEM, analysePrompt, handPrompt, PROMPT_VERSION, WRITE_SYSTEM, writePrompt } from './prompts.js'
 import { checkContent, cleanGenerated, detailsFrom } from './textRules.js'
 import { loadBlockedWords, loadMeeshoWords } from '../controllers/meeshoWords.controller.js'
@@ -32,6 +36,7 @@ export async function toPublic(d) {
     analysedNotes: d.analysis?.notes || '', // your description as it was when the photos were analysed
     attributes: d.attributes || {},
     content: d.content || {},
+    generated: d.generated || {}, // as written, to know which texts you changed
     warnings: checkContent(d.content, await rules(d.attributes)),
     provider: d.provider,
     model: d.model,
@@ -69,14 +74,38 @@ const analyseRequest = (photos, notes) => ({
   check: readAnalysis,
 })
 
-function writeRequest(context, { targets, colours, languages, current }) {
+function writeRequest(context, { targets, colours, languages, limits, current }) {
   const wanted = targets.map(readTarget)
   return {
     system: WRITE_SYSTEM,
-    prompt: writePrompt({ ...context, targets: wanted, languages, colours, current }),
+    prompt: writePrompt({ ...context, targets: wanted, languages, colours, limits, current }),
     schema: textSchema(wanted, colours),
     check: (raw) => readText(raw, wanted, colours),
   }
+}
+
+/** "Without AI": the colours counted from the photos, and the seller's own description sorted into details. */
+async function analyseBasic(photos, notes) {
+  let colours = { main: '', others: [] }
+  try {
+    colours = await photoColours((await loadPhotos(photos.filter((p, i) => i === 0 || p.role === 'front').slice(0, 2))).map((p) => Buffer.from(p.data, 'base64')))
+  } catch { /* the photo could not be read: you type the colour */ }
+  const said = detailsInNotes(notes)
+  const fromPhoto = { baseColour: colours.main, secondaryColours: colours.others.join(', ') }
+  const seen = Object.fromEntries(Object.keys({ ...ATTRIBUTES, ...SELLER_ATTRIBUTES }).map((k) => [k, { value: said[k] || fromPhoto[k] || '', clear: false, fromSeller: Boolean(said[k]) }]))
+  return { data: { isSaree: true, seen }, provider: BASIC_LABEL, model: '' }
+}
+
+// Fixed rules write everything for "Without AI". They also write the long parts for Ollama: a model small enough for a
+// normal computer can rewrite one text, but not a full listing with 30 keywords for each colour.
+const byRules = (engine, targets) => engine === BASIC || (engine === 'ollama' && !(targets.length === 1 && targets[0][1] && TEXT[targets[0][0]][targets[0][1]].kind === 'text'))
+
+/** The text by fixed rules, cleaned like the AI's. Each time in other words than the text it replaces. */
+function writeByRules(context, { targets, before = {}, ...asked }) {
+  const versions = [0, 1, 2, 3].map((variant) => cleanGenerated(writeBasic({ ...context, ...asked, targets, variant }), context))
+  const old = JSON.stringify(targets.map(([s, f]) => (s === 'colours' ? asked.colours.map((c) => before.colours?.find((x) => x.name === c.name)) : f ? before[s]?.[f] : before[s])))
+  const now = (v) => JSON.stringify(targets.map(([s, f]) => (f ? v[s][f] : v[s])))
+  return versions[(versions.findIndex((v) => now(v) === old) + 1) % versions.length]
 }
 
 /** The requests as text for another AI, for when the free limit is reached. Nothing is sent or saved. */
@@ -87,16 +116,17 @@ export async function generateByHand(id, { attributes, content, ...asked }) {
 }
 
 /** Looks at the photos (or reuses the saved result for the same photos and description) and returns the listing with its details. */
-export function analyse({ id, photos, notes, fresh, answer }, user) {
+export function analyse({ id, photos, notes, engine = aiConfig().provider, fresh, answer }, user) {
   const photosKey = photosKeyOf(photos, notes)
-  return once(`analyse:${id || ''}:${photosKey}:${answer ? hash(answer) : ''}`, async () => {
+  return once(`analyse:${engine}:${id || ''}:${photosKey}:${answer ? hash(answer) : ''}`, async () => {
     const d = id ? await findOr404(id) : new AiListing({ createdBy: user._id, photosKey })
-    let found = fresh || answer ? null : await AiListing.findOne({ photosKey, analysis: { $ne: null } }).sort({ updatedAt: -1 }).lean()
+    let found = fresh || answer ? null : await AiListing.findOne({ photosKey, 'analysis.engine': engine }).sort({ updatedAt: -1 }).lean()
     if (!found) {
       const { data, provider, model } = answer
         ? readAnswer(answer, readAnalysis)
-        : await askAi({ ...analyseRequest(photos, notes), images: await loadPhotos(photos) })
-      found = { analysis: { isSaree: data.isSaree, notes, attributes: detailsFrom(data.seen, notes) }, provider, model }
+        : engine === BASIC ? await analyseBasic(photos, notes)
+          : await askAi({ ...analyseRequest(photos, notes), engine, images: await loadPhotos(photos) })
+      found = { analysis: { engine: answer ? 'other' : engine, isSaree: data.isSaree, notes, attributes: detailsFrom(data.seen, notes) }, provider, model }
     }
     // Fabric, work and other facts that you typed or corrected yourself are kept.
     const own = Object.fromEntries(Object.entries(d.attributes || {}).filter(([k, a]) => k in SELLER_ATTRIBUTES && a.source === 'you' && a.value.trim()))
@@ -114,9 +144,9 @@ const mergeColours = (old = [], written = []) => [...old.filter((c) => !written.
  * Writes the asked parts from the confirmed details. Other parts, with your edits, stay as they are. With `answer`
  * (another AI's, pasted) nothing is asked.
  */
-export function generate(id, { attributes, content, targets, languages, colours, fresh, answer }) {
+export function generate(id, { attributes, content, targets, languages, colours, limits, engine = aiConfig().provider, fresh, answer }) {
   const list = [...new Set(targets)].sort()
-  const textKey = textKeyOf(attributes, list, languages, colours)
+  const textKey = textKeyOf(attributes, list, languages, colours, engine)
   return once(`write:${id}:${textKey}:${answer ? hash(answer) : ''}`, async () => {
     const d = await findOr404(id)
     const whole = list.every((t) => SECTIONS.includes(t))
@@ -127,11 +157,17 @@ export function generate(id, { attributes, content, targets, languages, colours,
       return d
     }
     const context = await rules(attributes)
-    const request = writeRequest(context, { targets: list, colours, languages, current: d.content })
+    const request = writeRequest(context, { targets: list, colours, languages, limits, current: d.content })
     // Your edits are saved before asking, so a reached limit never loses them.
     await d.save()
-    const { data, provider, model } = answer ? readAnswer(answer, request.check) : await askAi(request)
-    const { colours: sets, ...written } = cleanGenerated(data, context)
+    const targetsAsked = list.map(readTarget)
+    let result
+    if (!answer && byRules(engine, targetsAsked)) result = { text: writeByRules(context, { targets: targetsAsked, before: d.generated, languages, colours, limits, photos: d.photos }), provider: BASIC_LABEL, model: '' }
+    else {
+      const { data, ...by } = answer ? readAnswer(answer, request.check) : await askAi({ ...request, engine })
+      result = { text: cleanGenerated(data, context), ...by }
+    }
+    const { text: { colours: sets, ...written }, provider, model } = result
     // Read again: something else may have been saved while the AI was writing.
     const now = await findOr404(id)
     const merge = (old = {}) => ({ ...old, ...Object.fromEntries(Object.entries(written).map(([s, f]) => [s, { ...old[s], ...f }])), ...(sets && { colours: mergeColours(old.colours, sets) }) })

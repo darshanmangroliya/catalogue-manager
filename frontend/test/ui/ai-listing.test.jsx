@@ -19,11 +19,16 @@ const templates = {
 const url = 'https://res.cloudinary.com/demo/image/upload/a.jpg'
 const photo = { url, role: 'front' }
 const attributes = { baseColour: { value: 'Navy', confirmed: true, source: 'photo' }, decoration: { value: 'Gold shine', confirmed: false, source: 'check' } }
-const text = (section, fields) => Object.fromEntries(fields.map(([k, , kind]) => [k, kind === 'list' ? [`${section} ${k} 1`, `${section} ${k} 2`] : `${section} ${k} text`]))
+const text = (section, fields) => Object.fromEntries(fields.map(([k, , kind]) => [k, ['list', 'keywords'].includes(kind) ? [`${section} ${k} 1`, `${section} ${k} 2`] : `${section} ${k} text`]))
 const all = { titles: Object.fromEntries(TITLES.map(([k]) => [k, `Title ${k}`])), flipkart: text('F', FLIPKART), meesho: text('M', MEESHO), keywords: text('K', KEYWORDS), tips: text('T', TIPS) }
 const { flipkart, ...content } = all // what a Meesho-only design has
 const listing = (patch = {}) => ({ id: 'l1', photos: [photo], isSaree: true, analysedNotes: '', attributes, content: {}, warnings: [], transfers: [], ...patch })
-const ready = { configured: true, provider: 'Gemini', model: 'gemini-3.5-flash-lite', maxImages: 8, usedToday: 3, backup: '', message: '' }
+const engines = [
+  { id: 'gemini', label: 'Gemini', model: 'gemini-3.5-flash-lite', online: true, ready: true, message: '', maxImages: 8, usedToday: 3 },
+  { id: 'ollama', label: 'Ollama', model: 'qwen3-vl:2b', online: false, ready: false, message: 'Ollama is not running on this computer.', maxImages: 2, usedToday: 0 },
+  { id: 'basic', label: 'Without AI', model: '', online: false, ready: true, message: '', maxImages: 8, usedToday: 0 },
+]
+const ready = { main: 'gemini', localOnly: false, engines }
 const button = (name) => screen.getByRole('button', { name })
 const kept = () => JSON.parse(localStorage.getItem('cm:new-catalogue-draft')).designs
 
@@ -39,7 +44,7 @@ async function openForm(platforms = ['Meesho'], design = {}) {
   await screen.findByText(/Up to 50 per file/) // step 4 with the templates loaded
   return accounts
 }
-const openAi = async (u) => { await u.click(button('Write with AI')); await screen.findByText(/requests used today/) }
+const openAi = async (u) => { await u.click(button('Write with AI')); await screen.findByRole('region', { name: 'Way of writing' }) }
 
 beforeEach(() => {
   aiListingApi.status.mockResolvedValue(ready)
@@ -67,11 +72,11 @@ describe('Write with AI', () => {
     expect(screen.queryByRole('link', { name: 'AI Listing Generator' })).toBeNull() // no page of its own
     expect(aiListingApi.status).not.toHaveBeenCalled() // the form asks nothing of the AI by itself
     await openAi(u)
-    expect(screen.getByLabelText('Photo 1 shows')).toHaveValue('front')
+    expect(screen.getByText('Front view')).toBeInTheDocument()
     await u.type(screen.getByLabelText(/Your description of this saree/), 'Art silk')
     aiListingApi.analyse.mockResolvedValue(listing({ analysedNotes: 'Art silk', attributes: { ...attributes, notes: { value: 'Art silk', confirmed: true, source: 'you' }, fabric: { value: 'Art silk', confirmed: true, source: 'notes' } } }))
     await u.click(button('Analyse photos'))
-    expect(aiListingApi.analyse).toHaveBeenCalledWith({ photos: [photo], notes: 'Art silk', fresh: false })
+    expect(aiListingApi.analyse).toHaveBeenCalledWith({ photos: [photo], notes: 'Art silk', engine: 'gemini', fresh: false })
     expect(await screen.findByLabelText('Fabric')).toHaveValue('Art silk')
     expect(screen.getByText('From your description')).toBeInTheDocument()
     // Not proven by the photo: unticked until you say so. Typing a detail ticks it.
@@ -79,7 +84,7 @@ describe('Write with AI', () => {
     await u.type(screen.getByLabelText('Work'), 'Zari')
     expect(screen.getByLabelText('Work is correct')).toBeChecked()
     aiListingApi.generate.mockResolvedValue(listing({ content }))
-    expect(button('Use in this design')).toBeDisabled()
+    expect(button('Approve and insert')).toBeDisabled()
     await u.click(button('Generate listing'))
     const [id, sent] = aiListingApi.generate.mock.calls[0]
     expect(id).toBe('l1')
@@ -88,11 +93,11 @@ describe('Write with AI', () => {
     await u.click(await screen.findByRole('button', { name: 'Use the Premium title for Meesho' }))
     expect(screen.queryByRole('button', { name: 'Use the Premium title for Flipkart' })).toBeNull()
     expect(kept()[0]).toMatchObject({ productName: '', extra: {} })
-    await u.click(button('Use in this design'))
+    await u.click(button('Approve and insert'))
     await waitFor(() => expect(kept()[0]).toMatchObject({ productName: 'Title premium', price: '899', mrp: '1999', extra: { 'Product Description': 'M description text' }, ai: { id: 'l1' } }))
     expect(kept()[0].colours).toEqual([{ key: 'c1', sku: 'A 001', images: [url], extra: {} }])
     expect(aiListingApi.save.mock.calls.at(-1)[1].transfers).toEqual([{ marketplace: 'Meesho', accountId: acc.id }])
-    expect(screen.queryByRole('button', { name: 'Use in this design' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Approve and insert' })).toBeNull()
   })
 
   test('Meesho and Flipkart together: each gets its own description box, and one tick joins them again', async () => {
@@ -103,7 +108,8 @@ describe('Write with AI', () => {
     expect(same()).toBeChecked()
     await openAi(u)
     expect(await screen.findByText(/Replaces the product name now in this design/)).toBeInTheDocument()
-    await u.click(button('Use in this design'))
+    await u.click(button('Approve and insert'))
+    await u.click(button('Replace and insert'))
     await waitFor(() => expect(same()).not.toBeChecked())
     expect(kept()[0].extra).toMatchObject({ 'Product Description': 'M description text', Description: 'F description text', 'Key Features': 'F keyFeatures 1::F keyFeatures 2' })
     expect(screen.getByText('Flipkart description', { selector: 'label' })).toBeInTheDocument()
@@ -117,7 +123,7 @@ describe('Write with AI', () => {
     await openForm(['Meesho'], { ai: { id: 'l1' }, colours: [{ key: 'c1', sku: 'A 001', images: [url], extra: { Color: 'Blue' } }] })
     await openAi(u)
     expect(await screen.findByLabelText('Base colour')).toHaveValue('Blue')
-    expect(screen.getByText('Picked in the form')).toBeInTheDocument()
+    expect(screen.getByText('From your form')).toBeInTheDocument()
   })
 
   test('a marketplace added later: only its text is asked for', async () => {
@@ -125,11 +131,11 @@ describe('Write with AI', () => {
     await openForm(['Meesho', 'Flipkart'], { ai: { id: 'l1' } })
     await openAi(u)
     expect(await screen.findByText(/Fill the Flipkart description/)).toBeInTheDocument()
-    expect(button('Use in this design')).toBeDisabled()
+    expect(button('Approve and insert')).toBeDisabled()
     aiListingApi.generate.mockResolvedValue(listing({ content: all }))
     await u.click(button('Write the missing text'))
     expect(aiListingApi.generate.mock.calls[0][1].targets).toEqual(['flipkart'])
-    await waitFor(() => expect(button('Use in this design')).toBeEnabled())
+    await waitFor(() => expect(button('Approve and insert')).toBeEnabled())
   })
 
   test('one field is written again; other edits stay; a double click sends one request', async () => {
@@ -187,7 +193,7 @@ describe('Write with AI', () => {
     expect(aiListingApi.generate.mock.calls[1][1].colours.map((c) => c.name)).toEqual(['Green'])
     await waitFor(() => expect(within(screen.getByRole('group', { name: 'Text for Green' })).getByLabelText('Meesho product name')).toHaveValue('Newer green'))
     expect(name).toHaveValue('Lal sadi')
-    await u.click(button('Use in this design'))
+    await u.click(button('Approve and insert'))
     const own = await screen.findByRole('group', { name: 'Own text of Red' })
     expect(within(own).getByLabelText('Product name')).toHaveValue('Lal sadi')
     await u.click(within(own).getByRole('button', { name: /Remove/ }))
@@ -253,14 +259,65 @@ describe('Write with AI', () => {
     expect(button('Analyse photos')).toBeDisabled()
   })
 
-  test('without a key the window explains it, and the form still works', async () => {
+  test('without a key you can write without AI, and the choice is remembered', async () => {
     const u = userEvent.setup()
-    aiListingApi.status.mockResolvedValue({ configured: false, message: 'Add GEMINI_API_KEY to backend/.env, then restart the app.' })
+    aiListingApi.status.mockResolvedValue({ ...ready, engines: engines.map((e) => (e.id === 'gemini' ? { ...e, ready: false, message: 'Add GEMINI_API_KEY to backend/.env.' } : e)) })
+    aiListingApi.analyse.mockResolvedValue(listing())
     await openForm()
-    await u.click(button('Write with AI'))
-    expect(await screen.findByText('AI is not set up yet')).toBeInTheDocument()
-    expect(button('Analyse photos')).toBeDisabled()
+    await openAi(u)
+    expect(await screen.findByText(/no AI service is used/)).toBeInTheDocument() // the only one that is ready
+    await u.click(button('Analyse photos'))
+    expect(aiListingApi.analyse.mock.calls[0][0].engine).toBe('basic')
+    await screen.findByLabelText('Base colour')
+    fireEvent.keyDown(screen.getByLabelText('Write with'), { key: 'ArrowDown' })
+    await u.click(await screen.findByText('AI on this computer (Ollama)'))
+    expect(screen.getByText(/Ollama is not running/)).toBeInTheDocument()
+    expect(button('Generate listing')).toBeDisabled()
+    expect(localStorage.getItem('cm:ai-engine')).toBe('ollama')
     await u.click(button('Close'))
     expect(button(/Save as draft/)).toBeEnabled()
+  })
+
+  test('keywords: add, change, remove, and move one to the first 5', async () => {
+    const u = userEvent.setup()
+    const searchKeywords = ['one', 'two', 'three', 'four', 'five', 'six']
+    aiListingApi.get.mockResolvedValue(listing({ content: { ...all, flipkart: { ...all.flipkart, searchKeywords } } }))
+    await openForm(['Flipkart'], { ai: { id: 'l1' } })
+    await openAi(u)
+    const list = () => within(screen.getByRole('list', { name: 'Search keywords list' })).getAllByRole('listitem').map((x) => x.textContent)
+    await u.click(await screen.findByRole('button', { name: 'Move six to the first 5' }))
+    expect(list()).toEqual(['six', 'one', 'two', 'three', 'four', 'five'])
+    await u.click(button('Remove one'))
+    await u.type(screen.getByLabelText('Search keywords'), 'lal sadi, SIX{Enter}')
+    expect(list()).toEqual(['six', 'two', 'three', 'four', 'five', 'lal sadi'])
+    await u.click(button('two'))
+    await u.type(screen.getByLabelText('Change two'), ' saree{Enter}')
+    expect(list()[1]).toBe('two saree')
+  })
+
+  test('one marketplace can be picked; replacing your own words is asked first', async () => {
+    const u = userEvent.setup()
+    aiListingApi.get.mockResolvedValue(listing({ content: all, generated: all }))
+    await openForm(['Meesho', 'Flipkart'], { ai: { id: 'l1' }, productName: 'Old name' })
+    await openAi(u)
+    await u.click(await screen.findByRole('button', { name: 'Flipkart' }))
+    expect(screen.queryByLabelText('Product name')).toBeNull()
+    await u.click(button('Meesho'))
+    const name = screen.getByLabelText('Product name')
+    await u.type(name, ' mine')
+    aiListingApi.generate.mockResolvedValue(listing({ content: { ...all, meesho: { ...all.meesho, productName: 'New' } }, generated: all }))
+    await u.click(button('Regenerate Product description')) // not changed by you: no question
+    expect(aiListingApi.generate).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(button('Regenerate Product name')).toBeEnabled())
+    await u.click(button('Regenerate Product name'))
+    expect(screen.getByText('Replace your changes?')).toBeInTheDocument()
+    await u.click(button('Cancel'))
+    expect(aiListingApi.generate).toHaveBeenCalledTimes(1)
+    expect(name).toHaveValue('M productName text mine')
+    await u.click(button('Approve and insert'))
+    expect(kept()[0].productName).toBe('Old name')
+    await u.click(button('Replace and insert'))
+    await waitFor(() => expect(kept()[0].productName).toBe('M productName text mine'))
+    expect(kept()[0].extra.Description).toBeUndefined()
   })
 })

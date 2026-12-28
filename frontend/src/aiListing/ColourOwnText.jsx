@@ -15,7 +15,7 @@ export default function ColourOwnText({ colour, onChange }) {
     </label>
   )
   return (
-    <div className="mt-3 rounded-md border border-slate-200 bg-white p-3" role="group" aria-label={`Own text of ${text.colour}`}>
+    <div className="mt-3 rounded-lg border border-slate-200 bg-white p-3" role="group" aria-label={`Own text of ${text.colour}`}>
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2"><p className="text-xs font-semibold text-slate-700">Own text of this colour</p>{remove}</div>
       <div className="grid gap-3 sm:grid-cols-2">
         {text.productName !== undefined && box('Product name', text.productName, (productName) => onChange({ ...text, productName }))}

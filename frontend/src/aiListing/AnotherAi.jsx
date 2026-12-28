@@ -18,7 +18,7 @@ export default function AnotherAi({ title, loadPrompt, photos, busy, onAnswer, o
     return () => { open = false }
   }, []) // the parent gives each step its own key
   return (
-    <section aria-label="Use another AI" className="mt-4 rounded-md border border-indigo-200 bg-indigo-50/50 p-4">
+    <section aria-label="Use another AI" className="mt-4 rounded-lg border border-indigo-200 bg-indigo-50/50 p-4">
       <div className="flex items-start justify-between gap-3">
         <h4 className="text-sm font-semibold text-slate-900">{title} with another AI</h4>
         <button type="button" className="btn-ghost px-1.5 py-1" onClick={onClose} aria-label="Close another AI"><X className="h-4 w-4" /></button>

@@ -1,4 +1,4 @@
-import { badAnswer, badKey, badModel, dayLimit, minuteLimit, parseJson, postJson, refused, unavailable } from './errors.js'
+import { badAnswer, badKey, badModel, dayLimit, minuteLimit, paidPlan, parseJson, postJson, refused, unavailable } from './errors.js'
 
 // Google Gemini API (free tier). Google shows your own limits in AI Studio; the daily count starts again at
 // midnight Pacific time.
@@ -7,6 +7,7 @@ const RESET = 'It starts again at midnight Pacific time (12:30 or 1:30 PM in Ind
 
 function problem({ status, body }, model) {
   const text = JSON.stringify(body?.error || {})
+  if (status === 402) return paidPlan(label)
   if (status === 429) {
     if (/PerDay|quota_exceeded/i.test(text)) return dayLimit(label, RESET)
     const seconds = /"retryDelay":"(\d+)/.exec(text)?.[1]

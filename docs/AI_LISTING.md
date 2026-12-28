@@ -1,19 +1,45 @@
 # Write with AI (New Catalogue, step 4)
 
 Turns a design's photos, and a short description of your own, into 10 title ideas, separate Meesho and Flipkart text, keywords
-and selling suggestions. You check and edit everything, then **Use in this design** fills the form. It never uploads anything.
+and selling suggestions. You check and edit everything, then **Approve and insert** fills the form. It never uploads anything.
 
-It is optional. Without a key the window says that AI is not set up, and the rest of the app works as before.
+It is optional, and it never needs a paid service. Pick the way of writing at the top of the window:
 
-## Set it up on Windows (once, free)
+| Write with | Photos | Text | Limits |
+|---|---|---|---|
+| **Without AI** | Finds the main colours only | Fixed rules write everything from the details you confirm. Plainer wording | None. No AI service is used |
+| **AI on this computer** (Ollama) | The model looks at the first 2 photos | Fixed rules write the full listing; the model can rewrite one text at a time | None, but slower. Needs a download of about 2 GB |
+| **Gemini, free key** | The most detail | The most natural wording | A free daily limit. Photos and text are sent to Google |
+
+The app never moves to another service by itself, unless you name a backup in `backend/.env`. To make sure that no online AI is
+ever called, add `AI_LOCAL_ONLY=true` there and restart the app.
+
+**Without AI** needs no setup. The other two are set up once.
+
+## Set up the AI on your computer (Ollama)
+
+Made for a computer with 8 GB of memory. It was not tested on a real Mac, so try one saree first. An Intel Mac is much slower
+than one with an Apple chip (Apple menu, **About This Mac**).
+
+1. Install Ollama from https://ollama.com/download (Mac or Windows), and open it.
+2. In Terminal (Mac) or PowerShell (Windows), download the model, about 1.9 GB:
+
+   ```
+   ollama pull qwen3-vl:2b
+   ```
+
+3. Close other heavy apps and browser tabs. Open **Write with AI** and pick **AI on this computer (Ollama)**.
+
+If the computer becomes slow or it gives poor details, use **Without AI** and type a good description. With 16 GB or more, a
+larger model describes photos better: `ollama pull qwen3-vl:4b`, then `OLLAMA_MODEL=qwen3-vl:4b` in `backend/.env`.
+
+## Set up Gemini (once, free)
 
 1. Open https://aistudio.google.com and sign in with a Google account.
-2. Open **Get API key** and create a key. Leave billing off: a project without billing can't be charged.
-3. In PowerShell, open the settings file from the project folder:
-
-   ```powershell
-   notepad backend\.env
-   ```
+2. Open **Get API key** and create a key. Leave billing off. The free plan needs no billing account.
+   To check, open **Projects** in AI Studio: **Billing Tier** must not say paid. The app can't see this for you.
+3. Open the settings file from the project folder. In PowerShell on Windows: `notepad backend\.env`. In Terminal on a Mac:
+   `open -e backend/.env`
 
 4. Add this line at the end, with your key after the `=`, and save:
 
@@ -22,7 +48,7 @@ It is optional. Without a key the window says that AI is not set up, and the res
    ```
 
 5. Stop the app with `Ctrl+C` and start it again: `npm run dev`.
-6. On **New Catalogue**, step 4, add a photo and press **Write with AI**. The line under the photos shows *Gemini* and the requests used today.
+6. On **New Catalogue**, step 4, add a photo and press **Write with AI**. Pick **Gemini, free key (online)**; the line under it shows the requests used today.
 
 Photos upload to your Cloudinary account, the same as on New Catalogue (Settings → Photo hosting).
 
@@ -37,14 +63,17 @@ Keep the key private. It stays on the backend, is never sent to the browser, and
 2. Press **Write with AI**. Say what each photo shows. It uses up to 8 photos; photos added with Paste link from another website
    can't be read.
 3. In **Your description of this saree**, type what you know, such as fabric, border, work and blouse piece. It is optional. The
-   AI treats it as fact, and follows it where the photo looks different.
+   AI treats it as fact, and follows it where the photo looks different. Fabric, border, work and occasion that the form or the
+   saree category already has are filled in too.
 4. Press **Analyse photos**, then correct the details. Only **ticked** details are stated in the listing. Yellow ones could not
    be proven from the photo or your description: tick them if they are right.
 5. Check the fabric, work and other facts. The AI takes them only from your description, never from a photo. Type any that are missing.
 6. Under **Words village buyers search with**, keep the languages you want ticked. Your choice is remembered.
-7. Press **Generate listing**. Edit any text, or press **Regenerate** beside one part to rewrite only that part.
-8. Read the yellow warnings: claims you have not confirmed, words Meesho refuses, promises and offers.
-9. Press **Use in this design**. The line beside the button says what it replaces.
+7. With both marketplaces, choose **Both**, **Meesho** or **Flipkart**. Then press **Generate listing**. Edit any text, or press **Regenerate** beside one part to rewrite only that part.
+8. Read the yellow warnings: claims you have not confirmed, words Meesho refuses, words used twice in a title,
+   promises and offers. Lengths over your template's limit are red and must be shortened first.
+9. Press **Approve and insert**. It asks first if the form already has text there. Writing a part again also asks first when you
+   changed it.
 
 | What | Meesho | Flipkart |
 |---|---|---|
@@ -58,6 +87,13 @@ Meesho's for both; un-tick it to bring Flipkart's back.
 
 Edits in the window are saved by themselves, and the button opens the same text again, also from a saved draft.
 
+## Keywords
+
+**Keyword suggestions** has five groups: primary, secondary, long-tail, only this product, and other words for it. Click a keyword
+to change it, press × to remove it, or type new ones with commas between them. In a Flipkart list, the arrow moves a keyword to
+the first 5, which go into the file. They are suggestions that fit the saree, not market research: the app has no data on how
+often buyers search for a word, or on ranking.
+
 ## Different words for each colour
 
 Pick the **Color** of every colour in the form first. Then **Each colour** in the window has a set for colours 2 and up, written
@@ -70,7 +106,7 @@ in the same request (up to 12 colours):
 - **Meesho:** its own product name, and more sentences at the end of the description. Meesho's file has no keyword column, so
   the search words have to be in the name and description.
 
-Colour 1 uses the main text. After **Use in this design**, each colour's card shows its own text, to edit or remove. If you pick
+Colour 1 uses the main text. After **Approve and insert**, each colour's card shows its own text, to edit or remove. If you pick
 another Color later, that colour's text is not used until you write it again.
 
 ## Words village buyers search with
@@ -82,7 +118,8 @@ read the languages you know. Local words for silk, cotton, zari and so on are fl
 
 ## When the free limit is reached: use another AI
 
-Any AI you can chat with works, such as the one you used before. It needs no key:
+The message has two buttons. **Do this step without AI** writes that part by fixed rules at once. **Do this step with another AI**
+works with any AI you can chat with, such as the one you used before, and needs no key:
 
 1. Press **Do this step with another AI** in the message, or **Use another AI** beside the button.
 2. **Copy** the prompt and paste it into the other AI. For the photo analysis, attach the same photos there too.
@@ -108,15 +145,16 @@ Set these in `backend/.env`, then restart the app:
 
 | Setting | Meaning |
 |---|---|
-| `AI_PROVIDER` | `gemini` (default), `groq` or `ollama` |
+| `AI_LOCAL_ONLY` | `true`: no online AI is ever called |
+| `AI_PROVIDER` | The one picked at first: `gemini` (default), `groq` or `ollama` |
 | `AI_BACKUP_PROVIDER` | Used only when the main one is at its limit or not answering |
 | `GEMINI_MODEL`, `GROQ_MODEL`, `OLLAMA_MODEL` | Another model of that provider |
 | `GROQ_API_KEY` | Key from https://console.groq.com. Groq looks at the first 2 photos |
-| `OLLAMA_URL` | Usually `http://127.0.0.1:11434`. Needs [Ollama](https://ollama.com), `ollama pull qwen3-vl:4b` and a graphics card with 6 GB or more |
+| `OLLAMA_URL` | Only if Ollama runs at another address than `http://127.0.0.1:11434` |
 
 ## For developers
 
 Everything is in `backend/src/aiListing/` and `frontend/src/aiListing/`. A new provider is one file in `providers/` with
 `{ id, label, maxImages, missing, model, generate }`, its settings in `config.js`, and one line in `providers/index.js`.
-`schemas.js` lists every field the AI writes; `textRules.js` holds the checks on claims and words. Data is in two collections
+`basicWriter.js` is the writer without AI, and `photoColours.js` counts its colours. `schemas.js` lists every field the AI writes; `textRules.js` holds the checks on claims and words. Data is in two collections
 of its own, `ailistings` and `aiusages`.

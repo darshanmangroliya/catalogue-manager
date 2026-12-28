@@ -20,7 +20,7 @@ const aiListingSchema = new mongoose.Schema(
     textKey: { type: String, default: '' }, // fingerprint of the details the full text was written from
     provider: { type: String, default: '' },
     model: { type: String, default: '' },
-    // Each "Use in this design": the marketplaces and accounts picked on New Catalogue then.
+    // Each "Approve and insert": the marketplaces and accounts picked on New Catalogue then.
     transfers: {
       type: [new mongoose.Schema({ marketplace: { type: String, enum: MARKETPLACES }, account: { type: mongoose.Schema.Types.ObjectId, ref: 'SellerAccount' }, at: { type: Date, default: Date.now } }, { _id: false })],
       default: [],
