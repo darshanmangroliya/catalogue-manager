@@ -13,7 +13,7 @@ const realFetch = globalThis.fetch
 let app
 let agent
 let calls // every request sent to the pretend Flipkart
-let stores // Application ID -> { secret, sellerId, noListings }
+let stores // Application ID -> { secret, listings }
 let answer // set by a test to answer differently: (url, options) => Response | undefined
 
 const json = (status, body) => new Response(typeof body === 'string' ? body : JSON.stringify(body), { status })
@@ -30,7 +30,7 @@ async function pretendFlipkart(url, options) {
   }
   const store = stores[auth.replace('Bearer token-of-', '')]
   if (!store) return json(401, {})
-  return json(200, store.noListings ? { totalListingsCount: 0, listingData: [] } : { totalListingsCount: 1, listingData: [{ sellerId: store.sellerId, sku: 'A' }] })
+  return json(200, { next_page_id: 'x', has_more: Boolean(store.more), listings: store.listings.map((id) => ({ listing_id: id, product_id: 'FSN', sku_id: 'SAME-SKU' })) })
 }
 
 before(async () => {
@@ -51,7 +51,7 @@ beforeEach(async () => {
   await clearDB()
   calls = []
   answer = null
-  stores = { 'app-one-1': { secret: 'secret-one', sellerId: 'FK-ONE' }, 'app-two-2': { secret: 'secret-two', sellerId: 'FK-TWO' } }
+  stores = { 'app-one-1': { secret: 'secret-one', listings: ['LST-1A', 'LST-1B'] }, 'app-two-2': { secret: 'secret-two', listings: ['LST-2A'] } }
   globalThis.fetch = pretendFlipkart
   agent = request.agent(app)
   await agent.post('/api/auth/setup').send(owner)
@@ -78,11 +78,11 @@ test('two accounts connect with their own keys and tokens', async () => {
   await saveKeys(one, 'app-one-1', 'secret-one')
   await saveKeys(two, 'app-two-2', 'secret-two')
   const r1 = (await testKeys(one).expect(200)).body.connection
-  assert.deepEqual([r1.status, r1.flipkartSellerId, r1.requestsLastHour], ['connected', 'FK-ONE', 2])
+  assert.deepEqual([r1.status, r1.listingCount, r1.requestsLastHour], ['connected', 2, 2])
   assert.equal((await list())[1].status, 'not_connected', 'connecting one leaves the other alone')
   await testKeys(two).expect(200)
   const all = await list()
-  assert.deepEqual(all.map((c) => [c.label, c.status, c.flipkartSellerId]), [['Flipkart 1', 'connected', 'FK-ONE'], ['Flipkart 2', 'connected', 'FK-TWO']])
+  assert.deepEqual(all.map((c) => [c.label, c.status, c.listingCount]), [['Flipkart 1', 'connected', 2], ['Flipkart 2', 'connected', 1]])
   assert.ok(new Date(all[0].tokenExpiresAt) > Date.now() + 59 * 24 * HOUR)
   const saved = await Connection().find().select('+tokenEncrypted').lean()
   assert.notEqual(saved[0].tokenEncrypted, saved[1].tokenEncrypted)
@@ -95,10 +95,10 @@ test('only free, read-only calls to Flipkart, and redirects are refused', async 
   await testKeys(one)
   assert.deepEqual(calls.map((c) => `${c.method} ${c.url.split('?')[0]}`), [
     'GET https://api.flipkart.net/oauth-service/oauth/token',
-    'POST https://api.flipkart.net/sellers/listings/v3/product/search',
+    'POST https://api.flipkart.net/sellers/listings/v3/search',
   ])
   assert.ok(calls.every((c) => c.redirect === 'error' && c.signal))
-  assert.deepEqual(JSON.parse(calls[1].body), { batchNo: 0, internalState: 'ACTIVE' })
+  assert.deepEqual(JSON.parse(calls[1].body), { filters: {}, page_id: null })
 })
 
 test('keys and tokens never reach the browser, also when Flipkart repeats them in an error', async () => {
@@ -125,7 +125,7 @@ test('two accounts cannot use the same keys or the same Flipkart store', async (
   assert.match(c.message, /Flipkart 1 has the same Application ID/)
   assert.equal(calls.length, 0, 'Flipkart is not asked')
   // Another application, made by mistake while signed in to store 1.
-  stores['app-one-b'] = { secret: 'secret-b', sellerId: 'FK-ONE' }
+  stores['app-one-b'] = { secret: 'secret-b', listings: ['LST-1A', 'LST-1B'] }
   await saveKeys(two, 'app-one-b', 'secret-b')
   c = (await testKeys(two)).body.connection
   assert.equal(c.status, 'error')
@@ -133,13 +133,13 @@ test('two accounts cannot use the same keys or the same Flipkart store', async (
   assert.equal((await list())[0].status, 'connected')
 })
 
-test('the same store tested on two accounts at the same moment connects only one', async () => {
+test('the same store tested on two accounts at the same moment never connects both', async () => {
   const [one, two] = [await addAccount(1), await addAccount(2)]
-  stores['app-one-b'] = { secret: 'secret-b', sellerId: 'FK-ONE' }
+  stores['app-one-b'] = { secret: 'secret-b', listings: ['LST-1A', 'LST-1B'] }
   await saveKeys(one, 'app-one-1', 'secret-one')
   await saveKeys(two, 'app-one-b', 'secret-b')
   await Promise.all([testKeys(one), testKeys(two)])
-  assert.deepEqual((await list()).map((c) => c.status).sort(), ['connected', 'error'])
+  assert.ok((await list()).filter((c) => c.status === 'connected').length < 2)
 })
 
 test('replaced or removed keys end the old connection, and free the store for the right account', async () => {
@@ -152,13 +152,13 @@ test('replaced or removed keys end the old connection, and free the store for th
   assert.equal((await testKeys(two)).body.connection.status, 'connected')
   await agent.delete(`/api/accounts/${two.id}/credentials`).expect(200)
   const c = (await list())[1]
-  assert.deepEqual([c.status, c.keysSaved, c.flipkartSellerId], ['not_connected', false, null])
+  assert.deepEqual([c.status, c.keysSaved, c.listingCount], ['not_connected', false, null])
 })
 
 test('keys replaced while Flipkart is answering are not marked as tested', async () => {
   const one = await addAccount(1)
   await saveKeys(one, 'app-one-1', 'secret-one')
-  answer = async (url) => { if (url.includes('product/search')) await saveKeys(one, 'app-two-2', 'secret-two') }
+  answer = async (url) => { if (url.includes('listings/v3/search')) await saveKeys(one, 'app-two-2', 'secret-two') }
   await testKeys(one).expect(409)
   assert.equal((await list())[0].status, 'not_connected')
 })
@@ -185,8 +185,8 @@ test('unexpected answers and refused access are shown as a failed test, never as
   for (const [reply, message] of [
     [() => json(200, '<html>'), /does not understand/],
     [() => json(200, { expires_in: 5 }), /does not understand/],
-    [(url) => (url.includes('product/search') ? json(403, {}) : undefined), /does not let them read listings/],
-    [(url) => (url.includes('product/search') ? json(401, {}) : undefined), /does not let them read listings/],
+    [(url) => (url.includes('listings/v3/search') ? json(403, {}) : undefined), /does not let them read listings/],
+    [(url) => (url.includes('listings/v3/search') ? json(401, {}) : undefined), /does not let them read listings/],
   ]) {
     answer = reply
     const { connection } = (await testKeys(one).expect(200)).body
@@ -195,14 +195,14 @@ test('unexpected answers and refused access are shown as a failed test, never as
   }
 })
 
-test('an account without active listings still connects', async () => {
+test('an account without listings still connects', async () => {
   const [one, two] = [await addAccount(1), await addAccount(2)]
-  for (const s of Object.values(stores)) s.noListings = true
+  for (const s of Object.values(stores)) s.listings = []
   await saveKeys(one, 'app-one-1', 'secret-one')
   await saveKeys(two, 'app-two-2', 'secret-two')
   await testKeys(one)
   await testKeys(two)
-  assert.deepEqual((await list()).map((c) => [c.status, c.flipkartSellerId]), [['connected', null], ['connected', null]])
+  assert.deepEqual((await list()).map((c) => [c.status, c.listingCount]), [['connected', 0], ['connected', 0]])
 })
 
 test('stops before Flipkart hourly limit, and counts only the last hour', async () => {
@@ -257,13 +257,13 @@ test('a deleted seller account leaves nothing behind, and the account record its
 test('an unexpected answer says what came back, without keys, tokens or listing values', async () => {
   const one = await addAccount(1)
   await saveKeys(one, 'app-one-1', 'secret-one')
-  const reading = (status, body) => (url) => (url.includes('product/search') ? json(status, body) : undefined)
+  const reading = (status, body) => (url) => (url.includes('listings/v3/search') ? json(status, body) : undefined)
   for (const [reply, expected] of [
     [reading(400, { errors: [{ severity: 'ERROR', code: 'BAD_INPUT', description: 'No access for app-one-1 token-of-app-one-1', path: 'x' }] }),
       /reading listings; status 400; .*fields \{errors list of 1: \{severity, code, description, path\}\}; Flipkart says: BAD_INPUT, No access for .*\[hidden\]/],
     [reading(404, '<html>secret-one</html>'), /reading listings; status 404; .*not JSON/],
     [reading(200, { response: { items: [{ sku: 'MY-SKU' }] } }), /status 200; .*fields \{response \{items list of 1: \{sku\}\}\}/],
-    [reading(200, { totalListingsCount: 'MY-SKU' }), /fields \{totalListingsCount\}; totalListingsCount: Expected number/],
+    [reading(200, { listings: 'MY-SKU' }), /fields \{listings\}; listings: Expected (array|list)/i],
     [(url) => (url.includes('/oauth/') ? json(200, { access_token: 'token-of-app-one-1', 'secret-one': 1 }) : undefined), /sign-in; status 200; .*fields \{access_token, \[hidden\]\}/],
     [(url) => (url.includes('/oauth/') ? json(404, { error: 'x', error_description: 'secret-one' }) : undefined), /sign-in; status 404; .*x, \[hidden\]/],
   ]) {
@@ -275,17 +275,26 @@ test('an unexpected answer says what came back, without keys, tokens or listing 
   }
 })
 
-test('empty or missing fields in the listings answer do not fail the test', async () => {
+test('empty or missing fields in the listings answer do not fail the test, and a long list says there is more', async () => {
   const one = await addAccount(1)
   await saveKeys(one, 'app-one-1', 'secret-one')
-  for (const [body, sellerId] of [
-    [{ totalListingsCount: 0 }, null],
-    [{ listingData: [] }, null],
-    [{ totalListingsCount: null, listingData: [null, { sellerId: null }] }, null],
-    [{ totalListingsCount: 1, listingData: [{ sellerId: 123 }] }, '123'],
+  for (const [body, count, more] of [
+    [{ listings: [] }, 0, false],
+    [{ listings: [null, { listing_id: null }], has_more: null }, 2, false],
+    [{ listings: [{ listing_id: 'LST-1' }], has_more: true }, 1, true],
   ]) {
-    answer = (url) => (url.includes('product/search') ? json(200, body) : undefined)
+    answer = (url) => (url.includes('listings/v3/search') ? json(200, body) : undefined)
     const { connection } = (await testKeys(one).expect(200)).body
-    assert.deepEqual([connection.status, connection.flipkartSellerId], ['connected', sellerId])
+    assert.deepEqual([connection.status, connection.listingCount, connection.moreListings], ['connected', count, more])
   }
+})
+
+test('no listing is saved, only one-way marks', async () => {
+  const one = await addAccount(1)
+  await saveKeys(one, 'app-one-1', 'secret-one')
+  await testKeys(one)
+  const saved = await Connection().findOne().select('+listingMarks').lean()
+  assert.equal(saved.listingMarks.length, 2)
+  for (const text of ['LST-1', 'SAME-SKU', 'FSN']) assert.ok(!JSON.stringify(saved).includes(text), text)
+  assert.ok(!('listingMarks' in (await list())[0]))
 })

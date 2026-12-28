@@ -15,8 +15,12 @@ const flipkartConnectionSchema = new mongoose.Schema(
     // When the keys this connection was made with were saved. Replaced or removed keys no longer match it, so an
     // old token is never used with new keys.
     keysSavedAt: { type: Date, default: null },
-    // The seller Flipkart says these keys belong to. Two accounts can't be connected to the same one.
-    flipkartSellerId: { type: String, default: null },
+    // What the last test read: how many listings (at most 500 are read), and if there are more.
+    listingCount: { type: Number, default: null },
+    moreListings: { type: Boolean, default: false },
+    // One-way marks of those listings' IDs, to see that two accounts aren't connected to the same store.
+    // The listings themselves are not saved.
+    listingMarks: { type: [String], default: [], select: false },
     lastTestedAt: { type: Date, default: null },
     // When each request of the last hour was sent, for Flipkart's hourly limit.
     requestTimes: { type: [Date], default: [], select: false },
@@ -25,9 +29,5 @@ const flipkartConnectionSchema = new mongoose.Schema(
 )
 
 flipkartConnectionSchema.index({ account: 1 }, { unique: true })
-flipkartConnectionSchema.index(
-  { flipkartSellerId: 1 },
-  { unique: true, partialFilterExpression: { flipkartSellerId: { $type: 'string' } } },
-)
 
 export default mongoose.model('FlipkartConnection', flipkartConnectionSchema)

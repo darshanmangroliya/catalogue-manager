@@ -131,7 +131,7 @@ function ConnectionCard({ connection: c, reload }) {
           {c.status === 'connected' && (
             <>
               <div><dt className="text-xs text-slate-500">Valid until</dt><dd className="text-slate-700">{formatDate(c.tokenExpiresAt)}</dd></div>
-              <div><dt className="text-xs text-slate-500">Seller ID from Flipkart</dt><dd className="break-all text-slate-700">{c.flipkartSellerId || 'Not known (no active listings)'}</dd></div>
+              <div><dt className="text-xs text-slate-500">Listings found</dt><dd className="text-slate-700">{c.moreListings ? `More than ${c.listingCount}` : c.listingCount}</dd></div>
             </>
           )}
         </dl>

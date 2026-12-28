@@ -16,9 +16,9 @@ vi.mock('../../src/flipkartApi/api.js')
 
 const connection = (patch) => ({
   accountId: 'f1', label: 'Luxaro', sellerId: 'SID1', active: true, keysSaved: false, applicationIdHint: null, status: 'not_connected',
-  message: null, flipkartSellerId: null, tokenExpiresAt: null, lastTestedAt: null, requestsLastHour: 0, ...patch,
+  message: null, listingCount: null, moreListings: false, tokenExpiresAt: null, lastTestedAt: null, requestsLastHour: 0, ...patch,
 })
-const connected = { keysSaved: true, applicationIdHint: 'ap••••-1', status: 'connected', flipkartSellerId: 'FK-ONE', tokenExpiresAt: '2027-02-20T10:00:00.000Z', lastTestedAt: '2026-12-23T10:00:00.000Z', requestsLastHour: 2 }
+const connected = { keysSaved: true, applicationIdHint: 'ap••••-1', status: 'connected', listingCount: 217, tokenExpiresAt: '2027-02-20T10:00:00.000Z', lastTestedAt: '2026-12-23T10:00:00.000Z', requestsLastHour: 2 }
 const second = connection({ accountId: 'f2', label: 'Trendsphere', sellerId: 'SID2' })
 const answer = (...connections) => ({ connections, hourlyLimit: 900 })
 const card = (name) => within(screen.getByRole('region', { name }))
@@ -65,7 +65,7 @@ test('saving keys saves them on that account only, tests them and shows the resu
   expect(await screen.findByText('Luxaro is connected to Flipkart.')).toBeInTheDocument()
   expect(accountsApi.saveCredentials.mock.calls).toEqual([['f1', { clientId: 'app-one-1', clientSecret: 'secret-one' }]])
   expect(flipkartApi.test.mock.calls).toEqual([['f1']])
-  expect(await card('Luxaro').findByText('FK-ONE')).toBeInTheDocument()
+  expect(await card('Luxaro').findByText('217')).toBeInTheDocument()
   expect(document.body.innerHTML).not.toContain('secret-one')
 })
 

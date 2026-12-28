@@ -16,19 +16,17 @@ const CALLS = {
     timeoutMs: 15000,
     response: z.object({ access_token: z.string().min(1), expires_in: z.coerce.number().positive() }),
   },
-  // Reads listings, up to 20 at a time. It changes nothing on Flipkart.
-  productSearch: {
+  // Reads the IDs and SKUs of a seller's listings, up to 500 at a time. It changes nothing on Flipkart.
+  // Don't use /listings/v3/product/search: it is in Flipkart's docs, but the live API answers 404 (December 2026).
+  listingSearch: {
     label: 'reading listings',
     method: 'POST',
-    path: '/sellers/listings/v3/product/search',
+    path: '/sellers/listings/v3/search',
     timeoutMs: 15000,
-    // At least one of the two must be there. A store without listings can have the other one empty or missing.
-    response: z
-      .object({
-        totalListingsCount: z.coerce.number().nonnegative().nullish(),
-        listingData: z.array(z.object({ sellerId: z.union([z.string(), z.number()]).nullish() }).nullish()).nullish(),
-      })
-      .refine((r) => r.totalListingsCount != null || r.listingData != null),
+    response: z.object({
+      has_more: z.boolean().nullish(),
+      listings: z.array(z.object({ listing_id: z.string().nullish() }).nullish()),
+    }),
   },
 }
 
@@ -66,7 +64,7 @@ function hider(secrets) {
   }
 }
 
-// Field names only, never values: "{listingData list of 20: {sku, sellerId}}"
+// Field names only, never values: "{listings list of 20: {listing_id, sku_id}}"
 function shapeOf(value, hide, depth = 0) {
   if (value === null) return 'empty'
   if (typeof value !== 'object') return typeof value
@@ -127,7 +125,7 @@ export async function callFlipkart(name, { accountId, authorization, body, secre
   try {
     res = await fetch(HOST + call.path, {
       method: call.method,
-      headers: { Authorization: authorization, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+      headers: { Authorization: authorization, ...(body ? { 'Content-Type': 'application/json; charset=utf-8' } : {}) },
       body: body ? JSON.stringify(body) : undefined,
       redirect: 'error', // the keys must never follow a redirect to another address
       signal: AbortSignal.timeout(call.timeoutMs),

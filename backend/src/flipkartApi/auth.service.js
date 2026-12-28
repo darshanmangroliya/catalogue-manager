@@ -1,3 +1,4 @@
+import crypto from 'node:crypto'
 import env from '../config/env.js'
 import SellerAccount from '../models/SellerAccount.js'
 import ApiError from '../utils/ApiError.js'
@@ -52,16 +53,21 @@ async function requestToken(account, keys) {
   return { accessToken: t.access_token, expiresAt: new Date(Date.now() + t.expires_in * 1000) }
 }
 
-// The seller Flipkart says the token belongs to, or null when the account has no active listings to tell from.
-async function readSellerId(account, keys, token) {
-  const r = await callFlipkart('productSearch', {
+const markOf = (listingId) => crypto.createHmac('sha256', String(env.CREDENTIALS_KEY)).update(listingId).digest('hex').slice(0, 20)
+
+/** Reads the first page of the account's listings, active and inactive. */
+async function readStore(account, keys, token) {
+  const r = await callFlipkart('listingSearch', {
     accountId: account._id,
     authorization: `Bearer ${token.accessToken}`,
-    body: { batchNo: 0, internalState: 'ACTIVE' },
+    body: { filters: {}, page_id: null },
     secrets: [keys.clientId, keys.clientSecret],
   })
-  const sellerId = r.listingData?.find((l) => l?.sellerId)?.sellerId
-  return sellerId ? String(sellerId) : null
+  return {
+    listingCount: r.listings.length,
+    moreListings: Boolean(r.has_more),
+    listingMarks: r.listings.filter((l) => l?.listing_id).map((l) => markOf(l.listing_id)),
+  }
 }
 
 // True while the account still has the keys a test started with (they can be replaced while Flipkart answers).
@@ -70,7 +76,7 @@ async function keysUnchanged(account) {
   return same(now?.credentialsHint?.updatedAt, account.credentialsHint?.updatedAt)
 }
 
-const cleared = { tokenEncrypted: null, tokenExpiresAt: null, flipkartSellerId: null }
+const cleared = { tokenEncrypted: null, tokenExpiresAt: null, listingCount: null, moreListings: false, listingMarks: [] }
 
 async function saveFailure(account, message) {
   await FlipkartConnection.updateOne(
@@ -79,33 +85,32 @@ async function saveFailure(account, message) {
   )
 }
 
-async function saveConnected(account, token, flipkartSellerId) {
+async function saveConnected(account, token, store) {
   const set = {
     status: 'connected',
     message: null,
     tokenEncrypted: encrypt({ accessToken: token.accessToken }, env.CREDENTIALS_KEY),
     tokenExpiresAt: token.expiresAt,
     keysSavedAt: account.credentialsHint.updatedAt,
-    flipkartSellerId,
+    ...store,
     lastTestedAt: new Date(),
   }
   await FlipkartConnection.updateOne({ account: account._id }, { $set: set })
 }
 
-/** Another account already connected to this Flipkart seller. A connection made with older keys doesn't count. */
-async function otherAccountOf(flipkartSellerId, account) {
-  const other = await FlipkartConnection.findOne({ flipkartSellerId, account: { $ne: account._id } }).populate('account', 'label credentialsHint')
-  if (!other) return null
-  if (other.account && same(other.keysSavedAt, other.account.credentialsHint?.updatedAt)) return other.account
-  await FlipkartConnection.updateOne({ _id: other._id }, { $set: { ...cleared, status: 'not_connected' } })
-  return null
+/**
+ * Another account connected to the same Flipkart store. A listing ID belongs to one seller, so one ID in common is
+ * enough. A connection made with older keys doesn't count.
+ */
+async function accountOfSameStore(account, { listingMarks }) {
+  if (!listingMarks.length) return null
+  const others = await FlipkartConnection.find({ account: { $ne: account._id }, status: 'connected', listingMarks: { $in: listingMarks } }).populate('account', 'label credentialsHint')
+  return others.find((o) => o.account && same(o.keysSavedAt, o.account.credentialsHint?.updatedAt))?.account || null
 }
 
-const sameSeller = (label) => `Flipkart says these keys belong to the store already connected as ${label}. Sign in to this account's own Seller Dashboard and create its keys there.`
-
 /**
- * Tests an account's keys: gets a token, then reads one page of listings to see that the keys work and whose they
- * are. Nothing is changed on Flipkart. The result is saved; a failed test is a result, not an error.
+ * Tests an account's keys: gets a token, then reads one page of listings to see that the keys work and that
+ * the store isn't connected already. Nothing is changed on Flipkart. The result is saved; a failed test is a result, not an error.
  */
 export async function testConnection(accountId) {
   const account = await flipkartAccount(accountId)
@@ -120,10 +125,10 @@ export async function testConnection(accountId) {
   }
 
   let token
-  let sellerId
+  let store
   try {
     token = await requestToken(account, keys)
-    sellerId = await readSellerId(account, keys, token)
+    store = await readStore(account, keys, token)
   } catch (err) {
     if (!(err instanceof FlipkartError)) throw err
     // No internet or a Flipkart outage says nothing about the keys: a working connection stays as it was.
@@ -138,17 +143,11 @@ export async function testConnection(accountId) {
   }
 
   if (!(await keysUnchanged(account))) throw ApiError.conflict(`The keys of ${account.label} changed during the test. Test again.`)
-  const other = sellerId && (await otherAccountOf(sellerId, account))
+  // Saved first and compared after, so two accounts tested at the same moment can't both miss each other.
+  await saveConnected(account, token, store)
+  const other = await accountOfSameStore(account, store)
   if (other) {
-    await saveFailure(account, sameSeller(other.label))
-    return
-  }
-  try {
-    await saveConnected(account, token, sellerId)
-  } catch (err) {
-    // Both accounts were tested at the same moment: the unique index lets only one have the seller.
-    if (err?.code !== 11000) throw err
-    await saveFailure(account, sameSeller('another account'))
+    await saveFailure(account, `These keys open the store already connected as ${other.label}. Sign in to this account's own Seller Dashboard and create its keys there.`)
   }
 }
 
@@ -176,7 +175,8 @@ export function publicConnection(account, connection, requests) {
     applicationIdHint: account.credentialsHint?.clientId || null,
     status: !current ? 'not_connected' : expired ? 'error' : connection.status,
     message: !current ? null : expired ? 'The connection has expired. Test it again to renew it.' : connection.message,
-    flipkartSellerId: current ? connection.flipkartSellerId : null,
+    listingCount: current ? connection.listingCount : null,
+    moreListings: current ? connection.moreListings : false,
     tokenExpiresAt: current && !expired ? connection.tokenExpiresAt : null,
     lastTestedAt: current ? connection.lastTestedAt : null,
     requestsLastHour: requests,

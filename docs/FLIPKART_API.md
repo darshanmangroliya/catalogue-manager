@@ -13,7 +13,7 @@ Do this once per Flipkart store, signed in to that store's own Seller Dashboard.
 2. Create a new access and copy the **Application ID** and **Application Secret**.
 3. In Catalogue Manager open **Flipkart API**, then **Connections**.
 4. Enter both under the same store and press **Save and test**.
-5. Check that the store shows **Connected** and that **Seller ID from Flipkart** belongs to that store.
+5. Check that the store shows **Connected** and that **Listings found** fits that store (active and inactive listings).
 
 Never send the keys to anyone. Flipkart can deactivate a seller account whose keys are shared.
 
@@ -22,7 +22,7 @@ Never send the keys to anyone. Flipkart can deactivate a seller account whose ke
 | Flipkart did not accept these keys | Copy both keys again from Developer Access |
 | Flipkart accepted the keys but does not let them read listings | Check the application in Developer Access |
 | ... has the same Application ID | Each store needs its own application |
-| These keys belong to the store already connected as ... | You were signed in to the other store. Create the keys in this store's dashboard |
+| These keys open the store already connected as ... | You were signed in to the other store. Create the keys in this store's dashboard |
 | Flipkart gave an answer the app does not understand. Details: ... | Send the whole message to the developer. The details never contain keys or tokens |
 | The connection has expired | Press **Test connection** |
 | The saved keys can't be read on this computer | `CREDENTIALS_KEY` in `backend/.env` differs from the computer that saved them. Enter the keys again |
@@ -31,10 +31,11 @@ Never send the keys to anyone. Flipkart can deactivate a seller account whose ke
 
 - Code: `backend/src/flipkartApi/` and `frontend/src/flipkartApi/`. Collection: `flipkartconnections`.
 - The keys use the existing encrypted storage on the seller account. The module reads them and never changes the account.
-- Only `client.js` calls Flipkart, and only the calls listed in it. A test makes two: get a token, then read one page of active listings. Nothing is changed on Flipkart and no listing is saved.
+- Only `client.js` calls Flipkart, and only the calls listed in it. A test makes two: get a token, then read one page of listings (`POST /listings/v3/search`, up to 500). Nothing is changed on Flipkart and no listing is saved.
+- Don't use `/listings/v3/product/search`. It is in Flipkart's docs, but the live API answered 404 for a real store on 28 December 2026.
 - Keys and tokens are encrypted in the database and never sent to the browser or written to the log.
 - Each account has its own token. Replacing or removing keys makes the old token unusable in the app.
-- Two accounts can't connect with the same Application ID or to the same Flipkart seller. When a store has no active listings, Flipkart doesn't say which seller the keys belong to, so only the Application ID is compared.
+- Two accounts can't connect with the same Application ID, or to the same store. Stores are compared by one-way marks of their listing IDs, so a store without listings is compared by Application ID only.
 - The app stops at 900 requests an hour per account. Flipkart's limit is 1,000.
 
 | Method | Path | Purpose |
