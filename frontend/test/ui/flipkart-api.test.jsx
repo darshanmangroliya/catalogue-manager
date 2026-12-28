@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, expect, test, vi } from 'vitest'
@@ -309,4 +309,81 @@ test('changes: warns before typing when Flipkart refused prices for this store',
   await user.click(screen.getByRole('checkbox', { name: 'Choose SKU-1' }))
   await user.click(screen.getByRole('button', { name: 'Change price and stock' }))
   expect(await screen.findByRole('note')).toHaveTextContent(/Change that in Seller Hub. This is only about prices/)
+})
+
+// Orders and returns
+const order = (n, patch) => ({ id: `i${n}`, orderId: `OD-${n}`, orderedAt: '2026-12-20T10:00:00.000+05:30', sku: `SKU-${n}`, quantity: 1, price: 599, status: 'APPROVED', dispatchBy: null, cancelledBy: null, reason: null, ...patch })
+const orderIds = () => screen.getAllByText(/^OD-/).map((e) => e.textContent)
+
+test('orders: the ones to dispatch first, with late and today marked', async () => {
+  const user = userEvent.setup()
+  flipkartApi.connections.mockResolvedValue(answer(connection(connected)))
+  const endOfToday = `${new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })}T23:59:59.999+05:30`
+  flipkartApi.searchOrders.mockResolvedValue({ next: null, orders: [order(1, { dispatchBy: '2099-01-01T10:00:00.000+05:30' }), order(2, { dispatchBy: endOfToday }), order(3, { dispatchBy: '2020-01-01T10:00:00.000+05:30', status: 'PACKED' })] })
+  await open('/flipkart-api/orders')
+  expect(await screen.findByText('OD-1')).toBeInTheDocument()
+  expect(orderIds()).toEqual(['OD-3', 'OD-2', 'OD-1'])
+  expect(within(screen.getByText('OD-3').closest('tr')).getByText('Late')).toBeInTheDocument()
+  expect(within(screen.getByText('OD-2').closest('tr')).getByText('Today')).toBeInTheDocument()
+  expect(screen.queryByLabelText('To')).not.toBeInTheDocument()
+  await user.type(screen.getByPlaceholderText('Search order ID or SKU'), 'sku-2')
+  expect(orderIds()).toEqual(['OD-2'])
+  expect(flipkartApi.searchOrders).toHaveBeenCalledTimes(1)
+})
+
+test('orders: cancelled ones have dates, and load more keeps each order once', async () => {
+  const user = userEvent.setup()
+  flipkartApi.connections.mockResolvedValue(answer(connection(connected)))
+  const next = [{ part: 0, page: 'p2' }]
+  flipkartApi.searchOrders
+    .mockResolvedValueOnce({ next: null, orders: [] })
+    .mockResolvedValueOnce({ next, orders: [order(1, { status: 'CANCELLED', cancelledBy: 'buyer', reason: 'ORDERED_BY_MISTAKE' })] })
+    .mockResolvedValue({ next: null, orders: [order(1, { status: 'CANCELLED' }), order(2, { orderedAt: '2026-12-22T10:00:00.000+05:30' })] })
+  await open('/flipkart-api/orders')
+  expect(await screen.findByText('No orders here')).toBeInTheDocument()
+  await user.click(screen.getByLabelText('Show'))
+  await user.click(await screen.findByRole('option', { name: 'Cancelled' }))
+  expect(await screen.findByText('Ordered by mistake')).toBeInTheDocument()
+  expect(screen.getByText('Buyer')).toBeInTheDocument()
+  expect(screen.getByLabelText('Cancelled from')).toHaveValue(flipkartApi.searchOrders.mock.calls[1][1].from)
+  await user.click(screen.getByRole('button', { name: 'Load more' }))
+  expect(await screen.findByText('OD-2')).toBeInTheDocument()
+  expect(orderIds()).toEqual(['OD-2', 'OD-1'])
+  expect(flipkartApi.searchOrders.mock.calls[2]).toEqual(['f1', { ...flipkartApi.searchOrders.mock.calls[1][1], next }])
+})
+
+test('returns: shows the kind, reason and status, checks the dates and shows errors', async () => {
+  const user = userEvent.setup()
+  flipkartApi.connections.mockResolvedValue(answer(connection(connected)))
+  flipkartApi.searchReturns
+    .mockRejectedValueOnce(apiFailure(503, { message: "Couldn't reach Flipkart." }))
+    .mockResolvedValue({ next: null, skusMissing: true, returns: [{ id: 'r1', orderId: 'OD-1', sku: null, quantity: 1, source: 'courier', returnedAt: '2026-12-20T10:00:00.000+05:30', reason: 'NOT_DELIVERED', detail: 'Buyer refused the parcel', trackingId: 'T1', courier: 'Courier', status: 'CREATED', shipmentStatus: 'IN_TRANSIT' }] })
+  await open('/flipkart-api/returns')
+  await user.click(await screen.findByRole('button', { name: 'Try again' }))
+  expect(await screen.findByText('Courier return')).toBeInTheDocument()
+  for (const text of ['Not delivered: Buyer refused the parcel', 'Open', 'In transit', /didn't send the SKU of every return/]) expect(screen.getByText(text)).toBeInTheDocument()
+  const calls = flipkartApi.searchReturns.mock.calls.length
+  fireEvent.change(screen.getByLabelText('To'), { target: { value: '2020-01-01' } })
+  expect(screen.getByText('The first date must be before the last one.')).toBeInTheDocument()
+  fireEvent.change(screen.getByLabelText('Returned from'), { target: { value: '2019-12-01' } })
+  await waitFor(() => expect(flipkartApi.searchReturns).toHaveBeenCalledTimes(calls + 1), { timeout: 2000 })
+  expect(flipkartApi.searchReturns.mock.calls.at(-1)).toEqual(['f1', { show: 'all', from: '2019-12-01', to: '2020-01-01', next: null }])
+})
+
+test('returns: an incomplete list says so, keeps its rows and goes on from the page that failed', async () => {
+  const user = userEvent.setup()
+  flipkartApi.connections.mockResolvedValue(answer(connection(connected)))
+  const row = (id) => ({ id, orderId: `OD-${id}`, sku: 'S', source: 'buyer', status: 'CREATED' })
+  const next = [{ part: 0, page: 'p2' }]
+  flipkartApi.searchReturns
+    .mockResolvedValueOnce({ returns: [row(1)], next, problem: 'Flipkart has a problem.' })
+    .mockResolvedValue({ returns: [row(2)], next: null, problem: null })
+  await open('/flipkart-api/returns')
+  expect(await screen.findByText('This list is not complete. Flipkart has a problem.')).toBeInTheDocument()
+  expect(screen.getByText('OD-1')).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Try again' }))
+  expect(await screen.findByText('OD-2')).toBeInTheDocument()
+  expect(screen.getByText('OD-1')).toBeInTheDocument()
+  expect(screen.queryByText(/not complete/)).not.toBeInTheDocument()
+  expect(flipkartApi.searchReturns.mock.calls.at(-1)[1].next).toEqual(next)
 })

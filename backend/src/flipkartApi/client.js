@@ -12,7 +12,63 @@ const text = z.string().nullish().catch(null)
 const reasons = z.array(z.object({ description: text }).nullish()).nullish().catch(null)
 const changeResults = z.record(z.string(), z.object({ status: text, errors: reasons, attribute_errors: reasons }).nullish().catch(null))
 
+// An ID that must be there, sent as text or as a number.
+const id = z.union([z.string().min(1), z.number()]).transform(String)
+const optionalId = id.nullish().catch(null)
+
 const HOST = 'https://api.flipkart.net'
+const SHIPMENTS = '/sellers/v3/shipments'
+const RETURNS = '/sellers/v2/returns'
+
+// Flipkart sends the address of the next page, without the version in front: "/shipments/filter/?next_token=..." and
+// "/returns/search/<token>". It is used exactly as sent, because the token can be in the path, but only when it stays
+// under the same list, so a wrong or changed address can never take the access token anywhere else.
+function nextPage(address, label, api, list) {
+  const [, path = '', query = ''] = /^(?:https:\/\/api\.flipkart\.net)?(?:\/sellers)?(?:\/v\d)?(\/[^?#\\\s]*)(\?[^#\s]*)?$/.exec(address) || []
+  const inList = path === list || path.startsWith(`${list}/`)
+  if (!inList || /(^|\/)(\.|%2e){1,2}(\/|$)/i.test(path)) {
+    throw new FlipkartError('response', `${MESSAGES.response} Details: ${label}; next page address ${hider([])(path) || 'not usable'}.`)
+  }
+  return api + path + query
+}
+const inQuery = (values) => `?${new URLSearchParams(values)}`
+
+// Only what the Orders and Returns pages show. Anything else Flipkart sends, such as a buyer's comment, is dropped here.
+const shipmentPage = z.object({
+  hasMore: z.boolean().nullish(),
+  nextPageUrl: z.string().nullish(),
+  shipments: z.array(z.object({
+    dispatchByDate: text,
+    orderItems: z.array(z.object({
+      orderItemId: id,
+      orderId: optionalId,
+      orderDate: text,
+      cancellationDate: text,
+      cancellationReason: text,
+      sku: text,
+      quantity: number,
+      status: text,
+      priceComponents: z.object({ sellingPrice: number, totalPrice: number }).nullish().catch(null),
+    })),
+  })),
+})
+const returnPage = z.object({
+  hasMore: z.boolean().nullish(),
+  nextUrl: z.string().nullish(),
+  returnItems: z.array(z.object({
+    returnId: id,
+    orderId: optionalId,
+    orderItemId: optionalId,
+    trackingId: optionalId,
+    courierName: text,
+    quantity: number,
+    status: text,
+    shipmentStatus: text,
+    reason: text,
+    subReason: text,
+    createdDate: text,
+  })),
+})
 
 const CALLS = {
   // Keys -> access token (client_credentials, for a seller's own "self access" application).
@@ -60,6 +116,15 @@ const CALLS = {
         .nullish(),
     }),
   },
+  // Orders and returns. All five only read, and none of them asks for a buyer's name, address or phone number.
+  // 20 shipments a page.
+  orderSearch: { label: 'reading orders', method: 'POST', path: `${SHIPMENTS}/filter/`, timeoutMs: 15000, response: shipmentPage },
+  orderNextPage: { label: 'reading more orders', method: 'GET', path: (next) => nextPage(next, 'reading more orders', '/sellers/v3', '/shipments/filter'), timeoutMs: 15000, response: shipmentPage },
+  // Up to 100 order items.
+  orderItems: { label: 'reading the SKUs of returns', method: 'GET', path: (ids) => `${SHIPMENTS}${inQuery({ orderItemIds: ids.join(',') })}`, timeoutMs: 15000, response: shipmentPage },
+  // 25 returns a page.
+  returnSearch: { label: 'reading returns', method: 'GET', path: (filter) => RETURNS + inQuery(filter), timeoutMs: 15000, response: returnPage },
+  returnNextPage: { label: 'reading more returns', method: 'GET', path: (next) => nextPage(next, 'reading more returns', '/sellers/v2', '/returns'), timeoutMs: 15000, response: returnPage },
   // These two change live listings, up to 10 SKUs at a time. Only changes.service.js uses them, after the user confirmed.
   updatePrice: {
     label: 'changing prices',
@@ -160,17 +225,19 @@ function log(name, accountId, result, started) {
   if (process.env.NODE_ENV !== 'test') console.log(`[flipkart-api] ${name} account ${accountId}: ${result} (${Date.now() - started} ms)`)
 }
 
-/** Makes one call for one seller account. `authorization` is the header value; `body` is sent as JSON;
+/** Makes one call for one seller account. `authorization` is the header value; `body` is sent as JSON; `target` is what
+ * a call with a path of its own needs, such as the next page;
  * `secrets` are never repeated in an error message. */
-export async function callFlipkart(name, { accountId, authorization, body, secrets }) {
+export async function callFlipkart(name, { accountId, authorization, body, target, secrets }) {
   const call = CALLS[name]
   if (!call) throw new Error(`Unknown Flipkart call: ${name}`)
+  const path = typeof call.path === 'function' ? call.path(target) : call.path
   await countRequest(accountId)
   const started = Date.now()
   let res
   let text
   try {
-    res = await fetch(HOST + call.path, {
+    res = await fetch(HOST + path, {
       method: call.method,
       headers: { Authorization: authorization, ...(body ? { 'Content-Type': 'application/json; charset=utf-8' } : {}) },
       body: body ? JSON.stringify(body) : undefined,
@@ -193,11 +260,11 @@ export async function callFlipkart(name, { accountId, authorization, body, secre
   } catch {
     json = undefined
   }
-  const parsed = call.response.safeParse(json)
-  if (!res.ok || !parsed.success) {
-    const err = unexpected(call, res, json, parsed.error?.issues[0], [...secrets, authorization.split(' ')[1]])
+  const answer = call.response.safeParse(json)
+  if (!res.ok || !answer.success) {
+    const err = unexpected(call, res, json, answer.error?.issues[0], [...secrets, authorization.split(' ')[1]])
     log(name, accountId, err.message, started)
     throw err
   }
-  return parsed.data
+  return answer.data
 }

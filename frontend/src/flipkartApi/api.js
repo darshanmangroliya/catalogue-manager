@@ -10,6 +10,11 @@ export const flipkartApi = {
   searchListings: (accountId, body) => api.post(`/flipkart-api/accounts/${accountId}/listings/search`, body).then((r) => r.data),
   // Up to 20 SKUs, two calls to Flipkart: [{ sku, title, mrp, sellingPrice, stock, status }]
   listingDetails: (accountId, skus) => api.post(`/flipkart-api/accounts/${accountId}/listings/details`, { skus }, { timeout: 45000 }).then((r) => r.data.details),
+  // Read only. `next` is null, or the `next` of the last answer. Up to 5 pages from Flipkart for each kind of order.
+  // { orders: [{ id, orderId, orderedAt, sku, quantity, price, status, dispatchBy, cancelledBy, reason }], next, problem }. `problem` says why a page failed; `next` then starts there.
+  searchOrders: (accountId, body) => api.post(`/flipkart-api/accounts/${accountId}/orders/search`, body, { timeout: 90000 }).then((r) => r.data),
+  // { returns: [{ id, orderId, sku, quantity, source, returnedAt, reason, detail, trackingId, courier, status, shipmentStatus }], skusMissing, next, problem }
+  searchReturns: (accountId, body) => api.post(`/flipkart-api/accounts/${accountId}/returns/search`, body, { timeout: 120000 }).then((r) => r.data),
   allowChanges: (accountId, allowed) => api.put(`/flipkart-api/connections/${accountId}/changes`, { allowed }).then((r) => r.data.connection),
   // Changes nothing: { batch, items: [{ sku, problem, now: { mrp, sellingPrice, stock }, changes: [{ field, from, to, warning }] }] }
   reviewChanges: (accountId, items) => api.post(`/flipkart-api/accounts/${accountId}/changes/review`, { items }, { timeout: 45000 }).then((r) => r.data),

@@ -3,6 +3,7 @@ import FlipkartConnection from './models/FlipkartConnection.js'
 import { allowChanges as allowAccountChanges, disconnect as disconnectAccount, flipkartAccount, publicConnection, removeOrphans, testConnection } from './auth.service.js'
 import { HOURLY_LIMIT, requestsLastHour } from './client.js'
 import * as listings from './listings.service.js'
+import * as orders from './orders.service.js'
 import * as changes from './changes.service.js'
 
 const describe = async (account, connection) => publicConnection(account, connection, await requestsLastHour(account._id))
@@ -50,6 +51,16 @@ export async function searchListings(req, res) {
 // POST /api/flipkart-api/accounts/:accountId/listings/details  { skus }
 export async function listingDetails(req, res) {
   res.set('Cache-Control', 'no-store').json({ details: await listings.listingDetails(req.params.accountId, req.body.skus) })
+}
+
+// POST /api/flipkart-api/accounts/:accountId/orders/search  { show, from, to, next }
+export async function searchOrders(req, res) {
+  res.set('Cache-Control', 'no-store').json(await orders.searchOrders(req.params.accountId, req.body))
+}
+
+// POST /api/flipkart-api/accounts/:accountId/returns/search  { show, from, to, next }
+export async function searchReturns(req, res) {
+  res.set('Cache-Control', 'no-store').json(await orders.searchReturns(req.params.accountId, req.body))
 }
 
 // POST /api/flipkart-api/accounts/:accountId/changes/review  { items: [{ sku, mrp, sellingPrice, stock }] }
