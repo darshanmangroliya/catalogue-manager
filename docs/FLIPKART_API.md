@@ -6,6 +6,15 @@ which works the same with or without it. Meesho is not involved.
 Built so far: **account connections**, a live **listings** page, **changing prices and stock**, and live **orders** and
 **returns** pages.
 
+| Tab | What it does | Changes Flipkart |
+| --- | --- | --- |
+| Dashboard | Each store's connection and the requests used this hour | No |
+| Listings | SKU, FSN, MRP, selling price, stock and status, read live | Only after you review and confirm |
+| Orders | Orders to dispatch, shipped and delivered, or cancelled | No |
+| Returns | Buyer and courier returns with reason and tracking ID | No |
+| Change history | Every price and stock change sent from the app | No |
+| Connections | Add, test, replace or remove a store's keys. Allow or stop changes | No |
+
 ## Connect a store
 
 Do this once per Flipkart store, signed in to that store's own Seller Dashboard.
@@ -15,6 +24,9 @@ Do this once per Flipkart store, signed in to that store's own Seller Dashboard.
 3. In Catalogue Manager open **Flipkart API**, then **Connections**.
 4. Enter both under the same store and press **Save and test**.
 5. Check that the store shows **Connected** and that **Listings found** fits that store (active and inactive listings).
+
+A connection lasts about 60 days. When the store shows **The connection has expired**, press **Test connection**. The keys
+stay the same.
 
 Never send the keys to anyone. Flipkart can deactivate a seller account whose keys are shared.
 
@@ -100,9 +112,43 @@ Both pages only read. Pack, dispatch and handle returns in Seller Hub as before.
 | GET | `/api/flipkart-api/changes` | Change history of every store |
 | POST | `/api/flipkart-api/changes/:changeId/check` | Look for the new value on Flipkart again. Sends nothing |
 
+## What it can't do
+
+| Wanted | Why not | Use instead |
+| --- | --- | --- |
+| Create a new saree | Flipkart's API can only add an offer to a product that is already on Flipkart. It takes no photos, fabric or colour | **New Catalogue** and the Excel file |
+| Change the price of a listing with a settlement price | Flipkart refuses it, and its API has no call for the settlement price | Seller Hub |
+| Show blocked, paused, pending or failed listings | The calls that work give only active, inactive and archived | Seller Hub. QC results are in **Upload History** |
+| Show the category, fabric, colour or photo of a listing | Not in Flipkart's docs for the calls that work | Seller Hub |
+| Keep a copy of listings, orders or old prices | Clause 5.4 of the licence limits storing what the API returns. Ask seller-api-queries@flipkart.com first | The pages read live |
+| Labels, invoices, dispatch, cancelling orders, approving returns | Left out on purpose: they act on real customers' orders | Seller Hub |
+| Settlement and FBF reports | Paid | Seller Hub |
+| Order notifications | Flipkart needs a public HTTPS address with a security certificate (VAPT) | Press **Refresh** |
+
 ## Cost
 
 Checked on 28 December 2026: clause 11.1 of Flipkart's
 [API licence agreement](https://seller.flipkart.com/api-docs/_static/images/APILicAgreement.pdf) says "All Flipkart
 Seller APIs are free". Flipkart can introduce fees later, so check it again before adding calls. The
 [Reports APIs are paid](https://seller.flipkart.com/api-docs/reports-api-docs/RMAPIOverview.html) and must not be added.
+
+| API | Cost | In the app |
+| --- | --- | --- |
+| Listing search and details | Free | Yes |
+| Update price, update inventory | Free | Yes |
+| Shipments (orders) and returns, reading | Free | Yes |
+| Update listing, create listing | Free | No |
+| Labels, invoices, dispatch, cancel | Free | No |
+| Settlement and FBF reports | Paid | No, never |
+
+## Final check
+
+On 28 December 2026 the whole website was tested with a pretend Flipkart and two Flipkart stores:
+
+- All backend, frontend and screen tests passed. The Excel files for both Meesho and both Flipkart accounts had the same contents as before the module was built.
+- Every page opened on desktop and phone sizes without errors.
+- Each store showed only its own listings, orders and returns, and a change for one store's SKU was refused in the other.
+- Using the module changed none of the app's catalogues, products, templates or saved files.
+- No key or token was in an answer to the browser, in the log, or readable in the database.
+
+With the real stores, the owner saw connecting, listings, orders, returns and a stock change work.
