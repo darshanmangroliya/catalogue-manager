@@ -60,11 +60,14 @@ function colourPatch(set, platforms, used, now) {
 }
 
 /**
- * The changes to the design: { productName?, extra, dSame?, colours? }. `platforms` are the ones to fill; `used` has the
+ * The changes to the design: { productName?, extra, textShade?, dSame?, colours? }. `baseColour` is the colour name the text
+ * was written with; when it is not the one in the form, the design keeps it, so the other colours still get their own. `platforms` are the ones to fill; `used` has the
  * template of every marketplace of the catalogue.
  */
-export function textPatch({ design, content, platforms, used }) {
+export function textPatch({ design, content, platforms, used, baseColour = '' }) {
   const patch = { extra: { ...design.extra } }
+  const textShade = str(baseColour).toLowerCase() === sareeColourName(design.colours[0].extra).toLowerCase() ? '' : str(baseColour)
+  if (textShade || design.textShade) patch.textShade = textShade
   const descriptions = []
   for (const m of platforms) {
     const text = content[sectionOf(m)]

@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { LANGUAGES, languagesFor } from '../src/aiListing/fields.js'
 import { formDetails, withFormDetails } from '../src/aiListing/formDetails.js'
 import { alreadyUsed, replacedParts, textIssues, textPatch, withoutDescription } from '../src/aiListing/toDesign.js'
+import { flattenDesigns } from '../src/utils/designs.js'
 import { designFields, formFields, platformRows, setSameDescription } from '../src/utils/platforms.js'
 import { designIssues, savedState, wizardFromSaved } from '../src/utils/wizard.js'
 
@@ -138,4 +139,16 @@ test('details of the form and the category are used as facts, but never over you
   assert.equal(at({ value: 'Silk?', confirmed: false, source: 'check' }).value, 'Art Silk')
   assert.equal(at({ value: 'Cotton', confirmed: true, source: 'you' }).value, 'Cotton')
   assert.equal(at({ value: 'Art Silk', confirmed: false, source: 'form' }).confirmed, false) // you unticked it
+})
+
+test('text written with your own name for colour 1 still gives every other colour its own name', () => {
+  const words = { ...content, meesho: { productName: 'Mauve Cotton Saree', description: 'A lovely mauve saree with golden zari border.' } }
+  const d = { ...design, colours: [colour('A 001', 'Purple'), colour('A 002', 'Peach'), colour('A 003', 'Mint Green')] }
+  const done = { ...d, ...textPatch({ design: d, content: words, platforms: ['Meesho'], used: { Meesho }, baseColour: 'Mauve' }) }
+  const { rows } = flattenDesigns([done])
+  assert.deepEqual(rows.map((r) => r.productName), ['Mauve Cotton Saree', 'Peach Cotton Saree', 'Mint Green Cotton Saree'])
+  assert.equal(rows[1].extra['Product Description'], 'A lovely peach saree with golden zari border.')
+  // A saved draft keeps it, and text written again with the form's own name clears it.
+  assert.equal(wizardFromSaved(JSON.parse(JSON.stringify(savedState({ designs: [done] })))).designs[0].textShade, 'Mauve')
+  assert.equal(textPatch({ design: done, content: words, platforms: ['Meesho'], used: { Meesho }, baseColour: 'purple' }).textShade, '')
 })

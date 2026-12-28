@@ -237,7 +237,7 @@ export default function WriteWithAi({ design, label, platforms: picked, used, ca
 
   // ---- Approve and insert ----
   const issues = written ? textIssues({ content: l.content, platforms, used }) : []
-  const patch = written && !issues.length ? textPatch({ design, content: l.content, platforms, used }) : null
+  const patch = written && !issues.length ? textPatch({ design, content: l.content, platforms, used, baseColour: l.attributes.baseColour?.value }) : null
   const replaced = patch ? replacedParts(design, patch) : []
   const copyOnly = withoutDescription(platforms, used)
   const sentTexts = platforms.flatMap((m) => (m === 'Meesho' ? ['meesho.productName', 'meesho.description'] : ['flipkart.description', 'flipkart.keyFeatures', 'flipkart.searchKeywords']))

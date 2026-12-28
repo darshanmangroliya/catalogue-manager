@@ -6,7 +6,7 @@ import { afterEach, beforeEach, vi } from 'vitest'
 import { productsApi } from '../../src/api/products.js'
 import { cataloguesApi } from '../../src/api/catalogues.js'
 import { listingsApi } from '../../src/api/listings.js'
-import { builderApi, flipkartFeesApi, photoHostingApi, templatesApi } from '../../src/api/templates.js'
+import { builderApi, flipkartFeesApi, meeshoWordsApi, photoHostingApi, templatesApi } from '../../src/api/templates.js'
 import { sareeCategoriesApi } from '../../src/api/sareeCategories.js'
 import { draftsApi } from '../../src/api/drafts.js'
 
@@ -49,6 +49,7 @@ beforeEach(() => {
   photoHostingApi.get.mockResolvedValue({ configured: true })
   flipkartFeesApi.get.mockResolvedValue(null)
   draftsApi.list.mockResolvedValue([])
+  meeshoWordsApi.get.mockResolvedValue([])
 })
 
 afterEach(() => {

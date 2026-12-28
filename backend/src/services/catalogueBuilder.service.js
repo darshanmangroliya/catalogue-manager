@@ -12,6 +12,9 @@ const str = (v) => (v === null || v === undefined ? '' : String(v).trim())
 export const skuKey = (sku) => str(sku).toUpperCase()
 const NUMERIC = /^-?\d+(\.\d+)?$/
 
+// The text Meesho's QC reads for refused words, wherever it was typed: this saree, its category or the template.
+const isBuyerText = (c) => !['formula', 'system'].includes(c.source) && (c.rowField === 'productName' || isDescriptionHeader(c.header))
+
 /** The value each column gets for one saree row, before checks. */
 export function valuesFor(template, { accountValues = {}, categoryValues = {}, meeshoWords = [] }, row) {
   const out = new Map()
@@ -40,7 +43,7 @@ export function valuesFor(template, { accountValues = {}, categoryValues = {}, m
     // Search Keywords / Other Details written for this saree on New Catalogue win over the category's saved value.
     if (['category', 'fixed'].includes(c.source) && isListingTextHeader(c.header) && str(row.extra?.[c.header])) v = row.extra[c.header]
     // Meesho refuses some brand-like words in the name and description: its file gets the listed word instead.
-    if (template.marketplace === 'Meesho' && c.source === 'row' && (c.rowField === 'productName' || isDescriptionHeader(c.header))) v = replaceWords(v, meeshoWords)
+    if (template.marketplace === 'Meesho' && isBuyerText(c)) v = replaceWords(v, meeshoWords)
     // Colours of one design: Flipkart shows them as one product with colour choices when they share a Group ID.
     if (GROUP_HEADERS.includes(c.header.toLowerCase()) && str(row.group)) v = row.group
     if (!str(v) && !['formula', 'system'].includes(c.source)) v = emptyValueFor(template.marketplace, c.header)
@@ -80,11 +83,14 @@ export const DEFAULT_MEESHO_WORDS = [
   { word: 'honey', instead: 'golden' },
   // "Care(Warning) detected in PRODUCT DESCRIPTION" (Luxaro, December 2026): "Care: cold water wash only".
   { word: 'care', instead: 'washing' },
+  // "next(Warning) detected in PRODUCT DESCRIPTION" (December 2026): "your next party". NEXT is a clothing brand.
+  { word: 'next to', instead: 'beside' },
+  { word: 'next', instead: 'upcoming' },
 ]
 
 // Words added to the defaults after sellers may have saved their own list: added to a saved list once (a seller who
 // then deletes one keeps it deleted).
-export const LATER_MEESHO_WORDS = ['care']
+export const LATER_MEESHO_WORDS = ['care', 'next to', 'next']
 
 // Words never allowed in a listing's name or description on either platform: copies and fakes (counterfeit and
 // trademark rules), and well-known saree brands and designers, which only their owners may use.
@@ -103,13 +109,28 @@ export function findWords(text, words = []) {
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const sameCase = (found, to) => (found === found.toUpperCase() && found !== found.toLowerCase() ? to.toUpperCase() : found[0] === found[0].toUpperCase() && found[0] !== found[0].toLowerCase() ? to.charAt(0).toUpperCase() + to.slice(1) : to)
 
-/** Replaces each listed word or phrase (whole words, any case) with its "instead", keeping capitals. */
+/**
+ * Replaces each listed word or phrase (whole words, any case) with its "instead", keeping capitals. An "instead" that
+ * is itself refused is replaced too. The same rule is in frontend/src/utils/meeshoWords.js, which shows it beforehand.
+ */
 export function replaceWords(text, words = []) {
   const list = words.filter((w) => str(w?.word)).map((w) => ({ word: str(w.word).toLowerCase(), instead: str(w.instead) }))
   if (!text || !list.length) return text
   const map = new Map(list.map((w) => [w.word, w.instead]))
   const re = new RegExp(`(?<![\\p{L}\\p{N}])(${[...map.keys()].sort((a, b) => b.length - a.length).map(escapeRe).join('|')})(?![\\p{L}\\p{N}])`, 'giu')
-  return String(text).replace(re, (found) => sameCase(found, map.get(found.toLowerCase())))
+  const once = (t) => {
+    let out = t.replace(re, (found) => sameCase(found, map.get(found.toLowerCase())))
+    if (out !== t && list.some((w) => !w.instead)) out = out.replace(/ {2,}/g, ' ').replace(/ +([.,;!?])/g, '$1').trim()
+    return out
+  }
+  const first = once(String(text))
+  let now = first
+  for (let i = 0; i < 5; i++) {
+    const next = once(now)
+    if (next === now) return now
+    now = next
+  }
+  return first // words that keep bringing each other back: checkRows stops the file
 }
 
 // Contact details and links, which Meesho and Flipkart do not allow in a listing's name or description.
@@ -228,6 +249,13 @@ export function checkRows(template, sources, rows) {
       if (blocked.length) problems.push({ row: i, field: c.header, source: 'row', message: `${c.header} has “${blocked.join('”, “')}”. ${template.marketplace} can block listings that name other brands or copies: take it out (Settings → Listing words).` })
       const found = CONTACT_PATTERNS.find(([re]) => re.test(v))
       if (found) problems.push({ row: i, field: c.header, source: 'row', message: `${c.header} has ${found[1]}. ${template.marketplace} does not allow contact details or links in listings: take it out.` })
+    }
+    // The last check of a Meesho file: no refused word is left in it, whoever wrote the text.
+    if (template.marketplace === 'Meesho') {
+      for (const c of template.columns.filter(isBuyerText)) {
+        const left = findWords(values.get(c.header), (sources.meeshoWords || []).map((w) => w.word))
+        if (left.length) problems.push({ row: i, field: c.header, source: 'row', message: `${c.header} would still have “${left.join('”, “')}”, which Meesho refuses. Change what is written instead of it in Settings → Listing words.` })
+      }
     }
     const price = Number(row.price)
     const mrp = Number(row.mrp)

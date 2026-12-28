@@ -3,7 +3,7 @@ import { describe, expect, test, vi } from 'vitest'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { qcFixApi } from '../../src/api/qcFix.js'
-import { templatesApi } from '../../src/api/templates.js'
+import { meeshoWordsApi, templatesApi } from '../../src/api/templates.js'
 import { account, apiFailure, renderApp } from './render.jsx'
 
 const luxaro = account({ marketplace: 'Flipkart', storeName: 'Luxaro' })
@@ -118,5 +118,17 @@ describe('Failed QC', () => {
     await userEvent.click(await screen.findByText(meesho2.label))
     expect(qcFixApi.analyse).toHaveBeenLastCalledWith(expect.anything(), meesho2.id)
     expect(await screen.findByRole('alert')).toHaveTextContent('This is a Meesho file.')
+  })
+
+  test('a word Meesho flagged that is not known yet is added to Listing words', async () => {
+    qcFixApi.analyse.mockResolvedValueOnce(result(meesho2, [missing(5, 'M1')], { newWords: ['next', 'aqua'] })).mockResolvedValue(result(meesho2, [missing(5, 'M1')], { newWords: [] }))
+    meeshoWordsApi.add.mockResolvedValue([])
+    await add('ms.xlsx')
+    const box = await screen.findByRole('group', { name: 'New words Meesho flagged' })
+    await userEvent.type(within(box).getByLabelText('Instead of next'), 'upcoming')
+    await userEvent.click(within(box).getAllByRole('button', { name: 'Skip' })[1])
+    await userEvent.click(within(box).getByRole('button', { name: 'Add to Listing words' }))
+    expect(meeshoWordsApi.add).toHaveBeenCalledWith([{ word: 'next', instead: 'upcoming' }])
+    await waitFor(() => expect(screen.queryByRole('group', { name: 'New words Meesho flagged' })).not.toBeInTheDocument())
   })
 })
