@@ -1,4 +1,5 @@
 import AsyncSelect from 'react-select/async'
+import { selectStyles } from './ui/selectStyles.js'
 import { cataloguesApi } from '../api/catalogues.js'
 
 // Searchable catalogue dropdown that asks the API as you type (code, name or SKU).
@@ -23,12 +24,7 @@ export default function CataloguePicker({ value, onChange, isMulti = false, plac
       noOptionsMessage={({ inputValue }) => (inputValue ? 'No catalogue matches' : 'No catalogues yet')}
       menuPortalTarget={typeof document !== 'undefined' ? document.body : null}
       menuPosition="fixed"
-      styles={{
-        control: (base, s) => ({ ...base, minHeight: 38, borderRadius: 6, fontSize: 14, borderColor: s.isFocused ? '#1d8077' : '#cbc1cf', boxShadow: s.isFocused ? '0 0 0 2px #d3ebe7' : 'none' }),
-        menuPortal: (base) => ({ ...base, zIndex: 80 }),
-        menu: (base) => ({ ...base, fontSize: 14 }),
-        indicatorSeparator: () => ({ display: 'none' }),
-      }}
+      styles={selectStyles()}
     />
   )
 }

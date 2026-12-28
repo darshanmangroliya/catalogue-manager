@@ -53,7 +53,7 @@ function KeysForm({ connection, onSave, onCancel, busy }) {
       <p className="text-sm text-slate-700 sm:col-span-2">Keys for <b>{connection.label}</b> (seller ID {connection.sellerId})</p>
       {field('clientId', 'Application ID', clientId, setClientId, { autoComplete: 'off' })}
       {field('clientSecret', 'Application Secret', clientSecret, setClientSecret, { type: 'password', autoComplete: 'new-password' })}
-      <div className="flex justify-end gap-2 sm:col-span-2">
+      <div className="flex justify-end gap-3 sm:col-span-2">
         {onCancel && <button type="button" className="btn-secondary" onClick={onCancel} disabled={busy}>Cancel</button>}
         <button className="btn-primary" disabled={busy}>{busy && <Spinner className="h-4 w-4 text-white" />} Save and test</button>
       </div>
@@ -115,14 +115,14 @@ function ConnectionCard({ connection: c, reload }) {
     <section className="card p-5" aria-label={c.label}>
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 className="font-semibold text-slate-900">{c.label}</h2>
+          <h2 className="text-base font-semibold text-slate-900">{c.label}</h2>
           <p className="text-xs text-slate-500">Seller ID {c.sellerId}</p>
         </div>
         <ConnectionStatus status={c.status} />
       </div>
 
       {!c.active && <p className="mt-3 text-sm text-amber-800">This account is switched off. Turn it on in Seller Accounts to connect it.</p>}
-      {c.message && <p className="mt-3 rounded-md bg-red-50 px-3 py-2 text-sm break-words text-red-700">{c.message}</p>}
+      {c.message && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm break-words text-red-700">{c.message}</p>}
 
       {c.keysSaved && (
         <dl className="mt-4 grid grid-cols-2 gap-4 text-sm">
@@ -166,7 +166,7 @@ export default function Connections({ connections, reload }) {
   return (
     <>
       <div className="card mb-6 p-5 text-sm text-slate-700">
-        <h2 className="font-semibold text-slate-900">Get the keys for each store</h2>
+        <h2 className="text-base font-semibold text-slate-900">Get the keys for each store</h2>
         <ol className="mt-2 list-decimal space-y-1 pl-5">
           <li>Sign in to that store's Flipkart Seller Dashboard.</li>
           <li>Open <b>Manage Profile</b>, then <b>Developer Access</b>.</li>

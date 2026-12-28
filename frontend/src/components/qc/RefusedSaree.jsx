@@ -147,7 +147,7 @@ function Answer({ field, hint, value, error, onChange, onForAll }) {
           <button type="button" className="btn-secondary mt-2 px-2.5 py-1.5" disabled={busy} onClick={() => input.current?.click()}>{busy && <Spinner className="h-4 w-4" />} Upload a photo</button>
         </>
       )}
-      {onForAll && String(value || '').trim() && <button type="button" className="mt-1 text-xs font-medium text-indigo-600 hover:underline" onClick={onForAll}>Use for every saree that needs it</button>}
+      {onForAll && String(value || '').trim() && <button type="button" className="mt-1 text-xs font-medium text-indigo-700 hover:underline" onClick={onForAll}>Use for every saree that needs it</button>}
     </div>
   )
 }

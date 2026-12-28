@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { RefreshCw } from 'lucide-react'
+import Badge from '../components/ui/Badge.jsx'
 import EmptyState from '../components/ui/EmptyState.jsx'
 import Pagination from '../components/ui/Pagination.jsx'
 import SearchInput from '../components/ui/SearchInput.jsx'
@@ -17,27 +18,23 @@ const SHOW = [
   { value: 'ACTIVE', label: 'Active' },
   { value: 'INACTIVE', label: 'Inactive' },
 ]
-const STATUS = {
-  ACTIVE: { label: 'Active', cls: 'bg-green-50 text-green-700 ring-green-200' },
-  INACTIVE: { label: 'Inactive', cls: 'bg-slate-100 text-slate-600 ring-slate-200' },
-  ARCHIVED: { label: 'Archived', cls: 'bg-amber-50 text-amber-800 ring-amber-200' },
-}
+const STATUS = { ACTIVE: 'active', INACTIVE: 'inactive', ARCHIVED: 'archived' } // Flipkart's word -> Badge status
 
 function ListingRow({ listing, detail, loading }) {
   const status = STATUS[detail?.status]
   const value = (v) => (loading ? <span className="text-slate-400">…</span> : (v ?? '—'))
   return (
-    <tr className="border-t border-slate-100 text-sm text-slate-700">
-      <td className="px-4 py-3">
+    <tr className="border-t border-slate-100 hover:bg-slate-50">
+      <td className="td">
         <p className="font-medium break-all text-slate-900">{listing.sku}</p>
         {detail?.title && <p className="mt-0.5 max-w-md text-xs text-slate-500">{detail.title}</p>}
       </td>
-      <td className="px-4 py-3 font-mono text-xs">{listing.fsn || '—'}</td>
-      <td className="px-4 py-3 text-right tabular-nums">{value(detail?.mrp != null ? formatINR(detail.mrp) : null)}</td>
-      <td className="px-4 py-3 text-right tabular-nums">{value(detail?.sellingPrice != null ? formatINR(detail.sellingPrice) : null)}</td>
-      <td className="px-4 py-3 text-right tabular-nums">{value(detail?.stock)}</td>
-      <td className="px-4 py-3">
-        {status ? <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset ${status.cls}`}>{status.label}</span> : value(detail?.status)}
+      <td className="td font-mono text-xs">{listing.fsn || '—'}</td>
+      <td className="td text-right tabular-nums">{value(detail?.mrp != null ? formatINR(detail.mrp) : null)}</td>
+      <td className="td text-right tabular-nums">{value(detail?.sellingPrice != null ? formatINR(detail.sellingPrice) : null)}</td>
+      <td className="td text-right tabular-nums">{value(detail?.stock)}</td>
+      <td className="td">
+        {status ? <Badge status={status} /> : value(detail?.status)}
       </td>
     </tr>
   )

@@ -8,7 +8,7 @@ export default function Overview({ connections, hourlyLimit }) {
       {connections.map((c) => (
         <section key={c.accountId} className="card p-5" aria-label={c.label}>
           <div className="flex items-start justify-between gap-3">
-            <h2 className="font-semibold text-slate-900">{c.label}</h2>
+            <h2 className="text-base font-semibold text-slate-900">{c.label}</h2>
             <ConnectionStatus status={c.status} />
           </div>
           {c.message && <p className="mt-2 text-sm text-red-700">{c.message}</p>}

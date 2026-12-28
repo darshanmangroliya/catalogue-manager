@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
-import { Eye, EyeOff, Lock, Mail, User, ServerCrash, RefreshCw } from 'lucide-react'
+import { CheckCircle2, Eye, EyeOff, Lock, Mail, User, ServerCrash, RefreshCw } from 'lucide-react'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useToast } from '../context/ToastContext.jsx'
+import Logo from '../components/ui/Logo.jsx'
 import Spinner from '../components/ui/Spinner.jsx'
 import { apiError } from '../api/client.js'
 import FullPageLoader from '../components/ui/FullPageLoader.jsx'
@@ -58,27 +59,10 @@ export default function Login() {
   }
 
   return (
-    <div className="grid min-h-screen bg-slate-50 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
-      <div className="relative hidden bg-slate-900 lg:flex">
-        <div className="flex flex-1 flex-col justify-between p-12 xl:p-16">
-          <p className="font-bold tracking-tight text-2xl text-zari-200">Catalogue Manager</p>
-          <div>
-            <h2 className="max-w-[16ch] font-bold tracking-tight text-[3.25rem] leading-[1.05] text-white xl:text-[3.75rem]">
-              Create a saree catalogue once. List it on every account.
-            </h2>
-            <div className="mt-8 max-w-md space-y-2 text-[17px] leading-relaxed text-slate-300">
-              <p>Each Flipkart and Meesho seller account is checked for duplicates before you upload.</p>
-              <p>Upload history, errors and retries stay in one place.</p>
-            </div>
-          </div>
-          <p className="text-sm text-slate-500">Runs on your own computer. Your data stays here.</p>
-        </div>
-        <div className="zari-band w-4 shrink-0" aria-hidden="true" />
-      </div>
-
-      <div className="flex items-center justify-center p-6">
-        <form onSubmit={submit} className="w-full max-w-sm" noValidate>
-          <p className="mb-10 font-bold tracking-tight text-2xl text-slate-900 lg:hidden">Catalogue Manager</p>
+    <div className="grid min-h-screen bg-white lg:grid-cols-2">
+      <div className="flex flex-col p-6 sm:p-8">
+        <p className="flex items-center gap-2.5 text-lg font-semibold text-slate-900"><Logo /> Catalogue Manager</p>
+        <form onSubmit={submit} className="m-auto w-full max-w-[22.5rem] py-10" noValidate>
           {state === 'offline' && (
             <div className="mb-6 flex gap-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
               <ServerCrash className="h-5 w-5 shrink-0" />
@@ -92,13 +76,13 @@ export default function Login() {
             </div>
           )}
           <h1 className="page-title">{isSetup ? 'Create your owner account' : 'Sign in'}</h1>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-2 text-base text-slate-500">
             {isSetup
               ? 'First time here. This account is stored only in your local database.'
               : 'Sign in with the owner account you created on first run.'}
           </p>
 
-          <div className="mt-8 space-y-4">
+          <div className="mt-8 space-y-5">
             {isSetup && (
               <div>
                 <label className="label">Your name</label>
@@ -177,7 +161,7 @@ export default function Login() {
                 </label>
                 <button
                   type="button"
-                  className="font-medium text-indigo-600 hover:underline"
+                  className="font-semibold text-indigo-700 hover:underline"
                   onClick={() => toast('Run "npm run reset-password" in the project folder to set a new password.', 'info', 'Forgot password')}
                 >
                   Forgot password?
@@ -190,6 +174,20 @@ export default function Login() {
             </button>
           </div>
         </form>
+        <p className="text-sm text-slate-500">Runs on your own computer. Your data stays here.</p>
+      </div>
+
+      <div className="hidden p-4 pl-0 lg:flex">
+        <div className="flex flex-1 flex-col justify-center rounded-3xl bg-indigo-800 px-12 xl:px-20">
+          <h2 className="max-w-[18ch] text-4xl leading-[1.2] font-semibold tracking-[-0.02em] text-white xl:text-5xl xl:leading-[1.2]">
+            Create a saree catalogue once. List it on every account.
+          </h2>
+          <ul className="mt-8 max-w-md space-y-4 text-lg text-indigo-200">
+            {['Each Flipkart and Meesho seller account is checked for duplicates before you upload.', 'Upload history, errors and retries stay in one place.'].map((text) => (
+              <li key={text} className="flex gap-3"><CheckCircle2 className="mt-1 h-5 w-5 shrink-0 text-indigo-300" /> {text}</li>
+            ))}
+          </ul>
+        </div>
       </div>
     </div>
   )

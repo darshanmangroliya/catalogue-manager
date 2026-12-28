@@ -20,7 +20,7 @@ export function SettlementPanel({ price, fees, onUsePrice, onEditFees }) {
   const needed = priceForSettlement(target, fees, zone)
 
   return (
-    <div className="mt-3 rounded-md border border-emerald-200 bg-emerald-50/50 p-3">
+    <div className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50/50 p-3">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <p className="inline-flex items-center gap-1.5 text-sm font-semibold text-emerald-900">
           <Landmark className="h-4 w-4" /> Bank settlement <span className="font-normal text-emerald-700">(estimate for one delivered order)</span>

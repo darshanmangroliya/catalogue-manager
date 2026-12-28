@@ -26,7 +26,7 @@ function Stepper({ step }) {
       {STEPS.map((s, i) => (
         <li key={s} className="flex shrink-0 items-center gap-2">
           <span className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold ${
-            i < step ? 'bg-indigo-600 text-white' : i === step ? 'bg-indigo-100 text-indigo-700 ring-2 ring-indigo-600' : 'bg-slate-100 text-slate-500'
+            i < step ? 'bg-indigo-600 text-white' : i === step ? 'bg-indigo-600 text-white ring-4 ring-indigo-100' : 'bg-slate-100 text-slate-500'
           }`}>
             {i < step ? <Check className="h-4 w-4" /> : i + 1}
           </span>
@@ -117,7 +117,7 @@ export default function BulkUpload() {
           {!list && !listError && <table className="w-full"><tbody><SkeletonRows rows={5} cols={3} /></tbody></table>}
           {list && list.catalogues.length === 0 && (
             <p className="px-4 py-10 text-center text-sm text-slate-500">
-              No Ready catalogues{search ? ' match your search' : ''}. For new sarees, use the <Link className="text-indigo-600 hover:underline" to="/new-catalogue">New Catalogue</Link> page and upload its file on Meesho or Flipkart.
+              No Ready catalogues{search ? ' match your search' : ''}. For new sarees, use the <Link className="font-medium text-indigo-700 hover:underline" to="/new-catalogue">New Catalogue</Link> page and upload its file on Meesho or Flipkart.
             </p>
           )}
           <div className="max-h-[480px] divide-y divide-slate-100 overflow-y-auto">
@@ -142,7 +142,7 @@ export default function BulkUpload() {
             const on = markets.includes(m)
             const n = accounts.filter((a) => a.marketplace === m && a.status === 'active').length
             return (
-              <button key={m} onClick={() => setMarkets((s) => (on ? s.filter((x) => x !== m) : [...s, m]))} className={`card flex items-start gap-4 p-5 text-left transition ${on ? 'border-indigo-500 ring-2 ring-indigo-100' : 'hover:border-slate-300'}`}>
+              <button key={m} onClick={() => setMarkets((s) => (on ? s.filter((x) => x !== m) : [...s, m]))} className={`card flex items-start gap-4 p-5 text-left transition ${on ? 'border-indigo-600 ring-1 ring-indigo-600' : 'hover:bg-slate-50'}`}>
                 <span className={`mt-0.5 flex h-5 w-5 items-center justify-center rounded border ${on ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-300'}`}>{on && <Check className="h-3.5 w-3.5" />}</span>
                 <div>
                   <MarketplaceTag marketplace={m} />
@@ -159,14 +159,14 @@ export default function BulkUpload() {
         <div className="card p-4">
           <div className="mb-3 flex items-center justify-between">
             <p className="text-sm text-slate-600">Choose the accounts to upload to. Inactive accounts are hidden.</p>
-            <button className="text-sm font-medium text-indigo-600 hover:underline" onClick={() => setAccIds(accounts.filter((a) => a.status === 'active' && markets.includes(a.marketplace)).map((a) => a.id))}>Select all</button>
+            <button className="text-sm font-medium text-indigo-700 hover:underline" onClick={() => setAccIds(accounts.filter((a) => a.status === 'active' && markets.includes(a.marketplace)).map((a) => a.id))}>Select all</button>
           </div>
           <AccountsNotice marketplaces={markets} />
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {accounts.filter((a) => markets.includes(a.marketplace) && a.status === 'active').map((a) => {
               const on = accIds.includes(a.id)
               return (
-                <button key={a.id} onClick={() => setAccIds((s) => (on ? s.filter((x) => x !== a.id) : [...s, a.id]))} className={`flex items-center gap-3 rounded-md border p-4 text-left ${on ? 'border-indigo-500 bg-indigo-50/50' : 'border-slate-200 hover:bg-slate-50'}`}>
+                <button key={a.id} onClick={() => setAccIds((s) => (on ? s.filter((x) => x !== a.id) : [...s, a.id]))} className={`flex items-center gap-3 rounded-xl border p-4 text-left ${on ? 'border-indigo-600 bg-indigo-50/50 ring-1 ring-indigo-600' : 'border-slate-200 shadow-xs hover:bg-slate-50'}`}>
                   <span className={`flex h-5 w-5 items-center justify-center rounded border ${on ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-300'}`}>{on && <Check className="h-3.5 w-3.5" />}</span>
                   <div>
                     <div className="flex items-center gap-2"><MarketplaceTag marketplace={a.marketplace} short /><span className="font-medium text-slate-900">{a.label}</span></div>
