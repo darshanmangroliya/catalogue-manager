@@ -20,10 +20,17 @@ const HOST = 'https://api.flipkart.net'
 const SHIPMENTS = '/sellers/v3/shipments'
 const RETURNS = '/sellers/v2/returns'
 
-// Flipkart sends the address of the next page. Only its query is used, on a path written here, so a wrong or changed
-// address can never take the token anywhere else.
-const parsed = (address) => new URL(URL.canParse(address, HOST) ? address : '/', HOST)
-const queryOf = (address) => parsed(address).search
+// Flipkart sends the address of the next page, without the version in front: "/shipments/filter/?next_token=..." and
+// "/returns/search/<token>". It is used exactly as sent, because the token can be in the path, but only when it stays
+// under the same list, so a wrong or changed address can never take the access token anywhere else.
+function nextPage(address, label, api, list) {
+  const [, path = '', query = ''] = /^(?:https:\/\/api\.flipkart\.net)?(?:\/sellers)?(?:\/v\d)?(\/[^?#\\\s]*)(\?[^#\s]*)?$/.exec(address) || []
+  const inList = path === list || path.startsWith(`${list}/`)
+  if (!inList || /(^|\/)(\.|%2e){1,2}(\/|$)/i.test(path)) {
+    throw new FlipkartError('response', `${MESSAGES.response} Details: ${label}; next page address ${hider([])(path) || 'not usable'}.`)
+  }
+  return api + path + query
+}
 const inQuery = (values) => `?${new URLSearchParams(values)}`
 
 // Only what the Orders and Returns pages show. Anything else Flipkart sends, such as a buyer's comment, is dropped here.
@@ -112,19 +119,12 @@ const CALLS = {
   // Orders and returns. All five only read, and none of them asks for a buyer's name, address or phone number.
   // 20 shipments a page.
   orderSearch: { label: 'reading orders', method: 'POST', path: `${SHIPMENTS}/filter/`, timeoutMs: 15000, response: shipmentPage },
-  orderNextPage: { label: 'reading more orders', method: 'GET', path: (next) => `${SHIPMENTS}/filter/${queryOf(next)}`, timeoutMs: 15000, response: shipmentPage },
+  orderNextPage: { label: 'reading more orders', method: 'GET', path: (next) => nextPage(next, 'reading more orders', '/sellers/v3', '/shipments/filter'), timeoutMs: 15000, response: shipmentPage },
   // Up to 100 order items.
   orderItems: { label: 'reading the SKUs of returns', method: 'GET', path: (ids) => `${SHIPMENTS}${inQuery({ orderItemIds: ids.join(',') })}`, timeoutMs: 15000, response: shipmentPage },
   // 25 returns a page.
   returnSearch: { label: 'reading returns', method: 'GET', path: (filter) => RETURNS + inQuery(filter), timeoutMs: 15000, response: returnPage },
-  // The next address is "/returns..." without the version in front, sometimes with "/search" in it.
-  returnNextPage: {
-    label: 'reading more returns',
-    method: 'GET',
-    path: (next) => RETURNS + (/\/returns\/search\/?$/.test(parsed(next).pathname) ? '/search/' : '') + queryOf(next),
-    timeoutMs: 15000,
-    response: returnPage,
-  },
+  returnNextPage: { label: 'reading more returns', method: 'GET', path: (next) => nextPage(next, 'reading more returns', '/sellers/v2', '/returns'), timeoutMs: 15000, response: returnPage },
   // These two change live listings, up to 10 SKUs at a time. Only changes.service.js uses them, after the user confirmed.
   updatePrice: {
     label: 'changing prices',

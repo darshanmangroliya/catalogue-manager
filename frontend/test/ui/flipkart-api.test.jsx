@@ -369,3 +369,21 @@ test('returns: shows the kind, reason and status, checks the dates and shows err
   await waitFor(() => expect(flipkartApi.searchReturns).toHaveBeenCalledTimes(calls + 1), { timeout: 2000 })
   expect(flipkartApi.searchReturns.mock.calls.at(-1)).toEqual(['f1', { show: 'all', from: '2019-12-01', to: '2020-01-01', next: null }])
 })
+
+test('returns: an incomplete list says so, keeps its rows and goes on from the page that failed', async () => {
+  const user = userEvent.setup()
+  flipkartApi.connections.mockResolvedValue(answer(connection(connected)))
+  const row = (id) => ({ id, orderId: `OD-${id}`, sku: 'S', source: 'buyer', status: 'CREATED' })
+  const next = [{ part: 0, page: 'p2' }]
+  flipkartApi.searchReturns
+    .mockResolvedValueOnce({ returns: [row(1)], next, problem: 'Flipkart has a problem.' })
+    .mockResolvedValue({ returns: [row(2)], next: null, problem: null })
+  await open('/flipkart-api/returns')
+  expect(await screen.findByText('This list is not complete. Flipkart has a problem.')).toBeInTheDocument()
+  expect(screen.getByText('OD-1')).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Try again' }))
+  expect(await screen.findByText('OD-2')).toBeInTheDocument()
+  expect(screen.getByText('OD-1')).toBeInTheDocument()
+  expect(screen.queryByText(/not complete/)).not.toBeInTheDocument()
+  expect(flipkartApi.searchReturns.mock.calls.at(-1)[1].next).toEqual(next)
+})

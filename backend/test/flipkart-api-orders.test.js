@@ -18,7 +18,7 @@ const returned = (id, patch) => ({ returnId: `R${id}`, orderId: `OD${id}`, order
 async function pretendFlipkart(url, options) {
   const u = new URL(url)
   assert.equal(u.origin, 'https://api.flipkart.net')
-  const call = { method: options.method, path: u.pathname, query: Object.fromEntries(u.searchParams), body: options.body ? JSON.parse(options.body) : null, auth: options.headers.Authorization }
+  const call = { raw: String(url), method: options.method, path: u.pathname, query: Object.fromEntries(u.searchParams), body: options.body ? JSON.parse(options.body) : null, auth: options.headers.Authorization }
   calls.push(call)
   const special = await answer?.(call)
   if (special) return special
@@ -75,6 +75,7 @@ test('orders to dispatch: each account reads its own store', async () => {
   assert.deepEqual(res.body, {
     orders: [{ id: '11', orderId: 'OD11', orderedAt: '2026-12-20T10:00:00.000+05:30', sku: 'SKU-11', quantity: 1, price: 599, status: 'APPROVED', dispatchBy: '2026-12-28T17:00:00.000+05:30', cancelledBy: null, reason: null }],
     next: null,
+    problem: null,
   })
   assert.equal((await orders(two, { show: 'open' }).expect(200)).body.orders[0].sku, 'SKU-21')
   assert.deepEqual(calls.map((c) => c.auth), ['Bearer token-of-app-1', 'Bearer token-of-app-2'])
@@ -124,21 +125,65 @@ test('many pages are read five at a time, and only the unfinished kind goes on',
   assert.deepEqual([rest.orders.map((o) => o.id), rest.next], [['NORMAL6', 'NORMAL7'], null])
 })
 
+test('a next page is used exactly as Flipkart sent it', async () => {
+  const one = await connect(1)
+  for (const [search, page, path] of [
+    [returns, '/returns/search/AbC+/x%3D=', '/sellers/v2/returns/search/AbC+/x%3D='],
+    [returns, '/v2/returns?source=customer_return&t=a+b%2F', '/sellers/v2/returns?source=customer_return&t=a+b%2F'],
+    [orders, '/shipments/filter/?next_token=a%2Bb+c', '/sellers/v3/shipments/filter/?next_token=a%2Bb+c'],
+    [orders, 'https://api.flipkart.net/sellers/v3/shipments/filter?next_token=1', '/sellers/v3/shipments/filter?next_token=1'],
+  ]) {
+    calls = []
+    await search(one, { show: search === orders ? 'open' : 'all', next: [{ part: 0, page }] }).expect(200)
+    assert.deepEqual([calls[0].method, calls[0].raw], ['GET', `https://api.flipkart.net${path}`])
+  }
+})
+
 test('a next page can never send the token to another address', async () => {
   const one = await connect(1)
-  for (const page of ['https://evil.example/steal?next_token=1', '//evil.example/?next_token=1', '/sellers/v3/shipments/cancel?next_token=1', 'http://']) {
-    await orders(one, { show: 'open', next: [{ part: 0, page }] }).expect(200)
-    await returns(one, { next: [{ part: 0, page }] }).expect(200)
+  for (const page of ['https://evil.example/returns/search/1', '//evil.example/returns/search/1', 'https://api.flipkart.net.evil.example/returns/search/1', '/returnsX/1', '/returns/search/../../listings', '/returns/search/%2E%2e/x', '/shipments/filter/../cancel', '/shipments/cancel?next_token=1', '/returns\\evil', 'http://', 'x']) {
+    for (const res of [await orders(one, { show: 'open', next: [{ part: 0, page }] }), await returns(one, { next: [{ part: 0, page }] })]) {
+      assert.equal(res.status, 503)
+      assert.match(res.body.error.message, /next page address/)
+    }
   }
-  assert.deepEqual([...new Set(calls.map((c) => c.path))], ['/sellers/v3/shipments/filter/', '/sellers/v2/returns'])
+  assert.equal(calls.length, 0)
+})
+
+test('when a later page fails, what was read is kept and can go on from there', async () => {
+  const one = await connect(1)
+  let broken = true
+  answer = ({ path, query }) => {
+    if (path === '/sellers/v3/shipments') return json(200, { shipments: [] })
+    if (path.includes('/search/')) return broken ? json(400, {}) : json(200, { returnItems: [returned(3)] })
+    return json(200, query.source === 'customer_return' ? { hasMore: true, nextUrl: '/returns/search/p2', returnItems: [returned(1)] } : { returnItems: [returned(2)] })
+  }
+  const { body } = await returns(one).expect(200)
+  assert.deepEqual(body.returns.map((r) => r.id), ['R1', 'R2'])
+  assert.match(body.problem, /reading more returns; status 400/)
+  assert.deepEqual(body.next, [{ part: 0, page: '/returns/search/p2' }])
+  await returns(one, { next: body.next }).expect(503)
+  broken = false
+  const rest = (await returns(one, { next: body.next }).expect(200)).body
+  assert.deepEqual([rest.returns.map((r) => r.id), rest.next, rest.problem], [['R3'], null, null])
+})
+
+test('when one kind fails, the other is shown and the failed one can be read again', async () => {
+  const one = await connect(1)
+  answer = ({ path, query }) => (path === '/sellers/v2/returns' && query.source === 'courier_return' ? json(500, {}) : undefined)
+  const { body } = await returns(one).expect(200)
+  assert.deepEqual([body.returns, body.next], [[], [{ part: 1, page: null }]])
+  assert.match(body.problem, /problem right now/)
+  answer = null
+  assert.equal((await returns(one, { next: body.next }).expect(200)).body.problem, null)
 })
 
 test('returns: both kinds, further pages, and the SKU from the order items', async () => {
   const one = await connect(1)
   answer = ({ path, query }) => {
     if (path === '/sellers/v3/shipments') return json(200, { shipments: [shipment(item('1'), item('3'))] })
-    if (path === '/sellers/v2/returns/search/') return json(200, { hasMore: false, returnItems: [returned(3)] })
-    return json(200, query.source === 'customer_return' ? { hasMore: true, nextUrl: '/returns/search/?token=p2', returnItems: [returned(1)] } : { hasMore: false, returnItems: [returned(2)] })
+    if (path === '/sellers/v2/returns/search/token-in-path') return json(200, { hasMore: false, returnItems: [returned(3)] })
+    return json(200, query.source === 'customer_return' ? { hasMore: true, nextUrl: '/returns/search/token-in-path', returnItems: [returned(1)] } : { hasMore: false, returnItems: [returned(2)] })
   }
   const { body, text } = await returns(one).expect(200)
   assert.deepEqual(body.returns.map((r) => [r.id, r.source, r.sku]), [['R1', 'buyer', 'SKU-1'], ['R3', 'buyer', 'SKU-3'], ['R2', 'courier', null]])

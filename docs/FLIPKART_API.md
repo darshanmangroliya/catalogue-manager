@@ -70,6 +70,7 @@ Both pages only read. Pack, dispatch and handle returns in Seller Hub as before.
 - **Returns** shows buyer returns, and courier returns (parcels that were not delivered), by the date the return was made.
 - The price is shown as Flipkart sends it. Its docs don't say if that is for one piece or for the whole quantity.
 - Search looks through the orders that are loaded. **Load more** gets the next ones.
+- If a later page fails, the page keeps what was read, says that the list is not complete, and **Try again** goes on from there.
 - No buyer's name, address or phone number is asked for, and buyers' comments are dropped.
 - Not included: orders Flipkart ships from its own warehouse (FBF), orders on hold for Flipkart's checks, and settlement amounts (that API is paid).
 

@@ -57,6 +57,7 @@ function LiveTable({ account, filter, search, rowsOf, order, noun, columns, Row,
       setRows((old) => [...new Map([...(from ? old : []), ...rowsOf(r)].map((row) => [row.id, row])).values()].sort(order))
       setNext(r.next)
       setExtra((old) => note?.(r) || old)
+      if (r.problem) setError({ message: `This list is not complete. ${r.problem}`, retry: () => load(r.next) })
     } catch (err) {
       if (mine === run.current) setError({ message: apiError(err).message, retry: () => load(from) })
     } finally {
@@ -88,8 +89,8 @@ function LiveTable({ account, filter, search, rowsOf, order, noun, columns, Row,
         </div>
         {rows && !found.length ? (
           <EmptyState
-            title={rows.length ? `None of these ${noun} match` : `No ${noun} here`}
-            message={rows.length ? `Check the order ID or SKU${next ? ', or load more below' : ''}.` : `Flipkart has none for ${account.label} with this filter.`}
+            title={rows.length ? `None of these ${noun} match` : next ? `No ${noun} loaded yet` : `No ${noun} here`}
+            message={rows.length ? `Check the order ID or SKU${next ? ', or load more below' : ''}.` : next ? 'Load more below.' : `Flipkart has none for ${account.label} with this filter.`}
           />
         ) : (
           <div className="overflow-x-auto">

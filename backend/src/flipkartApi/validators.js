@@ -12,7 +12,7 @@ export const listingDetailsSchema = z.object({
 
 // Days in India. `next` is where the last answer stopped, sent back exactly as it was given.
 const day = z.iso.date('Choose a date').refine((d) => d >= '2015-01-01' && d <= '2100-01-01', 'Choose a date')
-const next = z.array(z.object({ part: z.number().int().min(0).max(5), page: z.string().min(1).max(5000) })).min(1).max(5).nullish().default(null)
+const next = z.array(z.object({ part: z.number().int().min(0).max(5), page: z.string().min(1).max(5000).nullable() })).min(1).max(5).nullish().default(null)
 const inOrder = [(b) => !b.from || !b.to || b.from <= b.to, 'The first date must be before the last one']
 
 export const searchOrdersSchema = z

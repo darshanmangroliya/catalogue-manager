@@ -30,6 +30,7 @@ const RETURN_SOURCES = { all: ['customer_return', 'courier_return'], buyer: ['cu
 /**
  * Reads every part, or only the parts in `next`, from where each one stopped. `first` and `more` read one page and
  * answer { rows, nextPage }. Answers the rows of all parts and the new `next`, or null when everything was read.
+ * When a page fails, the rows already read are kept: `problem` says why, and `next` starts at the page that failed.
  */
 async function readParts(parts, next, first, more) {
   if (next?.some((n) => !parts[n.part])) throw ApiError.badRequest('Press Refresh and try again.')
@@ -37,17 +38,24 @@ async function readParts(parts, next, first, more) {
   const read = await Promise.all(todo.map(async ({ part, page }) => {
     const rows = []
     let at = page
-    for (let i = 0; i < MAX_PAGES; i += 1) {
-      const r = at ? await more(at, parts[part]) : await first(parts[part])
-      rows.push(...r.rows)
-      // The same address again would never end.
-      at = r.nextPage === at ? null : r.nextPage
-      if (!at) break
+    try {
+      for (let i = 0; i < MAX_PAGES; i += 1) {
+        const r = at ? await more(at, parts[part]) : await first(parts[part])
+        rows.push(...r.rows)
+        // The same address again would never end.
+        at = r.nextPage === at ? null : r.nextPage
+        if (!at) break
+      }
+    } catch (error) {
+      if (!(error instanceof ApiError)) throw error
+      return { rows, next: { part, page: at }, error }
     }
     return { rows, next: at && { part, page: at } }
   }))
+  const error = read.find((r) => r.error)?.error
+  if (error && read.every((r) => r.error && !r.rows.length)) throw error
   const left = read.map((r) => r.next).filter(Boolean)
-  return { rows: read.flatMap((r) => r.rows), next: left.length ? left : null }
+  return { rows: read.flatMap((r) => r.rows), next: left.length ? left : null, problem: error?.message ?? null }
 }
 
 /** Orders to dispatch (`open`), shipped and delivered (`sent`, by order date) or `cancelled` (by cancellation date). */
@@ -75,7 +83,7 @@ export async function searchOrders(accountId, { show, from, to, next }) {
     async (part) => pageOf(await read('orderSearch', access, { body: { filter: part.filter, pagination: { pageSize: 20 }, sort: part.sort } }), part),
     async (page, part) => pageOf(await read('orderNextPage', access, { target: page }), part),
   )
-  return { orders: r.rows, next: r.next }
+  return { orders: r.rows, next: r.next, problem: r.problem }
 }
 
 // Flipkart's returns have no SKU, so it comes from the order items. Without it the returns are still useful.
@@ -118,5 +126,5 @@ export async function searchReturns(accountId, { show, from, to, next }) {
     status: i.status ?? null,
     shipmentStatus: i.shipmentStatus ?? null,
   }))
-  return { returns, skusMissing: returns.some((i) => !i.sku), next: r.next }
+  return { returns, skusMissing: returns.some((i) => !i.sku), next: r.next, problem: r.problem }
 }
