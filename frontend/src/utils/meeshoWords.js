@@ -21,7 +21,8 @@ export function wordSwaps(designs, words = []) {
 }
 
 // Entries of Meesho's brand list that only describe a saree ("Georgette Saree", "Woven Saree").
-const PLAIN = new Set('saree sarees sari silk cotton georgette mulmul woven printed soft zari ethnic royal traditional jaipuri banarasi khadi dori assam the of just'.split(' '))
+// Maroon is replaced by the default Listing words.
+const PLAIN = new Set('maroon saree sarees sari silk cotton georgette mulmul woven printed soft zari ethnic royal traditional jaipuri banarasi khadi dori assam the of just'.split(' '))
 const BRAND_CHECKS = new WeakMap()
 
 /** The brands of the template's own brand list that a text names. */
