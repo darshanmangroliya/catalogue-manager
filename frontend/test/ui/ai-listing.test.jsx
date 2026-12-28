@@ -1,6 +1,6 @@
 // Write with AI, inside step 4 of New Catalogue. The backend (and so the AI) is replaced by test data.
 import { beforeEach, describe, expect, test, vi } from 'vitest'
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { configure, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { aiListingApi } from '../../src/aiListing/api.js'
 import { ATTRIBUTES, COLOUR_TEXT, FLIPKART, KEYWORDS, LANGUAGES, MAX_COLOURS, MEESHO, TIPS, TITLES } from '../../src/aiListing/fields.js'
@@ -9,6 +9,11 @@ import { sareeCategoriesApi } from '../../src/api/sareeCategories.js'
 import { LOCAL_WORDS } from '../../../backend/src/aiListing/localWords.js'
 import { ATTRIBUTES as SERVER_ATTRIBUTES, COLOUR_TEXT as SERVER_COLOUR_TEXT, MAX_COLOURS as SERVER_MAX_COLOURS, TEXT } from '../../../backend/src/aiListing/schemas.js'
 import { account, apiFailure, renderApp } from './render.jsx'
+
+// This window has many fields, and the pretend browser is slow to find one by its label (7 s a test here, over twice that
+// on GitHub's Windows machines). The tests check what the window does, not how fast the pretend browser is.
+vi.setConfig({ testTimeout: 60000 })
+configure({ asyncUtilTimeout: 5000 })
 
 const col = (header, patch = {}) => ({ header, source: 'row', options: [], ...patch })
 const photoCols = (n) => Array.from({ length: n }, (_, i) => col(`Image ${i + 1}`, { rowField: `image${i + 1}` }))
