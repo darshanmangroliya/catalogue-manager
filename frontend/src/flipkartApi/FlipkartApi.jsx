@@ -55,7 +55,7 @@ export default function FlipkartApi() {
     body = (
       <Routes>
         <Route index element={<Overview {...data} />} />
-        <Route path="listings" element={<Listings {...data} />} />
+        <Route path="listings" element={<Listings {...data} reload={load} />} />
         <Route path="history" element={<History />} />
         <Route path="connections" element={<Connections {...data} reload={load} />} />
         <Route path="*" element={<NotFound />} />

@@ -35,7 +35,7 @@ price, stock (all locations together) and status. **Show** switches between acti
 reads everything again. A dash means Flipkart sent no value.
 
 - The page is read live and nothing is saved, because clause 5.4 of Flipkart's licence limits storing what the API returns.
-- Flipkart's docs list no photo or name for these calls. If Flipkart sends a title, it is shown under the SKU.
+- If Flipkart sends the product title, it is shown under the SKU. Flipkart's docs list no photo for these calls.
 - Flipkart gives up to 500 listings at a time. Search looks through the ones that are loaded; **Load more** gets the next.
 - Each page of 20 rows uses two of the hourly requests, only the first time it is shown.
 
@@ -57,6 +57,7 @@ reads everything again. A dash means Flipkart sent no value.
 | Not changed | Flipkart refused it. The reason is shown |
 | Check in Seller Hub | No clear answer came, so the change may or may not have arrived. The app never sends it again by itself |
 
+- **Flipkart can refuse prices.** Where it works out the selling price from the seller's expected settlement price (bank settlement), it answers "You are not allowed to update the listing price". A real store got this on 28 December 2026. Flipkart's API has no call for the settlement price, so change it in Seller Hub. The app remembers the refusal for that store and warns before the next price is typed. The refusal is only about prices.
 - Prices are whole rupees. Flipkart takes the MRP and selling price together, so changing one sends both.
 - Stock can be changed for listings with one stock location. Others are refused, so stock never goes to the wrong place.
 - **Change history** keeps the store, SKU, new values, result and time. It doesn't keep the old values, because of clause 5.4 of the licence. Add them only after Flipkart agrees.

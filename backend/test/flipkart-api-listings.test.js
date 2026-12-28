@@ -107,14 +107,14 @@ test('missing or odd fields read as empty and never as zero', async () => {
       A: detail({ locations: [{ id: 'a' }], price: null, title: 'Red saree' }),
       B: detail({ archived_status: 'ARCHIVED', price: { mrp: 'x', flipkart_selling_price: 500 }, locations: [{ id: 'a', inventory: 0 }] }),
       C: null,
-      D: {},
+      D: { product_title: 'Blue saree' },
     },
     unavailable: ['E'],
   }) : undefined)
   assert.deepEqual((await details(one, ['A', 'B', 'C', 'D', 'E']).expect(200)).body.details, [
     { sku: 'A', title: 'Red saree', mrp: null, sellingPrice: null, stock: null, status: 'ACTIVE' },
     { sku: 'B', title: null, mrp: null, sellingPrice: 500, stock: 0, status: 'ARCHIVED' },
-    { sku: 'D', title: null, mrp: null, sellingPrice: null, stock: null, status: null },
+    { sku: 'D', title: 'Blue saree', mrp: null, sellingPrice: null, stock: null, status: null },
   ])
 })
 

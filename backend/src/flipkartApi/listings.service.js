@@ -50,5 +50,5 @@ export async function readDetails(access, skus) {
 /** Price, stock and status by SKU. */
 export async function listingDetails(accountId, skus) {
   const found = await readDetails(await connectedAccount(accountId), skus)
-  return [...found].map(([sku, d]) => ({ sku, title: d.title || null, ...priceOf(d), stock: stockOf(d.locations), status: statusOf(d) }))
+  return [...found].map(([sku, d]) => ({ sku, title: d.title || d.product_title || null, ...priceOf(d), stock: stockOf(d.locations), status: statusOf(d) }))
 }

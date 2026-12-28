@@ -178,6 +178,23 @@ test('one refused SKU does not hide the others, and a value not visible yet is n
   assert.deepEqual(res.body.results.map((r) => [r.result, r.message]), [['updated', null], ['failed', 'Flipkart refused this change. Price too low.'], ['accepted', 'Checking.']])
 })
 
+test('a store where Flipkart sets prices by settlement is remembered, and stock still works there', async () => {
+  const one = await connect(1)
+  await connect(2)
+  const refusedAt = async () => (await agent.get('/api/flipkart-api/connections')).body.connections.map((c) => Boolean(c.priceRefusedAt))
+  const description = 'You are not allowed to update the listing price. Kindly update the expected settlement price from seller dashboard'
+  answer = (path, body) => (path.endsWith('/price') ? json(200, Object.fromEntries(Object.keys(body).map((sku) => [sku, { status: 'failure', errors: [{ severity: 'ERROR', code: 1, description }] }]))) : undefined)
+  const res = await send(one, [{ sku: 'A', sellingPrice: 898, stock: 6, reviewed: was }]).expect(200)
+  assert.deepEqual(results(res), [['A', 'price', 'failed'], ['A', 'stock', 'updated']])
+  assert.match(res.body.results[0].message, /Only Seller Hub can change that/)
+  assert.deepEqual(await refusedAt(), [true, false])
+  answer = null
+  await send(one, [{ sku: 'B', stock: 6, reviewed: was }]).expect(200)
+  assert.deepEqual(await refusedAt(), [true, false], 'a stock change says nothing about prices')
+  await send(one, [{ sku: 'B', sellingPrice: 898, reviewed: was }]).expect(200)
+  assert.deepEqual(await refusedAt(), [false, false])
+})
+
 test('after a lost answer the app reads the value back and never sends it again', async () => {
   const one = await connect(1)
   answer = (path, body, store) => {

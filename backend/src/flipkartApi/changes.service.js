@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import FlipkartConnection from './models/FlipkartConnection.js'
 import FlipkartChange from './models/FlipkartChange.js'
 import SellerAccount from '../models/SellerAccount.js'
 import ApiError from '../utils/ApiError.js'
@@ -76,6 +77,12 @@ function bodyOf(kind, { detail, now, to }) {
   return { product_id: detail.product_id, price: { mrp: to.mrp ?? now.mrp, selling_price: to.sellingPrice ?? now.sellingPrice, currency: 'INR' } }
 }
 
+// "You are not allowed to update the listing price. Kindly update the expected settlement price from seller dashboard"
+// (a real store, December 2026). Flipkart then works out the selling price itself. Its API has no call for the
+// settlement price, and nothing in the listing details tells beforehand.
+const BY_SETTLEMENT = /settlement price/i
+const SETTLEMENT_MESSAGE = 'Flipkart works out this selling price from your expected settlement price (bank settlement). Only Seller Hub can change that.'
+
 const NOT_SENT = ['auth', 'forbidden', 'rate']
 
 /** Sends up to 10 changes of one kind and sets each one's result. Never sends anything twice. */
@@ -94,7 +101,8 @@ async function sendBatch(kind, access, group) {
     const answer = answers[c.sku]
     const status = answer?.status?.toLowerCase()
     const reasons = [...(answer?.errors || []), ...(answer?.attribute_errors || [])].map((e) => e?.description).filter(Boolean).join(' ').slice(0, 300)
-    if (status === 'failure') Object.assign(c, { result: 'failed', message: `Flipkart refused this change. ${reasons}`.trim() })
+    if (status === 'failure' && kind === 'price' && BY_SETTLEMENT.test(reasons)) Object.assign(c, { result: 'failed', message: SETTLEMENT_MESSAGE, bySettlement: true })
+    else if (status === 'failure') Object.assign(c, { result: 'failed', message: `Flipkart refused this change. ${reasons}`.trim() })
     else if (['success', 'warning'].includes(status)) Object.assign(c, { result: 'accepted', message: reasons || null })
     else Object.assign(c, { result: 'unknown', message: 'Flipkart gave no result for this change.' })
   }
@@ -140,8 +148,9 @@ export async function sendChanges(accountId, { batch, items }) {
   })
 
   // Saved before anything is sent, so the history knows of a change even if the app stops half-way.
+  const createdAt = new Date() // the same for all, so the history keeps their order
   try {
-    await FlipkartChange.insertMany(changes.map(({ sku, kind, to, result }) => ({ account: access.accountId, batch, sku, kind, ...to, result })))
+    await FlipkartChange.insertMany(changes.map(({ sku, kind, to, result }) => ({ account: access.accountId, batch, sku, kind, ...to, result, createdAt })))
   } catch (err) {
     if (err?.code === 11000) throw ApiError.conflict('These changes were already sent. Open Change history to see the results.')
     throw err
@@ -153,6 +162,10 @@ export async function sendChanges(accountId, { batch, items }) {
     for (let i = 0; i < list.length; i += PER_CALL) await sendBatch(kind, access, list.slice(i, i + PER_CALL))
   }
   await readBack(access, pending)
+
+  const prices = pending.filter((c) => c.kind === 'price')
+  if (prices.some((c) => ['updated', 'accepted'].includes(c.result))) await FlipkartConnection.updateOne({ account: access.accountId }, { $set: { priceRefusedAt: null } })
+  else if (prices.some((c) => c.bySettlement)) await FlipkartConnection.updateOne({ account: access.accountId }, { $set: { priceRefusedAt: new Date() } })
 
   await FlipkartChange.bulkWrite(pending.map(({ sku, kind, result }) => ({
     updateOne: { filter: { account: access.accountId, batch, sku, kind }, update: { $set: { result } } },

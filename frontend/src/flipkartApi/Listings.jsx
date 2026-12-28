@@ -48,7 +48,7 @@ function ListingRow({ listing, detail, loading, pick }) {
 
 // One account and one status filter. The parent gives it a new key when either changes, so listings of two accounts
 // are never on the page together.
-function ListingsTable({ account, status }) {
+function ListingsTable({ account, status, reload }) {
   const [listings, setListings] = useState(null)
   const [nextPageId, setNextPageId] = useState(null)
   const [details, setDetails] = useState({}) // sku -> detail, or null when Flipkart has none
@@ -133,6 +133,7 @@ function ListingsTable({ account, status }) {
           onDone={() => {
             setChanging(null)
             setPicked([])
+            reload() // whether Flipkart takes prices for this store may be known now
             setDetails({}) // read again, so the table shows what Flipkart has now
           }}
         />
@@ -204,7 +205,7 @@ function ListingsTable({ account, status }) {
   )
 }
 
-export default function Listings({ connections }) {
+export default function Listings({ connections, reload }) {
   const [params, setParams] = useSearchParams()
   const [status, setStatus] = useState('')
   const connected = connections.filter((c) => c.status === 'connected' && c.active)
@@ -233,7 +234,7 @@ export default function Listings({ connections }) {
           ? 'Nothing changes on Flipkart until you review and confirm it.'
           : <>This page only reads. To change prices and stock, allow it in <Link className="font-medium text-indigo-700 hover:underline" to="/flipkart-api/connections">Connections</Link>.</>}
       </p>
-      <ListingsTable key={`${account.accountId} ${status}`} account={account} status={status} />
+      <ListingsTable key={`${account.accountId} ${status}`} account={account} status={status} reload={reload} />
     </>
   )
 }

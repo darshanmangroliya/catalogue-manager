@@ -3,6 +3,7 @@ import { AlertTriangle } from 'lucide-react'
 import Modal from '../components/ui/Modal.jsx'
 import Spinner from '../components/ui/Spinner.jsx'
 import { apiError } from '../api/client.js'
+import { formatDate } from '../utils/format.js'
 import { flipkartApi } from './api.js'
 import { FIELD_NAMES, FIELDS, OldAndNew, ResultBadge, showValue } from './changeParts.jsx'
 
@@ -90,6 +91,15 @@ export default function ChangeDialog({ account, rows, onClose, onDone }) {
 
       {step === 'edit' && (
         <>
+          {account.priceRefusedAt && (
+            <div className="mb-4 flex gap-3 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800" role="note">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+              <p>
+                <b>Flipkart will probably refuse new prices for this store.</b> It did on {formatDate(account.priceRefusedAt)}, because it works out the selling price from your expected
+                settlement price (bank settlement). Change that in Seller Hub. This is only about prices.
+              </p>
+            </div>
+          )}
           <p className="mb-3 text-sm text-slate-600">Type only what you want to change. An empty box keeps the current value.</p>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[640px]">

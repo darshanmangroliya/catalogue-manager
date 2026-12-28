@@ -23,6 +23,9 @@ const flipkartConnectionSchema = new mongoose.Schema(
     listingMarks: { type: [String], default: [], select: false },
     // Off until the user switches it on. Off again after a disconnect, a failed test or new keys.
     changesAllowed: { type: Boolean, default: false },
+    // When Flipkart last refused a price because it works the price out from the expected settlement price.
+    // Empty again after a price change that Flipkart accepts.
+    priceRefusedAt: { type: Date, default: null },
     lastTestedAt: { type: Date, default: null },
     // When each request of the last hour was sent, for Flipkart's hourly limit.
     requestTimes: { type: [Date], default: [], select: false },

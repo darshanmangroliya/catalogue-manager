@@ -87,7 +87,7 @@ async function saveFailure(account, message) {
 
 async function saveConnected(account, token, store) {
   // New keys can open another store, so changes must be allowed again.
-  await FlipkartConnection.updateOne({ account: account._id, keysSavedAt: { $ne: account.credentialsHint.updatedAt } }, { $set: { changesAllowed: false } })
+  await FlipkartConnection.updateOne({ account: account._id, keysSavedAt: { $ne: account.credentialsHint.updatedAt } }, { $set: { changesAllowed: false, priceRefusedAt: null } })
   const set = {
     status: 'connected',
     message: null,
@@ -209,6 +209,7 @@ export function publicConnection(account, connection, requests) {
     tokenExpiresAt: current && !expired ? connection.tokenExpiresAt : null,
     lastTestedAt: current ? connection.lastTestedAt : null,
     changesAllowed: Boolean(current && !expired && connection.status === 'connected' && connection.changesAllowed),
+    priceRefusedAt: current ? connection.priceRefusedAt : null,
     requestsLastHour: requests,
   }
 }

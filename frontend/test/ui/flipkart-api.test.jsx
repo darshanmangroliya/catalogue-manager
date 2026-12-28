@@ -288,3 +288,17 @@ test('change history shows new values and results, and an empty one says so', as
   expect(row.getByText('₹599')).toBeInTheDocument()
   expect(row.getByText('Accepted')).toBeInTheDocument()
 })
+
+test('changes: warns before typing when Flipkart refused prices for this store', async () => {
+  const user = userEvent.setup()
+  await chooseListings(user, 'SKU-1')
+  expect(screen.queryByRole('note')).not.toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Cancel' }))
+  flipkartApi.connections.mockResolvedValue(answer({ ...changing, priceRefusedAt: '2026-12-28T05:38:00.000Z' }))
+  await user.click(screen.getByRole('link', { name: 'Dashboard' }))
+  await user.click(screen.getByRole('link', { name: 'Listings' }))
+  await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Choose SKU-1' })).toBeEnabled())
+  await user.click(screen.getByRole('checkbox', { name: 'Choose SKU-1' }))
+  await user.click(screen.getByRole('button', { name: 'Change price and stock' }))
+  expect(await screen.findByRole('note')).toHaveTextContent(/Change that in Seller Hub. This is only about prices/)
+})

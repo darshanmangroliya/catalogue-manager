@@ -50,6 +50,7 @@ const CALLS = {
           z.object({
             product_id: text,
             title: text, // not in Flipkart's docs, shown when it is sent
+            product_title: text,
             price: z.object({ mrp: number, selling_price: number, flipkart_selling_price: number }).nullish().catch(null),
             listing_status: text,
             archived_status: text,
