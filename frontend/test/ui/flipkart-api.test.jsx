@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, expect, test, vi } from 'vitest'
@@ -125,4 +125,67 @@ test('the real requests send no body, because the server refuses the text "null"
     client.defaults.adapter = was
   }
   expect(sent).toEqual([['post', '/flipkart-api/connections/f1/test', undefined], ['post', '/flipkart-api/connections/f1/disconnect', undefined]])
+})
+
+const rowsOf = (from, n) => Array.from({ length: n }, (_, i) => ({ sku: `SKU-${from + i}`, fsn: `FSN${from + i}`, listingId: `L${from + i}` }))
+const detailOf = (sku) => ({ sku, title: null, mrp: 1999, sellingPrice: 899, stock: 7, status: 'ACTIVE' })
+
+test('listings: shows a page with its details, moves on and searches', async () => {
+  const user = userEvent.setup()
+  flipkartApi.connections.mockResolvedValue(answer(connection(connected), second))
+  flipkartApi.searchListings.mockResolvedValue({ listings: rowsOf(1, 25), nextPageId: null })
+  flipkartApi.listingDetails.mockImplementation((_id, skus) => Promise.resolve(skus.filter((s) => s !== 'SKU-2').map(detailOf)))
+  await open('/flipkart-api/listings')
+  expect(await screen.findByText('SKU-20')).toBeInTheDocument()
+  await waitFor(() => expect(screen.getAllByText('₹899')).toHaveLength(19))
+  expect(within(screen.getByText('SKU-2').closest('tr')).getAllByText('—')).toHaveLength(4)
+  expect(screen.queryByText('SKU-21')).not.toBeInTheDocument()
+  await user.click(screen.getByTitle('Next page'))
+  expect(await screen.findByText('SKU-25')).toBeInTheDocument()
+  await waitFor(() => expect(flipkartApi.listingDetails).toHaveBeenCalledTimes(2))
+  expect(flipkartApi.listingDetails.mock.calls[1]).toEqual(['f1', ['SKU-21', 'SKU-22', 'SKU-23', 'SKU-24', 'SKU-25']])
+  await user.type(screen.getByPlaceholderText('Search SKU or FSN'), 'fsn13')
+  await waitFor(() => expect(screen.queryByText('SKU-25')).not.toBeInTheDocument())
+  expect(screen.getByText('SKU-13')).toBeInTheDocument()
+  expect(flipkartApi.listingDetails).toHaveBeenCalledTimes(2)
+})
+
+test('listings: an answer for the first account never shows under the second', async () => {
+  const user = userEvent.setup()
+  let late
+  flipkartApi.connections.mockResolvedValue(answer(connection(connected), { ...second, ...connected }))
+  flipkartApi.searchListings.mockImplementation((id) => (id === 'f1' ? new Promise((r) => { late = r }) : Promise.resolve({ listings: [{ sku: 'TWO', fsn: 'F', listingId: 'L' }], nextPageId: null })))
+  flipkartApi.listingDetails.mockResolvedValue([])
+  await open('/flipkart-api/listings?account=f1')
+  await user.click(await screen.findByLabelText('Flipkart account'))
+  await user.click(await screen.findByRole('option', { name: 'Trendsphere' }))
+  expect(await screen.findByText('TWO')).toBeInTheDocument()
+  late({ listings: rowsOf(1, 3), nextPageId: null })
+  await new Promise((r) => setTimeout(r, 50))
+  expect(screen.queryByText('SKU-1')).not.toBeInTheDocument()
+})
+
+test('listings: loads more, and an error can be tried again', async () => {
+  const user = userEvent.setup()
+  flipkartApi.connections.mockResolvedValue(answer(connection(connected)))
+  flipkartApi.searchListings
+    .mockResolvedValueOnce({ listings: rowsOf(1, 2), nextPageId: 'p2' })
+    .mockRejectedValueOnce(apiFailure(503, { message: "Couldn't reach Flipkart." }))
+    .mockResolvedValue({ listings: rowsOf(3, 1), nextPageId: null })
+  flipkartApi.listingDetails.mockImplementation((_id, skus) => Promise.resolve(skus.map(detailOf)))
+  await open('/flipkart-api/listings')
+  await user.click(await screen.findByRole('button', { name: 'Load more' }))
+  expect(await screen.findByText("Couldn't reach Flipkart.")).toBeInTheDocument()
+  expect(screen.getByText('SKU-1')).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Try again' }))
+  expect(await screen.findByText('SKU-3')).toBeInTheDocument()
+  expect(flipkartApi.searchListings.mock.calls.at(-1)).toEqual(['f1', { status: null, pageId: 'p2' }])
+  expect(screen.getByText('3 listings')).toBeInTheDocument()
+})
+
+test('listings: without a connected store it points to Connections', async () => {
+  flipkartApi.connections.mockResolvedValue(answer(second))
+  await open('/flipkart-api/listings')
+  expect(await screen.findByText('No store is connected')).toBeInTheDocument()
+  expect(flipkartApi.searchListings).not.toHaveBeenCalled()
 })

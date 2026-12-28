@@ -3,7 +3,8 @@
 Connects each Flipkart seller account to Flipkart's official Seller API. It is separate from the Excel workflow,
 which works the same with or without it. Meesho is not involved.
 
-Built so far: **account connections**. Fetching listings, prices, stock and orders come in later phases.
+Built so far: **account connections** and a read-only **listings** page. Changing prices and stock, and orders, come in
+later phases.
 
 ## Connect a store
 
@@ -27,6 +28,18 @@ Never send the keys to anyone. Flipkart can deactivate a seller account whose ke
 | The connection has expired | Press **Test connection** |
 | The saved keys can't be read on this computer | `CREDENTIALS_KEY` in `backend/.env` differs from the computer that saved them. Enter the keys again |
 
+## See the listings of a store
+
+Open **Flipkart API**, then **Listings**, and choose the account. The page shows each listing's SKU, FSN, MRP, selling
+price, stock (all locations together) and status. **Show** switches between active and inactive listings, and **Refresh**
+reads everything again. A dash means Flipkart sent no value.
+
+- The page is read live and nothing is saved, because clause 5.4 of Flipkart's licence limits storing what the API returns.
+- It only reads. Prices and stock can't be changed here.
+- Flipkart's docs list no photo or name for these calls. If Flipkart sends a title, it is shown under the SKU.
+- Flipkart gives up to 500 listings at a time. Search looks through the ones that are loaded; **Load more** gets the next.
+- Each page of 20 rows uses two of the hourly requests, only the first time it is shown.
+
 ## How it works
 
 - Code: `backend/src/flipkartApi/` and `frontend/src/flipkartApi/`. Collection: `flipkartconnections`.
@@ -43,6 +56,8 @@ Never send the keys to anyone. Flipkart can deactivate a seller account whose ke
 | GET | `/api/flipkart-api/connections` | Every Flipkart account and its connection |
 | POST | `/api/flipkart-api/connections/:accountId/test` | Test the saved keys and connect |
 | POST | `/api/flipkart-api/connections/:accountId/disconnect` | Forget the token, keep the keys |
+| POST | `/api/flipkart-api/accounts/:accountId/listings/search` | One page of listings: SKU, FSN, listing ID |
+| POST | `/api/flipkart-api/accounts/:accountId/listings/details` | Price, stock and status of up to 20 SKUs |
 
 ## Cost
 

@@ -5,6 +5,9 @@ import FlipkartConnection from './models/FlipkartConnection.js'
 // (API licence agreement, clause 11.1). Flipkart's Reports APIs are paid: never add them here.
 // Docs: https://seller.flipkart.com/api-docs/
 
+const number = z.coerce.number().nullish().catch(null)
+const text = z.string().nullish().catch(null)
+
 const HOST = 'https://api.flipkart.net'
 
 const CALLS = {
@@ -25,7 +28,30 @@ const CALLS = {
     timeoutMs: 15000,
     response: z.object({
       has_more: z.boolean().nullish(),
-      listings: z.array(z.object({ listing_id: z.string().nullish() }).nullish()),
+      next_page_id: z.string().nullish(),
+      listings: z.array(z.object({ listing_id: z.string().nullish(), product_id: z.string().nullish(), sku_id: z.string().nullish() }).nullish()),
+    }),
+  },
+  // Reads price, stock and status of up to 10 SKUs. It changes nothing on Flipkart.
+  listingDetails: {
+    label: 'reading listing details',
+    method: 'POST',
+    path: '/sellers/listings/v3/details',
+    timeoutMs: 15000,
+    // `available` is keyed by SKU. One odd field must not hide the rest of a listing, so it reads as empty.
+    response: z.object({
+      available: z
+        .record(
+          z.string(),
+          z.object({
+            title: text, // not in Flipkart's docs, shown when it is sent
+            price: z.object({ mrp: number, selling_price: number, flipkart_selling_price: number }).nullish().catch(null),
+            listing_status: text,
+            archived_status: text,
+            locations: z.array(z.object({ inventory: number })).nullish().catch(null),
+          }).nullish(),
+        )
+        .nullish(),
     }),
   },
 }
