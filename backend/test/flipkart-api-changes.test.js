@@ -154,7 +154,8 @@ test('a listing that changed after the review is skipped, and its old values are
   assert.match(res.body.results[1].message, /stock changed on Flipkart after your review and is now 6/)
   assert.equal(stores[1].A.locations[0].inventory, 6)
   const saved = JSON.stringify(await mongoose.connection.db.collection('flipkartchanges').find().toArray())
-  for (const old of ['1999', '899', 'SARFSN', 'LOC1', 'now 6']) assert.ok(!saved.includes(old), old)
+  // Whole numbers only: the random IDs of the records can have the same digits in them.
+  for (const old of [/\b1999\b/, /\b899\b/, /SARFSN/, /LOC1/, /now 6/]) assert.doesNotMatch(saved, old)
 })
 
 test('the same press of Send never runs twice', async () => {
