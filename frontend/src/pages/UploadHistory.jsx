@@ -127,7 +127,7 @@ export default function UploadHistory() {
       <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
         {STATUSES.map(({ status, icon: Icon, hint }) => (
           <button key={status} type="button" onClick={() => set({ status: f.status === status ? '' : status })}
-            className={`card flex items-start gap-3 p-4 text-left transition hover:border-indigo-300 ${f.status === status ? 'border-indigo-400 ring-2 ring-indigo-100' : ''}`}>
+            className={`card flex items-start gap-3 p-4 text-left transition hover:bg-slate-50 ${f.status === status ? 'border-indigo-600 ring-1 ring-indigo-600' : ''}`}>
             <Icon className="mt-0.5 h-5 w-5 text-slate-400" />
             <div>
               <p className="text-2xl font-semibold text-slate-900 tabular-nums">{data ? data.counts[status] ?? 0 : '–'}</p>
@@ -205,7 +205,7 @@ export default function UploadHistory() {
                   {expanded && (
                     <div className="mt-3 grid gap-4 pl-6 md:grid-cols-2">
                       <div>
-                        <p className="mb-1 text-xs font-semibold tracking-wide text-slate-500 uppercase">Sarees</p>
+                        <p className="mb-1 text-xs font-semibold text-slate-500">Sarees</p>
                         <ul className="space-y-1 text-sm">
                           {b.rows.map((r) => {
                             const isRefused = r.rejected !== null && r.rejected !== undefined && !r.live
@@ -243,7 +243,7 @@ export default function UploadHistory() {
                         </div>
                       </div>
                       <div>
-                        <p className="mb-1 text-xs font-semibold tracking-wide text-slate-500 uppercase">History</p>
+                        <p className="mb-1 text-xs font-semibold text-slate-500">History</p>
                         <ol className="space-y-1.5 border-l border-slate-200 pl-3 text-sm">
                           {[...b.events].reverse().map((e, i) => (
                             <li key={`${e.at}-${i}`}>

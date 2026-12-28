@@ -160,7 +160,7 @@ export function QcResultModal({ batch, onClose, onSaved }) {
         <button className="btn-primary" onClick={apply} disabled={busy || !changes}>{busy && file && summary && <Spinner className="h-4 w-4 text-white" />} Save the result</button>
       </>}>
       <ol className="mb-4 list-decimal space-y-1 pl-5 text-sm text-slate-700">
-        <li>On <a className="text-indigo-600 hover:underline" href={panel.url} target="_blank" rel="noreferrer">{panel.name}</a>, open this upload and download its result file
+        <li>On <a className="font-medium text-indigo-700 hover:underline" href={panel.url} target="_blank" rel="noreferrer">{panel.name}</a>, open this upload and download its result file
           {batch.marketplace === 'Flipkart' ? ' (the status report: your file with “Catalog QC Status” and “QC Failed Reason” filled in).' : ' (the error file: your file with “ERROR STATUS” and “ERROR MESSAGE” filled in).'}</li>
         <li>Choose it here. Nothing is saved until you press <b>Save the result</b>.</li>
       </ol>

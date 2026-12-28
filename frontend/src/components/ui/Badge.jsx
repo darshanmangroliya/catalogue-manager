@@ -21,12 +21,16 @@ const tones = {
   Block: 'bg-red-600 text-white ring-red-600',
   Allow: 'bg-green-600 text-white ring-green-600',
   Review: 'bg-amber-500 text-white ring-amber-500',
-  // accounts
+  // accounts and the Flipkart API pages
   active: 'bg-green-50 text-green-700 ring-green-200',
   inactive: 'bg-slate-100 text-slate-600 ring-slate-200',
+  archived: 'bg-amber-50 text-amber-800 ring-amber-200',
+  connected: 'bg-green-50 text-green-700 ring-green-200',
+  error: 'bg-red-50 text-red-700 ring-red-200',
+  not_connected: 'bg-slate-100 text-slate-600 ring-slate-200',
 }
 
-const labels = { active: 'Active', inactive: 'Inactive' }
+const labels = { active: 'Active', inactive: 'Inactive', archived: 'Archived', connected: 'Connected', error: 'Needs attention', not_connected: 'Not connected' }
 
 export default function Badge({ status, children, className = '' }) {
   const tone = tones[status] || 'bg-slate-100 text-slate-700 ring-slate-200'

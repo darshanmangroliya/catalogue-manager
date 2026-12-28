@@ -837,11 +837,11 @@ Registering it on Products first is **Planned**.
 
 ## 12. UI/UX design guidelines
 
-The app should look and behave like a calm, modern SaaS dashboard for daily business work: clean, minimal, consistent on every page, and simple for a non-technical user. At every moment the user should know where they are, what they are doing, what comes next, and whether the last action worked. These rules extend the design the app already uses (Tailwind, Lucide icons, indigo accent on slate greys) so new screens match old ones.
+The app should look and behave like a calm, modern SaaS dashboard for daily business work: clean, minimal, consistent on every page, and simple for a non-technical user. At every moment the user should know where they are, what they are doing, what comes next, and whether the last action worked. The look is **Untitled UI** (free Figma kit): white pages, light grey lines, a purple accent and the Inter font. How to build a screen in it is in [UI_GUIDE.md](UI_GUIDE.md).
 
 ### 12.1 Layout and navigation
 
-**Sidebar** (dark, 256 px, fixed on desktop): grouped sections with short labels and one Lucide icon each; the current page highlighted in indigo. Recommended order, following the daily workflow:
+**Sidebar** (white, 256 px, fixed on desktop): grouped sections with short labels and one Lucide icon each; the current page on a light grey tile with a purple icon. Recommended order, following the daily workflow:
 
 | Group | Pages (icon) |
 | --- | --- |
@@ -878,7 +878,7 @@ Always colour plus a word, never colour alone.
 | Green | Success, active | Uploaded (Live), Active, New (allowed), Success |
 | Red | Failed, blocked | Failed, Rejected, Blocked (Already exists), Exact Duplicate |
 | Yellow / amber | Pending, warning | Pending, Possible Duplicate, Manual Review, Data Not Available, Partial Success |
-| Blue / indigo | Processing, information | Processing, Queued, Ready |
+| Blue / purple | Processing, information | Processing, Queued, Ready |
 | Grey | Draft, inactive | Draft, Inactive, Cancelled |
 
 ### 12.5 Forms
@@ -913,16 +913,16 @@ Desktop and laptop first. On tablets the sidebar collapses; on mobile it becomes
 | --- | --- | --- |
 | Empty | Icon, one sentence, the next action as a button | *No products found. Add your first product to get started.* \[Add product\] |
 | Loading | Skeleton rows in tables, a spinner in buttons, a short label | *Loading existing listings…* |
-| Success | Green toast, bottom right, that names the thing | *SR2001 added to Meesho 2.* |
+| Success | Message at the top right with a green tick, that names the thing | *SR2001 added to Meesho 2.* |
 | Error | Red box or toast in plain words, with a recovery action | *Unable to import this file. Please check the file format and try again.* \[Choose another file\] |
 
 ### 12.11 Consistency rules
 
 - Spacing on a 4 px grid; cards 16 to 20 px padding; 24 px between page sections.
-- One type scale: page title 24 px semibold, section title 16 px semibold, body 14 px, help text 12 px.
-- Four button styles only: primary (indigo), secondary (white with border), danger (red), ghost (text). One primary button per screen area.
+- One type scale: page title 30 px semibold (24 px on a phone), section title 16 px semibold, body 14 px, help text 12 px.
+- Four button styles only: primary (purple), secondary (white with border), danger (red), ghost (text). One primary button per screen area.
 - Same input, select, card, modal, badge and confirmation dialog components everywhere (the app's ui folder).
-- Restrained palette: slate greys, indigo accent, status colours from 12.4. Pink tag for Meesho, blue tag for Flipkart. No gradients, heavy shadows or decorative animation.
+- Restrained palette: greys, purple accent, status colours from 12.4. Pink tag for Meesho, blue tag for Flipkart. No heavy shadows or decorative animation.
 
 ## 13. Gap list: where the app differs from the specification
 

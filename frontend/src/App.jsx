@@ -16,6 +16,7 @@ import SareeCategories from './pages/SareeCategories.jsx'
 import Templates from './pages/Templates.jsx'
 import NewCatalogue from './pages/NewCatalogue.jsx'
 import MeeshoReturns from './pages/MeeshoReturns.jsx'
+import FlipkartApi from './flipkartApi/FlipkartApi.jsx'
 import NotFound from './pages/NotFound.jsx'
 
 function RequireAuth({ children }) {
@@ -51,6 +52,7 @@ export default function App() {
         <Route path="/history" element={<UploadHistory />} />
         <Route path="/failed-qc" element={<FailedQc />} />
         <Route path="/settings" element={<Settings />} />
+        <Route path="/flipkart-api/*" element={<FlipkartApi />} />
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>

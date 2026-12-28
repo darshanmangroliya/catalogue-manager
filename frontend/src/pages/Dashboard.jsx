@@ -85,7 +85,7 @@ export default function Dashboard() {
         <div className="mb-3 flex items-center gap-2 text-sm font-medium text-slate-700">
           <Filter className="h-4 w-4" /> Filter listing numbers
           {filtersOn && (
-            <button className="ml-auto flex items-center gap-1 text-xs text-indigo-600 hover:underline" onClick={() => setF(emptyFilters)}>
+            <button className="ml-auto flex items-center gap-1 text-xs font-medium text-indigo-700 hover:underline" onClick={() => setF(emptyFilters)}>
               <RotateCcw className="h-3 w-3" /> Reset
             </button>
           )}
@@ -107,14 +107,14 @@ export default function Dashboard() {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {stats
           ? stats.map((s) => <StatCard key={s.label} {...s} onClick={() => navigate(s.to)} />)
-          : Array.from({ length: 8 }, (_, i) => <div key={i} className="card h-[86px] animate-pulse bg-slate-100" />)}
+          : Array.from({ length: 8 }, (_, i) => <div key={i} className="card h-[134px] animate-pulse bg-slate-100" />)}
       </div>
 
       <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-3">
         <div className="card overflow-hidden xl:col-span-2">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 py-3">
-            <h2 className="font-semibold text-slate-900">Recent upload activity</h2>
-            <Link to="/history" className="text-sm text-indigo-600 hover:underline">Upload History</Link>
+            <h2 className="text-base font-semibold text-slate-900">Recent upload activity</h2>
+            <Link to="/history" className="text-sm font-medium text-indigo-700 hover:underline">Upload History</Link>
           </div>
           {uploads && (
             <div className="grid grid-cols-2 gap-px border-b border-slate-200 bg-slate-200 sm:grid-cols-4">
@@ -145,9 +145,9 @@ export default function Dashboard() {
 
         <div className="space-y-6">
           <div className="card p-4">
-            <h2 className="mb-3 font-semibold text-slate-900">Live listings by account</h2>
+            <h2 className="mb-3 text-base font-semibold text-slate-900">Live listings by account</h2>
             {perAccount.length === 0 && (
-              <p className="text-sm text-slate-500">No seller accounts yet. <Link to="/accounts" className="text-indigo-600 hover:underline">Add one</Link>.</p>
+              <p className="text-sm text-slate-500">No seller accounts yet. <Link to="/accounts" className="font-medium text-indigo-700 hover:underline">Add one</Link>.</p>
             )}
             <div className="space-y-3">
               {perAccount.map((a) => (
@@ -168,7 +168,7 @@ export default function Dashboard() {
           </div>
 
           <div className="card p-4">
-            <h2 className="mb-3 font-semibold text-slate-900">Needs attention</h2>
+            <h2 className="mb-3 text-base font-semibold text-slate-900">Needs attention</h2>
             {attention.length === 0 ? (
               <p className="text-sm text-slate-500">Nothing needs attention.</p>
             ) : (

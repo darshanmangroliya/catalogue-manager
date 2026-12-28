@@ -333,7 +333,7 @@ export default function Templates() {
             <div className="mb-4 flex flex-wrap gap-2">
               {templates.map((t) => (
                 <button key={t.id} onClick={() => { setSelectedId(t.id); leaveEdit() }}
-                  className={`rounded-lg border px-3 py-1.5 text-sm ${t.id === selectedId ? 'border-indigo-500 bg-indigo-50 text-indigo-700' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'}`}>
+                  className={`rounded-lg border px-3 py-1.5 text-sm ${t.id === selectedId ? 'border-indigo-600 bg-indigo-50 font-semibold text-indigo-700 ring-1 ring-indigo-600' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'}`}>
                   {t.marketplace} · {t.name}
                 </button>
               ))}
@@ -346,7 +346,7 @@ export default function Templates() {
                 <div>
                   <div className="flex items-center gap-2">
                     <MarketplaceTag marketplace={template.marketplace} />
-                    <h2 className="font-semibold text-slate-900">{template.name}</h2>
+                    <h2 className="text-base font-semibold text-slate-900">{template.name}</h2>
                   </div>
                   <p className="mt-1 text-xs text-slate-500">
                     {template.categoryPath && <>{template.categoryPath} · </>}{template.fileName} · up to {template.maxRows} sarees per file
@@ -394,7 +394,7 @@ export default function Templates() {
                       <div className="mb-4 flex flex-wrap gap-2">
                         {marketAccounts.map((a) => (
                           <button key={a.id} onClick={() => { setAccountId(a.id); leaveEdit() }}
-                            className={`rounded-lg border px-3 py-1.5 text-sm ${a.id === accountId ? 'border-indigo-500 bg-indigo-50 text-indigo-700' : 'border-slate-200 text-slate-600 hover:bg-slate-50'}`}>
+                            className={`rounded-lg border px-3 py-1.5 text-sm ${a.id === accountId ? 'border-indigo-600 bg-indigo-50 font-semibold text-indigo-700 ring-1 ring-indigo-600' : 'border-slate-200 text-slate-600 hover:bg-slate-50'}`}>
                             {a.storeName}
                           </button>
                         ))}
@@ -436,7 +436,7 @@ export default function Templates() {
                     <div className="mb-4 flex flex-wrap gap-2">
                       {categories.map((c) => (
                         <button key={c.id} onClick={() => { setCategoryId(c.id); leaveEdit() }}
-                          className={`rounded-lg border px-3 py-1.5 text-sm ${c.id === categoryId ? 'border-indigo-500 bg-indigo-50 text-indigo-700' : 'border-slate-200 text-slate-600 hover:bg-slate-50'}`}>
+                          className={`rounded-lg border px-3 py-1.5 text-sm ${c.id === categoryId ? 'border-indigo-600 bg-indigo-50 font-semibold text-indigo-700 ring-1 ring-indigo-600' : 'border-slate-200 text-slate-600 hover:bg-slate-50'}`}>
                           {c.name}
                         </button>
                       ))}
@@ -477,7 +477,7 @@ export default function Templates() {
                                 {(pendingHidden[c.header] ?? c.hidden) ? (
                                   <div className="flex flex-wrap items-center gap-2 text-sm text-slate-500">
                                     <span>Hidden · always “{c.fixedValue}”</span>
-                                    {editing && <button className="text-xs font-medium text-indigo-600 hover:underline" onClick={() => setPendingHidden((p) => ({ ...p, [c.header]: false }))}>Show in forms</button>}
+                                    {editing && <button className="text-xs font-medium text-indigo-700 hover:underline" onClick={() => setPendingHidden((p) => ({ ...p, [c.header]: false }))}>Show in forms</button>}
                                   </div>
                                 ) : ['formula', 'system'].includes(c.source) || c.rowField || !editing ? (
                                   <span className={`text-sm ${pendingSources[c.header] ? 'font-medium text-indigo-700' : 'text-slate-500'}`}>

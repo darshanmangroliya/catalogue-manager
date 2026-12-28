@@ -51,7 +51,7 @@ export function CompetitorPicker({ rivals, onChange, market = 'Flipkart', hint =
   }
 
   return (
-    <div className="mt-4 rounded-md border border-slate-200 bg-slate-50/60 p-3">
+    <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50/60 p-3">
       <p className="flex items-center gap-1.5 text-sm font-semibold text-slate-800"><Users className="h-4 w-4" /> Compare with competitors <span className="font-normal text-slate-500">(optional, 2 or 3)</span></p>
       <p className="mt-1 text-sm text-slate-600">Search your main keyword on {market} and pick 2 or 3 similar sarees on {market === 'Meesho' ? 'the first screens' : 'page 1 or 2'}, with good ratings and a price close to yours. {hint}</p>
       <div className="mt-2 flex flex-wrap items-center gap-2">

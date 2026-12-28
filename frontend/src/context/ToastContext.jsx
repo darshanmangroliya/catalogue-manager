@@ -4,10 +4,10 @@ import { CheckCircle2, AlertTriangle, XCircle, Info, X } from 'lucide-react'
 const ToastContext = createContext(null)
 
 const styles = {
-  success: { icon: CheckCircle2, cls: 'border-green-200 bg-green-50 text-green-800' },
-  error: { icon: XCircle, cls: 'border-red-200 bg-red-50 text-red-800' },
-  warning: { icon: AlertTriangle, cls: 'border-amber-200 bg-amber-50 text-amber-800' },
-  info: { icon: Info, cls: 'border-indigo-200 bg-indigo-50 text-indigo-800' },
+  success: { icon: CheckCircle2, cls: 'text-green-600 bg-green-100' },
+  error: { icon: XCircle, cls: 'text-red-600 bg-red-100' },
+  warning: { icon: AlertTriangle, cls: 'text-amber-600 bg-amber-100' },
+  info: { icon: Info, cls: 'text-indigo-600 bg-indigo-100' },
 }
 
 export function ToastProvider({ children }) {
@@ -27,17 +27,17 @@ export function ToastProvider({ children }) {
   return (
     <ToastContext.Provider value={toast}>
       {children}
-      <div className="fixed top-4 right-4 z-[100] flex w-80 flex-col gap-2">
+      <div className="fixed top-4 right-4 z-[100] flex w-[22rem] max-w-[calc(100vw-2rem)] flex-col gap-3">
         {toasts.map((t) => {
           const { icon: Icon, cls } = styles[t.type] || styles.info
           return (
-            <div key={t.id} className={`flex items-start gap-3 rounded-lg border p-3 shadow-[0_8px_24px_-8px_rgb(38_25_44/0.3)] ${cls}`}>
-              <Icon className="mt-0.5 h-5 w-5 shrink-0" />
-              <div className="flex-1 text-sm">
-                {t.title && <p className="font-semibold">{t.title}</p>}
+            <div key={t.id} className="flex items-start gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-lg">
+              <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${cls}`}><Icon className="h-4.5 w-4.5" /></span>
+              <div className="min-w-0 flex-1 self-center text-sm text-slate-600">
+                {t.title && <p className="font-semibold text-slate-900">{t.title}</p>}
                 <p>{t.message}</p>
               </div>
-              <button onClick={() => dismiss(t.id)} className="opacity-60 hover:opacity-100">
+              <button onClick={() => dismiss(t.id)} className="text-slate-400 hover:text-slate-600">
                 <X className="h-4 w-4" />
               </button>
             </div>

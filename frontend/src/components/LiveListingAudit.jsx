@@ -105,7 +105,7 @@ export default function LiveListingAudit({ open, onClose, template, onCopied, ma
             <span className="text-xs font-medium text-slate-500">{audit.specs.filled} of {audit.specs.total} details filled</span>
           </div>
 
-          <details className="mt-3 rounded-md border border-slate-200 px-3 py-2">
+          <details className="mt-3 rounded-lg border border-slate-200 px-3 py-2">
             <summary className="cursor-pointer text-sm font-medium text-slate-700"><FileSearch className="mr-1 inline h-4 w-4" />What the app read from the page</summary>
             <dl className="mt-2 grid gap-x-4 gap-y-1 text-sm sm:grid-cols-[10rem_minmax(0,1fr)]">
               {facts.map(([k, v]) => (

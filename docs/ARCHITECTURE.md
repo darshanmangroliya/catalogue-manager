@@ -7,6 +7,7 @@ catalogue-manager/
 ├── package.json            Root: npm workspaces + one-command scripts (dev, setup, test, start)
 ├── docs/
 │   ├── WINDOWS_SETUP.md    Install and run on Windows
+│   ├── UI_GUIDE.md         The one look every screen uses (Untitled UI)
 │   └── ARCHITECTURE.md     This file
 ├── mockup/                 Phase 1 clickable prototype (kept for reference, not used by the app)
 ├── backend/                Express + Mongoose API
