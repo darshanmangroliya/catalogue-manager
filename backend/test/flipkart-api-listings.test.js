@@ -142,5 +142,6 @@ test('nothing Flipkart sent is saved', async () => {
   await search(one).expect(200)
   await details(one, ['1-2']).expect(200)
   const saved = await dump()
-  for (const text of ['1-SKU 1', 'FSN-1', 'LST-1', '1999']) assert.ok(!saved.includes(text), text)
+  // A whole number only: the random IDs of the records can have the same digits in them.
+  for (const text of [/1-SKU 1/, /FSN-1/, /LST-1/, /\b1999\b/]) assert.doesNotMatch(saved, text)
 })
