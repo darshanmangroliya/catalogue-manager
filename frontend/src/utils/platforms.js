@@ -7,6 +7,7 @@
 // When a shared dropdown value is not in one platform's list, that platform gets its own value, kept as
 // "@Flipkart/Color" (for example), and used only while the shared value isn't allowed there.
 import { flattenDesigns, isColourField, isDescriptionField, isListingTextField } from './designs.js'
+import { isBrandColour, sareeColourName } from './sareeSwatch.js'
 
 export const PLATFORMS = ['Meesho', 'Flipkart']
 
@@ -28,6 +29,12 @@ export function allowedValue(column, value) {
 }
 
 export const overrideKey = (platform, header) => `@${platform}/${header}`
+
+/** Whether Flipkart gets its nearest colour in Color, because the shade picked is not in its list. */
+export function nearestUsed(columns, extra) {
+  const c = columns.find((x) => /^colou?r$/i.test(x.header.trim()))
+  return Boolean(c && str(extra?.[overrideKey('Flipkart', c.header)]) && !allowedValue(c, extra?.[c.header]))
+}
 
 // Meesho's "Wrong/Defective Return Discount(₹)": optional on Meesho, so the form doesn't ask for it and the file leaves it empty.
 export const isReturnDiscount = (header) => /^wrong\/defective return discount/i.test(String(header || '').trim())
@@ -127,6 +134,9 @@ export function platformRows(designs, platform, template, { separatePrice = fals
       if (isListingTextField(c.header) && v !== undefined) v = String(v).split(SEP).map((x) => x.trim()).filter(Boolean).join(SEP)
       if (v !== undefined) extra[c.header] = v
     }
+    // Flipkart's list doesn't have the shade (Rama), so its nearest colour is sent: Brand Color then says the shade.
+    const brand = columns.find((c) => isBrandColour(c.header))
+    if (platform === 'Flipkart' && brand && !str(extra[brand.header]) && nearestUsed(columns, r.extra)) extra[brand.header] = sareeColourName(r.extra)
     const ownPrice = platform === 'Flipkart' && separatePrice && d.fSame === false
     return {
       ...r,

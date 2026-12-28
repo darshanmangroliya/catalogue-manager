@@ -19,7 +19,7 @@ const col = (header, patch = {}) => ({ header, source: 'row', options: [], ...pa
 const photoCols = (n) => Array.from({ length: n }, (_, i) => col(`Image ${i + 1}`, { rowField: `image${i + 1}` }))
 const templates = {
   Meesho: { id: 'tm', marketplace: 'Meesho', name: 'Meesho Sarees', fileName: 'm.xlsx', maxRows: 50, columns: [col('Product Name', { rowField: 'productName' }), col('SKU ID', { rowField: 'sku' }), ...photoCols(4), col('Color', { options: ['Blue', 'Red'] }), col('Product Description')] },
-  Flipkart: { id: 'tf', marketplace: 'Flipkart', name: 'Flipkart Sarees', fileName: 'f.xlsx', maxRows: 50, columns: [col('Seller SKU ID', { rowField: 'sku' }), ...photoCols(6), col('Color', { options: ['Blue', 'Red'] }), col('Description'), col('Key Features', { multi: true })] },
+  Flipkart: { id: 'tf', marketplace: 'Flipkart', name: 'Flipkart Sarees', fileName: 'f.xlsx', maxRows: 50, columns: [col('Seller SKU ID', { rowField: 'sku' }), ...photoCols(6), col('Color', { options: ['Blue', 'Red'] }), col('Brand Color'), col('Description'), col('Key Features', { multi: true })] },
 }
 const url = 'https://res.cloudinary.com/demo/image/upload/a.jpg'
 const photo = { url, role: 'front' }
@@ -281,6 +281,19 @@ describe('Write with AI', () => {
     expect(localStorage.getItem('cm:ai-engine')).toBe('ollama')
     await u.click(button('Close'))
     expect(button(/Save as draft/)).toBeEnabled()
+  })
+
+  test('Flipkart alone: the text uses the real shade typed in Brand Color', async () => {
+    const u = userEvent.setup()
+    aiListingApi.analyse.mockResolvedValue(listing())
+    aiListingApi.generate.mockResolvedValue(listing({ content: all }))
+    const colours = [['c1', 'Rama'], ['c2', 'Aqua Blue']].map(([key, shade]) => ({ key, sku: key, images: [url], extra: { Color: 'Blue', 'Brand Color': shade } }))
+    await openForm(['Flipkart'], { colours })
+    await openAi(u)
+    await u.click(button('Analyse photos'))
+    expect(await screen.findByLabelText('Base colour')).toHaveValue('Rama')
+    await u.click(button('Generate listing'))
+    expect(aiListingApi.generate.mock.calls[0][1].colours.map((c) => c.name)).toEqual(['Aqua Blue']) // both are Blue in Flipkart's list
   })
 
   test('a computer with Ollama but no key still starts with Without AI', async () => {

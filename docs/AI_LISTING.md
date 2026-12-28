@@ -108,6 +108,16 @@ Meesho's for both; un-tick it to bring Flipkart's back.
 
 Edits in the window are saved by themselves, and the button opens the same text again, also from a saved draft.
 
+## Shades a marketplace doesn't have (Rama, Peach, Aqua Blue, Mint Green)
+
+Meesho's Color list has these four; Flipkart's list of 23 doesn't. Enter the shade for each colour in step 4:
+
+- **Meesho and Flipkart together:** pick the real shade in **Color**, and Flipkart's nearest colour in the yellow box under it.
+  **Brand Color** gets the shade by itself; type there only to send another name.
+- **Flipkart alone:** pick the nearest colour in **Color**, and type the shade in **Brand Color**.
+
+Names, descriptions and keywords use the real shade. Two shades with the same Flipkart Color go into separate groups.
+
 ## Keywords
 
 **Keyword suggestions** has five groups: primary, secondary, long-tail, only this product, and other words for it. Click a keyword

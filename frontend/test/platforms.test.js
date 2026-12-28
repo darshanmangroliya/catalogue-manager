@@ -119,3 +119,14 @@ test('a shared value not in one platform\'s list gets that platform\'s own value
   // The own value is never sent under its "@Flipkart/…" name.
   assert.ok(!Object.keys(platformRows([d], 'Flipkart', flipkart)[0].extra).some((k) => k.startsWith('@')))
 })
+
+test('a shade Flipkart\'s list doesn\'t have goes into Brand Color, unless something is typed there', () => {
+  const colour = (extra) => [{ ...design(), colours: [{ key: 'a', sku: 'A 001', images: [], extra }] }]
+  const sent = (extra) => platformRows(colour(extra), 'Flipkart', flipkart)[0].extra
+  const near = { Color: 'Maroon', [overrideKey('Flipkart', 'Color')]: 'Red' }
+  assert.deepEqual([sent(near).Color, sent(near)['Brand Color']], ['Red', 'Maroon'])
+  assert.equal(sent({ ...near, 'Brand Color': 'Wine' })['Brand Color'], 'Wine')
+  assert.equal('Brand Color' in sent({ Color: 'Blue' }), false) // as before: the file fills it from Color
+  assert.equal('Brand Color' in sent({ ...near, Color: 'Blue' }), false) // an old nearest colour that no longer counts
+  assert.deepEqual(platformRows(colour(near), 'Meesho', meesho)[0].extra.Color, 'Maroon')
+})

@@ -58,7 +58,7 @@ export function suggestName(get, maxLength = 0) {
   if (style && REGIONAL.test(style) && !/^silk$|pure/i.test(fabric)) style = `${style}-style`
   const blouse = blousePhrase(d.blouseType).replace(' attached to the saree', '')
   // The colour goes first: buyers search by it, and each colour of a design then gets its own name.
-  const head = [titleCase(d.colour), fabric, titleCase(work), titleCase(style), 'Saree', blouse && `with ${titleCase(blouse)}`].filter(Boolean).join(' ').replace(/\s+/g, ' ')
+  const head = [titleCase(d.shade), fabric, titleCase(work), titleCase(style), 'Saree', blouse && `with ${titleCase(blouse)}`].filter(Boolean).join(' ').replace(/\s+/g, ' ')
   const occasions = [...new Set(d.occasion.map(occasionLabel))]
   for (let n = Math.min(occasions.length, 2); n >= 0; n--) {
     const name = n ? `${head} | ${occasions.slice(0, n).join(' & ')}` : head
@@ -133,7 +133,7 @@ export function auditMeesho({ template, category, design, imageSlots = 4 }) {
       if (/#\w/.test(desc) || ((desc.match(/,/g) || []).length >= 6 && (desc.match(/[.!?](\s|$)/g) || []).length <= 1)) add('High', 'Description looks like keywords or hashtags. Write real information in sentences.')
       const missing = [
         ['the fabric', d.fabric[0] && !lower(desc).includes(lower(d.fabric[0]))],
-        ['the colour', d.colour && !lower(desc).includes(lower(d.colour))],
+        ['the colour', d.shade && !lower(desc).includes(lower(d.shade))],
         ['the blouse', !/blouse/i.test(desc)],
         ['the length', !/\d(\.\d+)?\s*(m\b|mtr|metre|meter)/i.test(desc)],
       ].filter(([, miss]) => miss).map(([w]) => w)

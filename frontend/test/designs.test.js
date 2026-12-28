@@ -1,7 +1,7 @@
 // One saree design in several colours (New Catalogue): what is sent on Save.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { addColour, blankDesign, copySku, countSarees, designsFromDraft, flattenDesigns, isColourField, listingPerPhoto } from '../src/utils/designs.js'
+import { addColour, blankDesign, copySku, countSarees, designsFromDraft, flattenDesigns, isColourField, listingPerPhoto, swapColourNames } from '../src/utils/designs.js'
 
 const design = (over = {}) => ({ ...blankDesign(), productName: 'Royal Peacock Saree', price: '809', mrp: '1999', extra: { 'Wrong/Defective Returns Price': '780' }, ...over })
 
@@ -110,4 +110,13 @@ test('copy SKUs: a number at the end counts on and keeps its zeros, otherwise -2
   assert.equal(copySku('MORLO-RED', 3), 'MORLO-RED-4')
   // Cut to fit the SKU length limit.
   assert.equal(copySku('ABCDEFGH', 1, 8), 'ABCDEF-2')
+})
+
+test('text with the real shade of Brand Color gets each other colour\'s own shade', () => {
+  const swap = (from, to) => swapColourNames('Rama saree with a rama pallu', from, to)
+  const rama = { Color: 'Green', 'Brand Color': 'Rama' }
+  assert.equal(swap(rama, { Color: 'Light Green', 'Brand Color': 'Mint Green' }), 'Mint Green saree with a mint green pallu')
+  assert.equal(swap(rama, { Color: 'Red' }), 'Red saree with a red pallu')
+  assert.equal(swapColourNames('Blue saree', { Color: 'Blue' }, { Color: 'Orange', 'Brand Color': 'Peach' }), 'Peach saree')
+  assert.equal(swapColourNames('Blue saree', { Color: 'Blue' }, { Color: 'Red' }), 'Red saree')
 })

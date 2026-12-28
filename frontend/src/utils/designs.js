@@ -2,7 +2,7 @@
 // what changes (SKU, saree colour, blouse colour and its photos). On Save every colour becomes its own
 // saree row, so each keeps its own SKU and the duplicate check works colour by colour.
 
-import { sareeColourName } from './sareeSwatch.js'
+import { isBrandColour, sareeColourName } from './sareeSwatch.js'
 
 const newKey = () => Math.random().toString(36).slice(2)
 
@@ -29,6 +29,9 @@ export function swapColourNames(text, from, to) {
   const headers = [...new Set([...Object.keys(from || {}), ...Object.keys(to || {})])].filter(isColourField)
     .sort((a, b) => (a.toLowerCase() === 'color' ? -1 : b.toLowerCase() === 'color' ? 1 : 0))
   const map = new Map()
+  // A real shade typed in Brand Color (Rama) is what the text says, so it is swapped even if only one side has one.
+  const shades = [from, to].map(sareeColourName)
+  if (shades.every(Boolean) && [from, to].some((x) => Object.entries(x || {}).some(([k, v]) => isBrandColour(k) && firstPart(v)))) map.set(shades[0].toLowerCase(), shades[1])
   for (const h of headers) {
     const a = firstPart(from?.[h])
     const b = firstPart(to?.[h])

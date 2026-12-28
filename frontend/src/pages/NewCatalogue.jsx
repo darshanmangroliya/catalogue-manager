@@ -33,7 +33,7 @@ import { detailGaps } from '../utils/listingChecks.js'
 import { auditDesign } from '../utils/flipkartAudit.js'
 import { auditMeesho } from '../utils/meeshoAudit.js'
 import { addColour, blankDesign, countSarees, colourText, flattenDesigns, isColourField, isDescriptionField, listingPerPhoto } from '../utils/designs.js'
-import { sareeColourName, sareeSwatch, swatchBackground } from '../utils/sareeSwatch.js'
+import { colourSwatch, sareeColourName, swatchBackground } from '../utils/sareeSwatch.js'
 import { PLATFORMS, designFields, fieldValue, flipkartPrice, formFields, imageSlotsOf, platformRows, setFieldValue, setSameDescription } from '../utils/platforms.js'
 import {
   STEP, STEPS, TYPE_LABEL, accountIssues, blankWizard, designIssues, detailIssues, draftNameFor, hasWork, reachableStep, sareeCountText,
@@ -800,7 +800,7 @@ export default function NewCatalogue() {
         {/* The pallu: one band of cloth per colour of this design, dyed as each colour is picked. */}
         <div aria-hidden="true" className="flex h-2.5">
           {dz.colours.map((cz) => {
-            const swatch = sareeSwatch(sareeColourName(cz.extra))
+            const swatch = colourSwatch(cz.extra)
             return <span key={cz.key} className={`flex-1 ${swatch ? '' : 'swatch-empty'}`} style={swatch ? { background: swatchBackground(swatch) } : undefined} />
           })}
         </div>
