@@ -21,6 +21,14 @@ const tones = {
   Block: 'bg-red-600 text-white ring-red-600',
   Allow: 'bg-green-600 text-white ring-green-600',
   Review: 'bg-amber-500 text-white ring-amber-500',
+  // Meesho's own listing statuses (Existing Listings)
+  Active: 'bg-green-50 text-green-700 ring-green-200',
+  Inactive: 'bg-slate-100 text-slate-600 ring-slate-200',
+  'Low stock': 'bg-amber-50 text-amber-800 ring-amber-200',
+  'Out of stock': 'bg-amber-50 text-amber-800 ring-amber-200',
+  'Activation pending': 'bg-yellow-50 text-yellow-800 ring-yellow-200',
+  Paused: 'bg-slate-100 text-slate-700 ring-slate-200',
+  Blocked: 'bg-red-50 text-red-700 ring-red-200',
   // accounts and the Flipkart API pages
   active: 'bg-green-50 text-green-700 ring-green-200',
   inactive: 'bg-slate-100 text-slate-600 ring-slate-200',

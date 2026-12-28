@@ -29,10 +29,11 @@ const csvUpload = multer({
 })
 
 // Listing exports from the seller panels can be large (thousands of rows), so they get a higher limit.
+// Meesho's may be Excel; the import itself refuses Excel for Flipkart accounts.
 const listingsCsvUpload = multer({
   storage: memory,
   limits: { fileSize: 10 * 1024 * 1024, files: 1, fields: 10 },
-  fileFilter: csvFilter,
+  fileFilter: (req, file, cb) => (/\.xlsx?$/i.test(file.originalname) ? cb(null, true) : csvFilter(req, file, cb)),
 })
 
 // Turns Multer's own errors (too large, too many files) into friendly 400 messages.
@@ -74,8 +75,8 @@ export const uploadCsv = wrap(csvUpload.single('file'), {
   LIMIT_FILE_COUNT: 'Choose one CSV file.',
 })
 export const uploadListingsCsv = wrap(listingsCsvUpload.single('file'), {
-  LIMIT_FILE_SIZE: 'The CSV file is larger than 10 MB. Split it into smaller files.',
-  LIMIT_FILE_COUNT: 'Choose one CSV file.',
+  LIMIT_FILE_SIZE: 'The file is larger than 10 MB. Split it into smaller files.',
+  LIMIT_FILE_COUNT: 'Choose one file.',
 })
 
 // The QC result file a seller panel gives back (the template with the marketplace's result columns filled in).

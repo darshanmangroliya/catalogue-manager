@@ -27,7 +27,9 @@ export const ACTION = { [DUP.EXISTS]: 'Block', [DUP.NEW]: 'Allow' }
 // A listing in one of these states exists (or is on its way) in the marketplace. A Failed/Rejected attempt
 // without a listing ID never went live, so it doesn't block a retry.
 export const BLOCKING_STATUSES = ['Duplicate', 'Pending', 'Processing', 'Uploaded']
-const blocks = (l) => BLOCKING_STATUSES.includes(l.status) || Boolean(l.listingId)
+// The marketplace's own ID: Flipkart's listing ID or Meesho's Catalog ID.
+const listingIdOf = (l) => l.catalogId || l.listingId || null
+const blocks = (l) => BLOCKING_STATUSES.includes(l.status) || Boolean(listingIdOf(l))
 
 export const MAX_CHECK_CATALOGUES = 200
 export const MAX_CHECK_ACCOUNTS = 20
@@ -40,7 +42,7 @@ function listingSummary(l) {
   return {
     id: id(l._id),
     sellerSku: l.sellerSku,
-    listingId: l.listingId ?? null,
+    listingId: listingIdOf(l),
     title: l.title ?? null,
     status: l.status,
     source: l.source,
@@ -115,7 +117,7 @@ export function checkPair(cat, images, ctx, catalogueCodes = new Map()) {
       continue
     }
     existing.push(listingSummary(l))
-    const where = `${l.listingId ? `listing ${l.listingId}, ` : ''}${l.status.toLowerCase()}`
+    const where = `${listingIdOf(l) ? `listing ${listingIdOf(l)}, ` : ''}${l.status.toLowerCase()}`
     reasons.push({
       type: 'sku',
       text:
@@ -317,7 +319,7 @@ export async function reserveForUpload({ catalogueId, accountId }) {
 
   const cat = await Catalogue.findById(catalogueId).populate('product', 'sku')
   const retry = await AccountCatalogue.findOneAndUpdate(
-    { account: accountId, catalogue: cat._id, status: { $in: ['Failed', 'Rejected'] }, listingId: null },
+    { account: accountId, catalogue: cat._id, status: { $in: ['Failed', 'Rejected'] }, listingId: null, catalogId: null },
     { status: 'Pending' },
     { returnDocument: 'after' },
   )

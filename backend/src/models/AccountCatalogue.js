@@ -17,7 +17,11 @@ const accountCatalogueSchema = new mongoose.Schema(
     // Seller SKU used in this account. sellerSkuKey is the same in capitals, for case-insensitive uniqueness.
     sellerSku: { type: String, required: true, trim: true, maxlength: 100 },
     sellerSkuKey: { type: String, required: true },
-    listingId: { type: String, trim: true, default: null }, // Flipkart listing ID / Meesho catalogue ID
+    listingId: { type: String, trim: true, default: null }, // Flipkart listing ID (Meesho: only on older records)
+    // Meesho only. A catalogue can hold several sarees, so unlike listingId the same ID may be on several records.
+    catalogId: { type: String, trim: true, default: null },
+    // Meesho only: the status in the Supplier Panel's words (Active, Paused, Blocked, ...) at the last import.
+    panelStatus: { type: String, trim: true, maxlength: 60, default: null },
     marketplaceProductId: { type: String, trim: true, default: null }, // Flipkart FSN / Meesho product ID
     title: { type: String, trim: true, default: null }, // as listed on the marketplace (for imported listings)
     status: { type: String, enum: LISTING_STATUSES, default: 'Pending' },
@@ -60,7 +64,7 @@ accountCatalogueSchema.methods.toPublic = function toPublic() {
     catalogueId: this.catalogue ? String(this.catalogue._id ?? this.catalogue) : null,
     productId: this.product ? String(this.product._id ?? this.product) : null,
     sellerSku: this.sellerSku,
-    listingId: this.listingId,
+    listingId: this.catalogId || this.listingId,
     marketplaceProductId: this.marketplaceProductId,
     linkSource: this.linkSource,
     title: this.title,

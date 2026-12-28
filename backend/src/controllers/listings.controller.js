@@ -3,7 +3,7 @@ import SellerAccount from '../models/SellerAccount.js'
 import AccountCatalogue from '../models/AccountCatalogue.js'
 import ApiError from '../utils/ApiError.js'
 import { defined, escapeRegex } from '../services/catalogue.service.js'
-import { importListings, listingTemplateCsv } from '../services/listingImport.service.js'
+import { importListings, listingTemplateCsv, mapListingStatus } from '../services/listingImport.service.js'
 
 // Existing marketplace listings, per seller account. Listings created by this app (source "app") are managed
 // by the upload process and can't be edited or deleted here; imported and manually added ones can.
@@ -16,6 +16,8 @@ async function serialize(listings) {
     const c = l.catalogue ? byId.get(String(l.catalogue)) : null
     return {
       ...l.toPublic(),
+      // The panel's word is as old as the last import, so it shows only while it still fits the app's own status.
+      panelStatus: l.panelStatus && mapListingStatus(l.panelStatus) === l.status ? l.panelStatus : null,
       catalogue: c ? { id: String(c._id), catalogueCode: c.catalogueCode, name: c.product?.name ?? null, sku: c.product?.sku ?? null } : null,
     }
   })
@@ -26,6 +28,10 @@ async function findListing(id) {
   if (!l) throw ApiError.notFound('Listing not found.')
   return l
 }
+
+// The form's "Catalog ID" of a Meesho listing, which several sarees may share, is not a unique listing ID.
+const withIds = (marketplace, { listingId, ...data }) =>
+  listingId === undefined ? data : marketplace === 'Meesho' ? { ...data, catalogId: listingId, listingId: null } : { ...data, listingId }
 
 const assertEditable = (l) => {
   if (l.source === 'app') throw ApiError.conflict('This listing was created by an upload from this app, so it is managed by the upload history.')
@@ -53,7 +59,7 @@ export async function list(req, res) {
   if (status) filter.status = status
   if (q) {
     const re = new RegExp(escapeRegex(q), 'i')
-    filter.$or = [{ sellerSku: re }, { listingId: re }, { marketplaceProductId: re }, { title: re }]
+    filter.$or = [{ sellerSku: re }, { listingId: re }, { catalogId: re }, { marketplaceProductId: re }, { title: re }]
   }
   const [docs, total] = await Promise.all([
     AccountCatalogue.find(filter).sort({ updatedAt: -1, _id: -1 }).skip((page - 1) * limit).limit(limit),
@@ -74,7 +80,7 @@ export async function create(req, res) {
   }
   try {
     const l = await AccountCatalogue.create({
-      ...defined(data),
+      ...withIds(account.marketplace, defined(data)),
       status: data.status || 'Uploaded',
       account: account._id,
       marketplace: account.marketplace,
@@ -92,7 +98,7 @@ export async function create(req, res) {
 export async function update(req, res) {
   const l = await findListing(req.params.id)
   assertEditable(l)
-  l.set(defined(req.body))
+  l.set(withIds(l.marketplace, defined(req.body)))
   try {
     await l.save()
   } catch (err) {
@@ -153,9 +159,9 @@ export function template(_req, res) {
   res.send(listingTemplateCsv())
 }
 
-// POST /api/listings/import?dryRun=true   multipart: file (CSV), accountId
+// POST /api/listings/import?dryRun=true   multipart: file (CSV, or Excel for Meesho), accountId
 export async function importCsv(req, res) {
-  if (!req.file) throw ApiError.badRequest('Choose a CSV file to import.')
+  if (!req.file) throw ApiError.badRequest('Choose a file to import.')
   const accountId = req.body?.accountId || req.query.accountId
   if (!accountId || !/^[0-9a-fA-F]{24}$/.test(accountId)) throw ApiError.badRequest('Choose the seller account these listings belong to.')
   const account = await SellerAccount.findById(accountId)

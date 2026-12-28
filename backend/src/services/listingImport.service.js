@@ -5,8 +5,9 @@ import AccountCatalogue from '../models/AccountCatalogue.js'
 import ApiError from '../utils/ApiError.js'
 import { norm } from './bulkCreate.service.js'
 import { skuKey } from './duplicate.service.js'
+import { meeshoStatus, readMeeshoSheet } from '../meesho/listingSheet.js'
 
-// Import of a seller account's EXISTING listings from a CSV, so duplicate detection knows what is already in
+// Import of a seller account's EXISTING listings from a CSV (or, for Meesho, an Excel sheet), so duplicate detection knows what is already in
 // each account without any marketplace API. Export the listings from the seller panel (Flipkart: Listings →
 // Download; Meesho: Catalog → Download) or fill in the template, then import it into that account.
 
@@ -66,6 +67,23 @@ export function parseListingsCsv(buffer) {
     throw ApiError.badRequest(`Too many rows (${records.length - 1}). Import at most ${MAX_LISTING_ROWS} listings per file.`)
   }
   const [header, ...rows] = records
+  return readListingRows(header, rows.map((cells, i) => ({ rowNumber: i + 2, cells })))
+}
+
+const isExcel = (buffer) => buffer.subarray(0, 2).toString('latin1') === 'PK' || buffer.subarray(0, 4).toString('hex') === 'd0cf11e0'
+
+/** Rows of an account's listings file: CSV for both marketplaces, and Excel for Meesho. */
+export async function parseListingsFile(buffer, marketplace) {
+  if (!isExcel(buffer)) return parseListingsCsv(buffer)
+  if (marketplace !== 'Meesho') throw ApiError.badRequest('Choose a .csv file. In Excel use File → Save As → "CSV UTF-8 (Comma delimited)".')
+  const { header, rows, sheet, otherSheets } = await readMeeshoSheet(buffer, (h) => lookup.get(norm(h)) === 'sellerSku')
+  if (!rows.length) throw ApiError.badRequest('The Excel file has no listing rows under the header row.')
+  if (rows.length > MAX_LISTING_ROWS) throw ApiError.badRequest(`Too many rows (${rows.length}). Import at most ${MAX_LISTING_ROWS} listings per file.`)
+  return { ...readListingRows(header, rows), sheet, otherSheets }
+}
+
+// rows: [{ rowNumber, cells }] under the header row.
+function readListingRows(header, rows) {
   const columns = header.map((h) => ({ header: h, field: lookup.get(norm(h)) || null }))
   // Only the first column for each field counts (seller panels sometimes repeat a column).
   const seen = new Set()
@@ -79,8 +97,8 @@ export function parseListingsCsv(buffer) {
   }
   const ignoredColumns = columns.filter((c) => !c.field && c.header).map((c) => c.header)
   const parsed = rows
-    .map((cells, i) => {
-      const r = { rowNumber: i + 2 }
+    .map(({ rowNumber, cells }) => {
+      const r = { rowNumber }
       columns.forEach((c, j) => {
         if (c.field) r[c.field] = String(cells[j] ?? '').trim()
       })
@@ -103,6 +121,7 @@ const running = new Set()
  *   linked to that product's catalogue automatically.
  * - Listings created by this app that are Pending/Processing/Failed and appear in the file are reconciled:
  *   the file proves they exist, so they take the file's status and listing ID.
+ * - Meesho: one Catalog ID can hold several sarees, so it may repeat, and the panel's own status is kept too.
  * - Nothing is deleted. Listings missing from the file are only reported.
  */
 export async function importListings(buffer, account, { dryRun = false } = {}) {
@@ -117,7 +136,8 @@ export async function importListings(buffer, account, { dryRun = false } = {}) {
 }
 
 async function doImport(buffer, account, dryRun) {
-  const { rows, ignoredColumns } = parseListingsCsv(buffer)
+  const isMeesho = account.marketplace === 'Meesho'
+  const { rows, ignoredColumns, sheet = null, otherSheets = [] } = await parseListingsFile(buffer, account.marketplace)
   const now = new Date()
 
   const existing = await AccountCatalogue.find({ account: account._id })
@@ -141,7 +161,7 @@ async function doImport(buffer, account, dryRun) {
   const results = []
 
   for (const r of rows) {
-    const out = { row: r.rowNumber, sellerSku: r.sellerSku || '', listingId: r.listingId || null, title: r.title || null, action: null, error: null, warning: null, linkedTo: null }
+    const out = { row: r.rowNumber, sellerSku: r.sellerSku || '', listingId: r.listingId || null, title: r.title || null, panelStatus: null, action: null, error: null, warning: null, linkedTo: null }
     results.push(out)
 
     // Row-level checks.
@@ -160,7 +180,7 @@ async function doImport(buffer, account, dryRun) {
       continue
     }
     seenSku.set(k, r.rowNumber)
-    if (r.listingId) {
+    if (r.listingId && !isMeesho) {
       if (seenListing.has(r.listingId)) {
         out.error = `Same listing ID as row ${seenListing.get(r.listingId)} in this file`
         continue
@@ -169,7 +189,7 @@ async function doImport(buffer, account, dryRun) {
     }
 
     const rec = bySku.get(k)
-    const owner = r.listingId ? byListingId.get(r.listingId) : null
+    const owner = r.listingId && !isMeesho ? byListingId.get(r.listingId) : null
     if (owner && owner !== rec) {
       out.error = `Listing ID ${r.listingId} already belongs to seller SKU ${owner.sellerSku} in this account`
       continue
@@ -193,9 +213,10 @@ async function doImport(buffer, account, dryRun) {
 
     const status = mapListingStatus(r.status)
     const fields = {}
-    if (r.listingId) fields.listingId = r.listingId
+    if (r.listingId) fields[isMeesho ? 'catalogId' : 'listingId'] = r.listingId
     if (r.marketplaceProductId) fields.marketplaceProductId = r.marketplaceProductId
     if (r.title) fields.title = r.title
+    if (isMeesho && r.status) fields.panelStatus = out.panelStatus = meeshoStatus(r.status)
 
     if (!rec) {
       out.action = 'new'
@@ -272,6 +293,8 @@ async function doImport(buffer, account, dryRun) {
     await account.save()
   }
 
+  const otherStore = isMeesho ? await storeWithTheseCatalogues(account, rows) : null
+
   const count = (a) => results.filter((r) => r.action === a).length
   return {
     dryRun,
@@ -286,8 +309,24 @@ async function doImport(buffer, account, dryRun) {
     warnings: results.filter((r) => r.warning).length,
     notInFile: { count: notInFile.length, sample: notInFile.slice(0, 20).map((l) => ({ sellerSku: l.sellerSku, listingId: l.listingId, status: l.status })) },
     ignoredColumns,
+    sheet,
+    otherSheets,
+    otherStore,
     rows: results,
   }
 }
 
 const BLOCKING = ['Uploaded', 'Pending', 'Processing']
+
+// A Meesho Catalog ID belongs to one store. When the file's IDs are already recorded for another Meesho account, it was
+// probably downloaded there. SKUs can't tell, because stores can use the same ones. → { label, count } or null.
+async function storeWithTheseCatalogues(account, rows) {
+  const ids = [...new Set(rows.map((r) => r.listingId).filter(Boolean))]
+  if (!ids.length) return null
+  const others = await AccountCatalogue.find({ marketplace: 'Meesho', account: { $ne: account._id }, $or: [{ catalogId: { $in: ids } }, { listingId: { $in: ids } }] })
+    .populate('account', 'label')
+    .lean()
+  if (!others.length) return null
+  const shared = new Set(others.map((l) => l.catalogId || l.listingId))
+  return { label: others[0].account?.label || 'another Meesho account', count: shared.size }
+}

@@ -153,7 +153,7 @@ export default function ExistingListings() {
         actions={
           <>
             <button className="btn-secondary" onClick={() => { setFormErrors({}); setForm({ ...emptyForm }) }}><Plus className="h-4 w-4" /> Add listing</button>
-            <button className="btn-primary" onClick={() => setImporting(true)}><Upload className="h-4 w-4" /> Import CSV</button>
+            <button className="btn-primary" onClick={() => setImporting(true)}><Upload className="h-4 w-4" /> Import file</button>
           </>
         }
       />
@@ -184,7 +184,7 @@ export default function ExistingListings() {
             <thead className="bg-slate-50">
               <tr>
                 <th className="th">Seller SKU</th>
-                <th className="th">Listing ID / FSN</th>
+                <th className="th">{account?.marketplace === 'Meesho' ? 'Catalog ID / Product ID' : 'Listing ID / FSN'}</th>
                 <th className="th">Title</th>
                 <th className="th">Status</th>
                 <th className="th">Your catalogue</th>
@@ -206,7 +206,7 @@ export default function ExistingListings() {
                       {l.marketplaceProductId && <p className="text-slate-500">{l.marketplaceProductId}</p>}
                     </td>
                     <td className="td max-w-xs truncate">{l.title || <span className="text-slate-400">—</span>}</td>
-                    <td className="td"><Badge status={l.status} /></td>
+                    <td className="td"><Badge status={l.panelStatus || l.status} /></td>
                     <td className="td">
                       {l.catalogue ? (
                         <div>
@@ -241,7 +241,7 @@ export default function ExistingListings() {
             icon={ListChecks}
             title={search || linked ? 'No listings match' : `No listings recorded for ${account?.label}`}
             message={search || linked ? 'Try another search or filter.' : 'Import the listing export from the seller panel so duplicate checks know what is already in this account.'}
-            action={!search && !linked && <button className="btn-primary" onClick={() => setImporting(true)}><Upload className="h-4 w-4" /> Import CSV</button>}
+            action={!search && !linked && <button className="btn-primary" onClick={() => setImporting(true)}><Upload className="h-4 w-4" /> Import file</button>}
           />
         )}
         {data && data.total > 0 && (
