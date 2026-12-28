@@ -22,6 +22,7 @@ export default function Overview({ connections, hourlyLimit }) {
               <dd className="text-slate-700 tabular-nums">{c.requestsLastHour} of {hourlyLimit}</dd>
             </div>
           </dl>
+          {c.status === 'connected' && <Link to={`/flipkart-api/listings?account=${c.accountId}`} className="btn-secondary mt-4">See the listings</Link>}
           {c.status !== 'connected' && <Link to="/flipkart-api/connections" className="btn-secondary mt-4">Set up the connection</Link>}
         </section>
       ))}

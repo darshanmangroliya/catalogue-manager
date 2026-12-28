@@ -151,6 +151,18 @@ export async function testConnection(accountId) {
   }
 }
 
+/** What a call for a connected account needs. Refuses an account whose keys were not tested, or whose token expired. */
+export async function connectedAccount(accountId) {
+  const account = await flipkartAccount(accountId)
+  const connection = await FlipkartConnection.findOne({ account: account._id }).select('+tokenEncrypted')
+  if (publicConnection(account, connection, 0).status !== 'connected') {
+    throw ApiError.badRequest(`${account.label} is not connected to Flipkart. Open Connections and test it first.`)
+  }
+  const keys = keysOf(account)
+  const { accessToken } = decrypt(connection.tokenEncrypted, env.CREDENTIALS_KEY)
+  return { accountId: account._id, authorization: `Bearer ${accessToken}`, secrets: [keys.clientId, keys.clientSecret] }
+}
+
 /** Forgets the token. The saved keys stay on the seller account until they are removed. */
 export async function disconnect(accountId) {
   const account = await flipkartAccount(accountId, { active: false })

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link, NavLink, Route, Routes } from 'react-router-dom'
+import { Link, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import PageHeader from '../components/ui/PageHeader.jsx'
 import EmptyState from '../components/ui/EmptyState.jsx'
 import Spinner from '../components/ui/Spinner.jsx'
@@ -8,9 +8,11 @@ import { apiError } from '../api/client.js'
 import { flipkartApi } from './api.js'
 import Overview from './Overview.jsx'
 import Connections from './Connections.jsx'
+import Listings from './Listings.jsx'
 
 const TABS = [
   { to: '/flipkart-api', label: 'Dashboard', end: true },
+  { to: '/flipkart-api/listings', label: 'Listings' },
   { to: '/flipkart-api/connections', label: 'Connections' },
 ]
 
@@ -27,7 +29,9 @@ export default function FlipkartApi() {
       setError(apiError(err).message)
     }
   }, [])
-  useEffect(() => { load() }, [load])
+  // Again on every tab, so the state and the number of requests are up to date.
+  const { pathname } = useLocation()
+  useEffect(() => { load() }, [load, pathname])
 
   let body
   if (error) {
@@ -49,6 +53,7 @@ export default function FlipkartApi() {
     body = (
       <Routes>
         <Route index element={<Overview {...data} />} />
+        <Route path="listings" element={<Listings {...data} />} />
         <Route path="connections" element={<Connections {...data} reload={load} />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
