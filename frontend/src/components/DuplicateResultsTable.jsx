@@ -10,7 +10,7 @@ export function DuplicateSummary({ rows }) {
   if (!rows.length) return null
   if (!blocked.length && noData.length) {
     return (
-      <div className="flex items-start gap-3 rounded-md border border-amber-200 bg-amber-50 p-4 text-amber-900">
+      <div className="flex items-start gap-3 rounded-lg border border-amber-200 bg-amber-50 p-4 text-amber-900">
         <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" />
         <div>
           <p className="font-semibold">No duplicates found, but {noData.length === 1 ? 'one account has' : `${noData.length} accounts have`} no listings imported yet</p>
@@ -21,7 +21,7 @@ export function DuplicateSummary({ rows }) {
   }
   if (!blocked.length) {
     return (
-      <div className="flex items-start gap-3 rounded-md border border-green-200 bg-green-50 p-4 text-green-900">
+      <div className="flex items-start gap-3 rounded-lg border border-green-200 bg-green-50 p-4 text-green-900">
         <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" />
         <div>
           <p className="font-semibold">No duplicates found</p>
@@ -31,7 +31,7 @@ export function DuplicateSummary({ rows }) {
     )
   }
   return (
-    <div className="flex items-start gap-3 rounded-md border border-red-200 bg-red-50 p-4 text-red-900">
+    <div className="flex items-start gap-3 rounded-lg border border-red-200 bg-red-50 p-4 text-red-900">
       <Ban className="mt-0.5 h-5 w-5 shrink-0" />
       <div>
         <p className="font-semibold">

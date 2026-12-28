@@ -91,3 +91,17 @@ export const uploadResultFile = wrap(resultUpload.single('file'), {
   LIMIT_FILE_SIZE: 'The result file is larger than 25 MB.',
   LIMIT_FILE_COUNT: 'Choose one result file.',
 })
+
+// Reports downloaded from a seller panel (Meesho returns or orders): .csv or .xlsx, read and not stored.
+const reportUpload = multer({
+  storage: memory,
+  limits: { fileSize: 20 * 1024 * 1024, files: 1, fields: 10 },
+  fileFilter: (_req, file, cb) => {
+    if (/\.(csv|xlsx)$/i.test(file.originalname)) return cb(null, true)
+    cb(ApiError.badRequest('Choose the report as a .csv or .xlsx file, as downloaded from the Supplier Panel.'))
+  },
+})
+export const uploadReport = wrap(reportUpload.single('file'), {
+  LIMIT_FILE_SIZE: 'The report is larger than 20 MB. Download a shorter date range.',
+  LIMIT_FILE_COUNT: 'Choose one report file.',
+})

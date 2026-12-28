@@ -12,7 +12,7 @@ import { isOldExcel, xlsToXlsx } from './xlsConvert.service.js'
 // passed / approved / success / live is live; anything else (empty, "in progress") is left as it was.
 
 const SKU_HEADERS = ['seller sku id', 'sku id', 'product id / style id', 'seller sku', 'sku', 'style code']
-const HEADERS = {
+export const RESULT_HEADERS = {
   qcStatus: ['catalog qc status', 'qc status'],
   qcReason: ['qc failed reason (if any)', 'qc failed reason', 'qc reason'],
   dataStatus: ['product data status'],
@@ -22,7 +22,7 @@ const HEADERS = {
   errorMessage: ['error message'],
 }
 
-const headerName = (v) => String(v ?? '').split(/\r?\n/).map((s) => s.trim()).find(Boolean)?.toLowerCase().replace(/\s+/g, ' ') || ''
+export const headerName = (v) => String(v ?? '').split(/\r?\n/).map((s) => s.trim()).find(Boolean)?.toLowerCase().replace(/\s+/g, ' ') || ''
 const text = (v) => String(v ?? '').replace(/\s+/g, ' ').trim()
 export const skuKeyOf = (s) => text(s).toUpperCase()
 
@@ -65,9 +65,9 @@ export async function readQcResult(buffer, { wantedKeys = [] } = {}) {
       for (const [col, c] of cells) {
         const name = headerName(c.value)
         if (!cols.sku && SKU_HEADERS.includes(name)) cols.sku = col
-        for (const [key, names] of Object.entries(HEADERS)) if (!cols[key] && names.includes(name)) cols[key] = col
+        for (const [key, names] of Object.entries(RESULT_HEADERS)) if (!cols[key] && names.includes(name)) cols[key] = col
       }
-      const resultCols = Object.keys(HEADERS).filter((k) => k !== 'fsn' && cols[k])
+      const resultCols = Object.keys(RESULT_HEADERS).filter((k) => k !== 'fsn' && cols[k])
       if (!cols.sku || !resultCols.length) continue
       const found = new Map()
       let unmatched = 0
@@ -79,7 +79,7 @@ export async function readQcResult(buffer, { wantedKeys = [] } = {}) {
         const key = skuKeyOf(sku)
         if (wanted.size && !wanted.has(key)) {
           // The rows right under the header explain the columns; count only rows that look like a saree.
-          if (n > r + 3 && sku.length <= 64 && Object.keys(HEADERS).some((k) => k !== 'fsn' && text(cells[k]))) unmatched += 1
+          if (n > r + 3 && sku.length <= 64 && Object.keys(RESULT_HEADERS).some((k) => k !== 'fsn' && text(cells[k]))) unmatched += 1
           continue
         }
         found.set(key, { sku, ...classify(cells) })

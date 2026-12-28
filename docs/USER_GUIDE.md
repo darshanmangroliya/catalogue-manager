@@ -65,11 +65,13 @@ A new user should set up once (about an hour), then use New Catalogue for every 
 
 ### Every new saree (daily work)
 
-1. **New Catalogue**: tick the Meesho and/or Flipkart accounts the sarees go to, and choose the saree category.
+1. **New Catalogue**: pick Meesho and/or Flipkart and their accounts, choose New or Existing for each, choose the saree category, then follow the steps to Review & generate.
 2. Type the design once (name, prices, description), then add each colour (SKU, colours, photos).
 3. Press **Save & download**. If anything is marked red, fix it and press Save again.
 4. Upload the downloaded file in the Meesho Supplier Panel or Flipkart Seller Hub.
 5. Later, re-import that account's listings on **Existing Listings** so the new listings show as live.
+
+**Optional: let AI write the text.** In step 4 of New Catalogue, add the photos and press **Write with AI**. It turns the photos, and a short description you type (fabric, border and so on), into a name, description and keywords, with different search words for each colour and simple Hindi and regional words. You can write without any AI, with a small AI on your own computer, or with a free Gemini key. At the free limit, the same step can be done without AI or with any other AI by copy and paste. Check and edit them, then **Approve and insert** fills only the text. SKU, prices and all other details stay yours to type. Setup and use: [AI_LISTING.md](AI_LISTING.md).
 
 ### How the pages connect
 
@@ -453,30 +455,24 @@ This page only lists catalogues from the older form. For sarees typed on New Cat
 
 ### 7.1 Step by step
 
-1. **Seller accounts**: tick any active Meesho and Flipkart accounts together, for example both Meesho accounts and both Flipkart accounts. The same sarees, with the same SKUs and photos, go into a separate file for each account, each with that account's own details. Under each Flipkart account you see the template file it uses.
-2. **Saree category**: press one, for example *Jamdani*.
-3. If a platform has more than one template, pick its **template**.
-4. Read any amber notes before typing:
-   - *No Meesho template yet*: upload it on Platform Templates.
-   - *N required details are not saved yet*: the note names them and links to Platform Templates.
-   - *Add your Cloudinary keys in Settings*: until then use **Paste link** for photos.
-5. **Sarees**: fill **Design 1**. Under *Same for every colour* (with both platforms ticked: *Same for Meesho and Flipkart, and every colour*) type:
-   - **Product name** (Meesho uses it; Flipkart writes its own title);
-   - **Selling price (₹)** and **MRP (₹)**. With both platforms ticked there is a Meesho price box and a Flipkart price box. The Flipkart price is the same as Meesho's until you untick **Same as Meesho**; the bank settlement estimate under it uses the Flipkart price;
-   - fields both templates have, such as the description, typed once for both;
-   - fields only one platform has, in their own **Meesho only** and **Flipkart only** boxes. On Meesho, *Wrong/Defective Returns Price* fills itself as selling price minus ₹28 when left empty. Meesho's newer file has *Wrong/Defective Return Discount (₹)* instead. It is optional on Meesho, so the form doesn't ask for it and the file leaves it empty.
-6. Under *SKU, colour and photos* type the **SKU** (Flipkart allows up to 64 characters), the saree colour and blouse colour fields (a field only one platform has says so, e.g. *Brand Color (Flipkart only)*), and add photos. If a colour you pick is not in one platform's list, a small amber box asks for that platform's own value:
-   - **Add photos** uploads to your Cloudinary account (JPEG, PNG or WEBP);
-   - **Paste link** adds an https image link;
-   - the first photo is the main photo; the number of photo slots follows the template (Flipkart takes up to 8). With both platforms ticked you can add as many as the bigger template takes, and the other gets the first ones;
-   - the cross on a photo removes it.
-7. Same design in another colour? Press **Add another colour of this design** and type only its SKU, colours and photos. The product name and description are copied with the colour names swapped (shown under the colour as a preview).
-8. Another saree? Press **Add another design**.
-9. Optional: **Make photo listings** (shown when a saree has 2 or more photos) adds the same saree again once per other photo, each with that photo first and the next SKU number (… 001 → 002, 003). Each has a different main photo, so each passes the duplicate check.
-10. Press **Save & download** in the bar at the bottom.
-11. If anything is wrong, a red box says *Nothing was made for any account*, the affected designs and colours are outlined in red, and each problem is listed under them (⛔ for a duplicate). With both platforms ticked, a problem on one platform starts with its name, e.g. *Flipkart: MRP must be a whole number*. Fix them and press Save again.
-12. If all is clear, the file downloads: one .xlsx for one account, or one zip with a file per account (each Flipkart file in its own folder, under that account's template name). The form empties for the next catalogue.
-13. Upload each file in the right account's seller panel (chapter 8.4).
+New Catalogue is a five-step wizard. The steps are shown across the top (on a phone: *Step 2 of 5* with a progress bar). A finished step shows a green tick, the current step is green, and a step with a lock can't be opened until every step before it is complete. **Continue** stays off until the step is complete, and the amber box under the step lists what is still missing. **Back** and the step names take you to earlier steps; nothing you typed is lost, and if a change there makes a later step incomplete, that step locks again until it is fixed.
+
+1. **Marketplace & accounts**: pick Meesho, Flipkart or both, then tick their accounts (only the picked marketplace's accounts are shown), for example both Meesho accounts and one Flipkart account. Each ticked account gets its own file with its own details.
+2. **Catalogue type**: for each marketplace on its own, choose **New catalogue** (a catalogue that isn't on that marketplace yet) or **Existing catalogue** (one already made in this app for that account). A saree can be New on Meesho and Existing on Flipkart. An existing catalogue belongs to one account, so with Existing keep one account of that marketplace ticked.
+3. **Catalogue details**:
+   - New: press the **saree category**, for example *Jamdani*, and the **template** if a marketplace has more than one. The **Fresh template** boxes and amber notes from before are here (*No Meesho template yet*, *N required details are not saved yet*, *Add your Cloudinary keys*, Flipkart's *already used* template file).
+   - Existing: search and pick the catalogue. Only the catalogues of the ticked account are listed.
+4. **Sarees & photos**:
+   - New: fill **Design 1** as before: product name, selling price and MRP (with both marketplaces New, a Meesho and a Flipkart price box), the details, then each colour's **SKU**, colour fields and photos (**Add photos** takes JPG, PNG or WEBP up to 10 MB; **Paste link** adds an https link; the first photo is the main photo). **Add another colour of this design**, **Add another design**, **Make photo listings** and **Clear form** work as before. The listing check under each design audits it as a *New catalogue* for the accounts named next to it. If Continue is off, **Mark the missing details on the designs** outlines what is missing in red.
+   - Existing: the catalogue's saved details (account, category, template, sarees, prices, photos) are shown read-only, because they are what went to the marketplace. You can tick which sarees are **Live** on the account and press **Save live status**. **Audit of the saved details** runs the same Meesho or Flipkart checks on what the catalogue sent, marked *Existing catalogue* with the account name; **Audit the live listing** opens the Listing Audit of the live page for that account.
+5. **Review & generate**: every marketplace with its accounts, catalogue type, category, template or existing catalogue; every saree with SKU, price, MRP, photo count and listing check score; anything still missing with a **Fix in step N** link; and the recommended details. The button at the bottom says what it will do:
+   - **Generate upload file(s)** for New: checks every SKU and main photo against all your accounts and makes one file per account (one .xlsx, or a zip). If anything is wrong a red box says *Nothing was made for any account*; **Go to step 4** shows the problems on the designs.
+   - **Prepare updated file** for Existing: makes the catalogue's file again with the account's current template, leaving out the live sarees (the same as **Remake**).
+   - **Generate & prepare files** when one marketplace is New and the other Existing.
+   When the files are made they download and are listed with their catalogue type. **Next catalogue, same accounts** starts a new set of sarees with the same marketplaces, accounts and category.
+6. Upload each file in the right account's seller panel (chapter 8.4). Nothing is uploaded to Meesho or Flipkart by the app.
+
+**Save as draft** (bottom bar) saves the whole wizard in the database, so you can finish it later on this or another computer: open it from **Drafts** at the top of the page. Saving again updates the same draft. A draft is removed once its files are made. The page also keeps a copy in this browser as you type, so a refresh brings you back to the same step, and the browser asks before you leave the page with changes that are not saved as a draft. **Start over** empties every step (drafts and files already made are not touched). **Catalogues made here** stays under the wizard with Download, Upload, Remake, Live and Delete.
 
 Your typing is kept in this browser while you work, so a page refresh does not lose it. **Clear form** (red button) removes every design, colour and photo after asking; the accounts and category stay chosen.
 
@@ -499,7 +495,7 @@ One problem anywhere stops the whole batch for every account, on both platforms.
 
 ### 7.3 Marketplace-specific information
 
-Meesho and Flipkart use different field names and lists for the same saree (for example Meesho *Color* and Flipkart *Color* plus *Brand Color*; Flipkart needs an approved Brand per account and has no product name column). The design, SKU, photos and shared fields are typed once on New Catalogue; each platform's template, account details and category details stay separate on Platform Templates. To list one saree on both platforms, tick the Meesho and Flipkart accounts together: each platform's file is made exactly as it would be on its own.
+Meesho and Flipkart use different field names and lists for the same saree (for example Meesho *Color* and Flipkart *Color* plus *Brand Color*, which gets the real shade when Flipkart's list doesn't have it, such as Rama; Flipkart needs an approved Brand per account and has no product name column). The design, SKU, photos and shared fields are typed once on New Catalogue; each platform's template, account details and category details stay separate on Platform Templates. To list one saree on both platforms, tick the Meesho and Flipkart accounts together: each platform's file is made exactly as it would be on its own.
 
 **Done for you so files pass QC:**
 - *Meesho refused words.* Meesho's QC refuses some words in the product name and description as "Error keywords", for example *navy* (a brand name). The Meesho file gets *dark blue* instead. What you typed, and the Flipkart file, stay as they are. It also changes *maroon* to *deep red*, *an* to *one*, *desi*, *real*, *chocolate* and *honey*, which Meesho flags as brand-like, and *care* to *washing* (Meesho refused “Care: cold water wash only” as the brand *Care*). A word added to this list by an app update joins your saved list once; if you delete it, it stays deleted. The list is in **Settings → Listing words**. Add any word Meesho rejects in future.
@@ -523,7 +519,12 @@ Meesho and Flipkart use different field names and lists for the same saree (for 
 - *True claims:* *pure silk* when the fabric isn't pure silk, and *handloom* when Loom Type is Powerloom (or empty).
 - *Description:* empty, short (under 200 characters), hashtags or keywords only, missing the fabric, colour, blouse, length or washing advice, a blouse that differs from the **Blouse** field (e.g. *unstitched* when Blouse is *Running Blouse*), or the word *care*, which Meesho refuses as a brand. The written description never uses *care* (it writes *Cold water wash only.*). **Fill empty details** writes one from your details, with an honest colour note.
 - *Details, photos, price, weight:* empty optional details (Blouse Color, Border Width, Loom Type, Pallu …), fewer than 4 photos, Meesho price not below MRP, and a net weight over 500 g (the next shipping slab).
-- *What it can't do:* photo quality and colour accuracy, returns, ratings, dispatch speed and competitors stay with you and the Supplier Panel.
+- *What it can't do:* photo quality and colour accuracy, returns, ratings and dispatch speed stay with you and the Supplier Panel.
+- *Compare with competitors:* on meesho.com open 2 or 3 similar sarees that sell well, press **Ctrl+S** and save each as **Webpage, HTML only**, then press **Compare with competitors** and pick the files. The app compares price, MRP and discount, rating and reviews, photos and details, lists the words in their product names that yours lacks, and the complaints in their reviews. On Meesho the cheaper of two near-identical sarees usually gets the order, so look at the price row first. The files are read on your computer and not uploaded.
+
+**Audit a live Meesho listing:** the button at the top of New Catalogue. Save the product page of one of your live Meesho sarees (Ctrl+S, **Webpage, HTML only**) and pick it. The audit scores it out of 100 and lists what to fix: the product name (fabric that doesn't match Saree Fabric, missing colour, work or blouse, filler words), empty details, a short description, too few photos, no discount, a low rating or few reviews, out of stock, and **what your buyers complain about** in the reviews on the page, each with the fix. It also suggests a name from the formula. Add 2 or 3 competitor pages for the same comparison as above. Meesho changes its pages often: if something shows *Not found* but is on the page, send the saved file so the reading can be fixed.
+
+**Meesho Returns** (left menu): in the Supplier Panel download the **Returns** report for the last 30 to 90 days, and if you can the **Orders** report for the same dates, then pick them here (CSV or Excel). The app groups every return by reason (colour different, wrong saree sent, damaged, missing blouse, fabric or quality, length, not like the photo, changed mind, and courier returns where the buyer refused or wasn't reachable), lists the sarees with the most returns (or the highest return rate, with the orders report) and says what to change for each. Fewer returns raise your quality score, which helps every catalogue rank. The files are read for the screen only and not saved.
 
 ### 7.4 After saving: Catalogues made here
 
@@ -689,6 +690,32 @@ If Retry says a photo listing may be refused as the same product again, change i
 
 If the seller panel refuses the retry file because the SKU already exists there, fix that saree on the panel itself instead.
 
+### Failed QC: find the reason and fix it
+
+Sidebar: **Marketplaces → Failed QC**. Use this page for any refused file, of any Flipkart or Meesho account, also one this app didn't make.
+
+1. On the seller panel, download the result file of the upload that failed.
+2. On Failed QC, press **Choose files** (or drop the files). You can add files of several accounts together; each gets its own card.
+3. Check the account on the card. A Flipkart file says itself which account it belongs to. A Meesho file is matched by the brand and address in it, so change the account if it is wrong.
+4. Read the reason under each saree. **Ready to fix** needs nothing from you; **Needs your answer** asks for the detail only you know; **Already listed** can't be sent again. If nothing in the file can be corrected, a green **Nothing to fix** message at the top of the card says why, and there is no Fix button. If you already corrected a detail in the Excel file, tick **I corrected this in the file already**.
+5. For Flipkart, add a freshly downloaded template if the card asks for one. Flipkart takes each downloaded template only once.
+6. For Meesho, choose what goes in the new file. **Full file** holds the corrected sarees and the others that had no problem: cancel the old upload on Meesho first, or they may be listed twice. **Only the corrected sarees** is for when the others are live or in QC already.
+7. Press **Fix**. The corrected file downloads, made for that same account. If the button is grey, the list beside it says what is still needed. Sarees that are already listed always stay out.
+8. Upload it on the seller panel, signed in to the account named on the card.
+
+| Reason | What Fix does |
+| --- | --- |
+| Already listed (matches an existing product of yours) | Leaves the saree out and shows the live SKU and FSN with the new photo, price and stock, so you can update the live listing. A new description, photo or SKU doesn't bring the Fix button back: press **Change the description**, copy the text and paste it into the live listing. It never rewords a saree to get past this check. |
+| A compulsory detail is missing (such as parcel size) | Fills it from your saved settings, or asks you. |
+| Grouping failed | Puts repeated colours into groups of their own. |
+| Not approved for the brand | Uses the brand saved for the account if the file had another one. Otherwise get the approval first, then tick the box. |
+| Refused word (Meesho) | Replaces it from Settings → Listing words, or asks you to rewrite the text. A word marked *Warning* may stay if it isn't a brand or a prohibited item: tick the box. |
+| Photo, price or a value not accepted | Asks for the right one. |
+| No error given ("0 errors found") | Sends the saree again: another saree of its colour group was refused. |
+| Anything else | Shows the marketplace's own words. Correct the detail, or sort it out on the panel and tick the box. |
+
+If the sarees were made in this app, Upload History is updated too: refused sarees keep their reason in the old file, and the corrected ones move to a new NC- file. A saree corrected here still has to pass the marketplace's QC.
+
 ### Release one refused saree
 
 Use this when one saree failed and you want to take it out of the file on its own, for example to fix it later or list it elsewhere, without redoing the rest.
@@ -810,11 +837,11 @@ Registering it on Products first is **Planned**.
 
 ## 12. UI/UX design guidelines
 
-The app should look and behave like a calm, modern SaaS dashboard for daily business work: clean, minimal, consistent on every page, and simple for a non-technical user. At every moment the user should know where they are, what they are doing, what comes next, and whether the last action worked. These rules extend the design the app already uses (Tailwind, Lucide icons, indigo accent on slate greys) so new screens match old ones.
+The app should look and behave like a calm, modern SaaS dashboard for daily business work: clean, minimal, consistent on every page, and simple for a non-technical user. At every moment the user should know where they are, what they are doing, what comes next, and whether the last action worked. The look is **Untitled UI** (free Figma kit): white pages, light grey lines, a purple accent and the Inter font. How to build a screen in it is in [UI_GUIDE.md](UI_GUIDE.md).
 
 ### 12.1 Layout and navigation
 
-**Sidebar** (dark, 256 px, fixed on desktop): grouped sections with short labels and one Lucide icon each; the current page highlighted in indigo. Recommended order, following the daily workflow:
+**Sidebar** (white, 256 px, fixed on desktop): grouped sections with short labels and one Lucide icon each; the current page on a light grey tile with a purple icon. Recommended order, following the daily workflow:
 
 | Group | Pages (icon) |
 | --- | --- |
@@ -851,7 +878,7 @@ Always colour plus a word, never colour alone.
 | Green | Success, active | Uploaded (Live), Active, New (allowed), Success |
 | Red | Failed, blocked | Failed, Rejected, Blocked (Already exists), Exact Duplicate |
 | Yellow / amber | Pending, warning | Pending, Possible Duplicate, Manual Review, Data Not Available, Partial Success |
-| Blue / indigo | Processing, information | Processing, Queued, Ready |
+| Blue / purple | Processing, information | Processing, Queued, Ready |
 | Grey | Draft, inactive | Draft, Inactive, Cancelled |
 
 ### 12.5 Forms
@@ -886,16 +913,16 @@ Desktop and laptop first. On tablets the sidebar collapses; on mobile it becomes
 | --- | --- | --- |
 | Empty | Icon, one sentence, the next action as a button | *No products found. Add your first product to get started.* \[Add product\] |
 | Loading | Skeleton rows in tables, a spinner in buttons, a short label | *Loading existing listings…* |
-| Success | Green toast, bottom right, that names the thing | *SR2001 added to Meesho 2.* |
+| Success | Message at the top right with a green tick, that names the thing | *SR2001 added to Meesho 2.* |
 | Error | Red box or toast in plain words, with a recovery action | *Unable to import this file. Please check the file format and try again.* \[Choose another file\] |
 
 ### 12.11 Consistency rules
 
 - Spacing on a 4 px grid; cards 16 to 20 px padding; 24 px between page sections.
-- One type scale: page title 24 px semibold, section title 16 px semibold, body 14 px, help text 12 px.
-- Four button styles only: primary (indigo), secondary (white with border), danger (red), ghost (text). One primary button per screen area.
+- One type scale: page title 30 px semibold (24 px on a phone), section title 16 px semibold, body 14 px, help text 12 px.
+- Four button styles only: primary (purple), secondary (white with border), danger (red), ghost (text). One primary button per screen area.
 - Same input, select, card, modal, badge and confirmation dialog components everywhere (the app's ui folder).
-- Restrained palette: slate greys, indigo accent, status colours from 12.4. Pink tag for Meesho, blue tag for Flipkart. No gradients, heavy shadows or decorative animation.
+- Restrained palette: greys, purple accent, status colours from 12.4. Pink tag for Meesho, blue tag for Flipkart. No heavy shadows or decorative animation.
 
 ## 13. Gap list: where the app differs from the specification
 

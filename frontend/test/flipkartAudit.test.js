@@ -94,3 +94,36 @@ test('the other colours get their own colour name in the keywords, and empty lin
   assert.equal(sent[0].extra['Search Keywords'], 'maroon art silk saree::banarasi saree')
   assert.equal(sent[1].extra['Search Keywords'], 'black art silk saree::banarasi saree')
 })
+
+test('Key Features: written by Fill empty details, and fewer than 3 or promotion words are flagged', () => {
+  const withFeatures = { ...template, columns: [...template.columns, { header: 'Key Features', source: 'row' }] }
+  const fill = autoFill({ template: withFeatures, category, design: design() })
+  assert.equal(fill['Key Features'].split('::').length, 3)
+  assert.match(fill['Key Features'], /^Art Silk fabric Banarasi saree::/)
+  const a = auditDesign({ template: withFeatures, category, design: design({ 'Key Features': 'Soft fabric::Free shipping' }), price: '749', mrp: '1299' })
+  const msg = a.issues.map((i) => `${i.severity}: ${i.message}`).join('\n')
+  assert.match(msg, /Low: Key Features have 2 points/)
+  assert.match(msg, /High: Key Features have offer or promotion words/)
+})
+
+test('repeated search keywords are flagged, in any order or case', () => {
+  const a = auditDesign({ template, category, design: design({ 'Search Keywords': 'art silk saree::Saree Art Silk::wedding saree::wedding saree' }), price: '749', mrp: '1299' })
+  const msg = a.issues.map((i) => `${i.severity}: ${i.message}`).join('\n')
+  assert.match(msg, /Medium: Search keywords repeated: “Saree Art Silk” \(same words as “art silk saree”\), “wedding saree”/)
+})
+
+test('details filled are counted, and optional empty ones listed', () => {
+  const withOptional = { ...template, columns: [...template.columns, { header: 'Blouse Fabric', source: 'category', options: ['Art Silk'] }, { header: 'Fabric Care', source: 'category', options: ['Dry Clean'] }] }
+  const a = auditDesign({ template: withOptional, category, design: design(), price: '749', mrp: '1299' })
+  assert.deepEqual(a.details, { filled: 9, total: 11 })
+  assert.ok(a.issues.some((i) => i.severity === 'Low' && /^9 of 11 details filled\. Optional ones still empty: Blouse Fabric, Fabric Care/.test(i.message)))
+})
+
+test('photos under Flipkart’s minimum size, or too small to zoom, are flagged', () => {
+  const imageSizes = { 'https://x/1.jpg': { width: 150, height: 600 }, 'https://x/2.jpg': { width: 600, height: 900 }, 'https://x/3.jpg': { width: 1100, height: 1500 } }
+  const a = auditDesign({ template, category, design: design(), price: '749', mrp: '1299', imageSizes })
+  const msg = a.issues.map((i) => `${i.severity}: ${i.message}`).join('\n')
+  assert.match(msg, /Critical: This saree: photo 1 \(150 × 600\) is under Flipkart's minimum of 200 × 800 pixels/)
+  assert.match(msg, /Low: This saree: photo 2 \(600 × 900\) is under 1000 pixels on the longer side/)
+  assert.doesNotMatch(msg, /photo 3/)
+})

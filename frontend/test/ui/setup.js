@@ -8,6 +8,7 @@ import { cataloguesApi } from '../../src/api/catalogues.js'
 import { listingsApi } from '../../src/api/listings.js'
 import { builderApi, flipkartFeesApi, photoHostingApi, templatesApi } from '../../src/api/templates.js'
 import { sareeCategoriesApi } from '../../src/api/sareeCategories.js'
+import { draftsApi } from '../../src/api/drafts.js'
 
 vi.mock('../../src/api/auth.js')
 vi.mock('../../src/api/accounts.js')
@@ -17,6 +18,10 @@ vi.mock('../../src/api/listings.js')
 vi.mock('../../src/api/duplicates.js')
 vi.mock('../../src/api/templates.js')
 vi.mock('../../src/api/sareeCategories.js')
+vi.mock('../../src/api/reports.js')
+vi.mock('../../src/api/drafts.js')
+vi.mock('../../src/api/qcFix.js')
+vi.mock('../../src/aiListing/api.js')
 
 // Things a real browser has and jsdom does not.
 window.scrollTo = () => {}
@@ -43,6 +48,7 @@ beforeEach(() => {
   sareeCategoriesApi.list.mockResolvedValue([])
   photoHostingApi.get.mockResolvedValue({ configured: true })
   flipkartFeesApi.get.mockResolvedValue(null)
+  draftsApi.list.mockResolvedValue([])
 })
 
 afterEach(() => {
