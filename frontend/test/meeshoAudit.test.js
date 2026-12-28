@@ -101,3 +101,16 @@ test('each colour gets its own name when the suggested name is used', async () =
   const d = { ...design('Maroon Art Silk Zari Woven Banarasi Saree with Running Blouse | Party Wear'), colours: [{ sku: 'A', images: [], extra: { Color: 'Maroon' } }, { sku: 'B', images: [], extra: { Color: 'Black' } }] }
   assert.equal(flattenDesigns([d]).rows[1].productName, 'Black Art Silk Zari Woven Banarasi Saree with Running Blouse | Party Wear')
 })
+
+test('text that calls colour 1 by another colour is flagged, because every other colour would say it too', () => {
+  const two = (name, desc = '', patch = {}) => ({ ...design(name, { 'Product Description': desc }), colours: [{ sku: 'A', images: photos, extra: { Color: 'Purple' } }, { sku: 'B', images: photos, extra: { Color: 'Peach' } }], ...patch })
+  const flagged = (d) => messages(auditMeesho({ template, category: category(), design: d })).match(/(Product name|Description) says “[^”]+” but Color is/g) || []
+  assert.deepEqual(flagged(two('Mauve Art Silk Saree', 'A lovely mauve saree with golden zari border.')), ['Product name says “Mauve” but Color is', 'Description says “mauve” but Color is'])
+  assert.deepEqual(flagged(two('Purple Art Silk Saree', 'A purple saree with golden zari border and green pallu.')), [])
+  // Names no colour of the saree, only of its border.
+  assert.deepEqual(flagged(two('Art Silk Saree', 'It has a golden zari border.')), [])
+  // Write with AI kept the name it used, so it is swapped like the form's own.
+  assert.deepEqual(flagged(two('Mauve Art Silk Saree', 'A mauve saree.', { textShade: 'Mauve' })), [])
+  // One colour only: nothing else is sold under the name.
+  assert.deepEqual(flagged({ ...two('Mauve Art Silk Saree'), colours: [{ sku: 'A', images: photos, extra: { Color: 'Purple' } }] }), [])
+})

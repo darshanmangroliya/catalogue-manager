@@ -4,6 +4,7 @@
 // MRP, packed weight in the 0–500 g shipping slab, and all photos. Problems are marked Critical / High / Medium / Low
 // with a score out of 100. It also suggests a product name and writes a description. No AI.
 import { isDescriptionField } from './designs.js'
+import { coloursNamed, sareeColourName } from './sareeSwatch.js'
 import { blousePhrase, detailsOf, SEVERITIES, suggestDescription, valueReader } from './flipkartAudit.js'
 
 const str = (v) => (v === null || v === undefined ? '' : String(v).trim())
@@ -118,6 +119,17 @@ export function auditMeesho({ template, category, design, imageSlots = 4 }) {
   // Words Meesho's QC refuses as brands ("Care(Warning) detected in PRODUCT DESCRIPTION … INVALID").
   const brandWords = [...new Set([...text.matchAll(MEESHO_BRAND_WORDS)].map((m) => m[0]))]
   if (brandWords.length) add('Critical', `Meesho refuses “${brandWords.join('”, “')}” as a brand word in the name or description, and marks the row INVALID. Write “Cold water wash only” or “Dry clean only” without the word “care”.`)
+
+  // The other colours get this text with colour 1's name replaced by their own. Text that calls colour 1 something else
+  // ("Mauve" while Color is Purple) would stay as it is, so a peach saree is sold as mauve.
+  const shade = sareeColourName(colour.extra)
+  if (many && shade) {
+    const has = (t, w) => Boolean(w) && ` ${lower(t).replace(/[^\p{L}\p{N}]+/gu, ' ')} `.includes(` ${lower(w)} `)
+    for (const [what, t] of [['Product name', name], ['Description', desc]]) {
+      const other = has(t, shade) || has(t, design.textShade) ? [] : coloursNamed(t)
+      if (other.length) add('Critical', `${what} says “${other[0]}” but Color is ${shade}, so all ${design.colours.length} colours would say “${other[0]}”. Write “${shade}” there; each other colour then gets its own name.`)
+    }
+  }
 
   if (/\bpure silk\b/i.test(text) && !/^silk$|pure/i.test(fabric)) add('High', `“Pure silk” is written but Saree Fabric is ${d.fabric.join(', ') || 'not set'}. Write it only for pure silk.`)
   if (/\bhand ?loom\b/i.test(text)) {

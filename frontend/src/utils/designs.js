@@ -24,7 +24,7 @@ const sameCase = (found, to) => (found === found.toLowerCase() ? to.toLowerCase(
  * (saree colour, blouse colour …) is swapped for the same field of `to`, as whole words, keeping lower/upper case.
  * Saree "Color" goes first, so when the saree and blouse share a name the saree colour wins.
  */
-export function swapColourNames(text, from, to) {
+export function swapColourNames(text, from, to, textShade = '') {
   if (!text) return text
   const headers = [...new Set([...Object.keys(from || {}), ...Object.keys(to || {})])].filter(isColourField)
     .sort((a, b) => (a.toLowerCase() === 'color' ? -1 : b.toLowerCase() === 'color' ? 1 : 0))
@@ -38,6 +38,8 @@ export function swapColourNames(text, from, to) {
     if (!a || !b || map.has(a.toLowerCase())) continue
     map.set(a.toLowerCase(), b)
   }
+  // The text calls colour 1 by another name than the form ("Mauve" for Purple).
+  if (textShade && shades[1]) map.set(textShade.toLowerCase(), shades[1])
   if (![...map].some(([a, b]) => a !== b.toLowerCase())) return text
   // Longer names first, so "Navy Blue" is swapped before "Blue".
   const names = [...map.keys()].sort((a, b) => b.length - a.length).map(escapeRe)
@@ -131,11 +133,11 @@ export function colourText(design, ci) {
   const extra = pick(design.extra, (k) => !isColourField(k))
   if (ci === 0) return { productName: design.productName, extra }
   const [first, c] = [design.colours[0], design.colours[ci]]
-  for (const k of Object.keys(extra)) if (isDescriptionField(k) || isListingTextField(k)) extra[k] = swapColourNames(extra[k], first.extra, c.extra)
+  for (const k of Object.keys(extra)) if (isDescriptionField(k) || isListingTextField(k)) extra[k] = swapColourNames(extra[k], first.extra, c.extra, design.textShade)
   const own = ownText(c)
   for (const [k, v] of Object.entries(own?.extra || {})) if (String(v || '').trim()) extra[k] = v
   for (const [k, v] of Object.entries(own?.append || {})) if (String(v || '').trim() && String(extra[k] || '').trim()) extra[k] = joinSentence(String(extra[k]).trim(), v.trim())
-  return { productName: own?.productName?.trim() || swapColourNames(design.productName, first.extra, c.extra), extra }
+  return { productName: own?.productName?.trim() || swapColourNames(design.productName, first.extra, c.extra, design.textShade), extra }
 }
 
 /**
