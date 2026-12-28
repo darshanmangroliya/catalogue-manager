@@ -389,6 +389,44 @@ test('ai: the status lists the ways to write, and Ollama says what is missing', 
   assert.ok(calls.every((c) => c.url.startsWith('http://127.0.0.1:11434/')))
 })
 
+test('ai: "on this computer" never goes online: not by a backup, another address or a cloud model', async () => {
+  Object.assign(process.env, { AI_BACKUP_PROVIDER: 'gemini' })
+  answer = () => json(500, {})
+  assert.equal((await analyse({ photos, engine: 'ollama' })).status, 503)
+  assert.deepEqual(calls.map((c) => new URL(c.url).hostname), ['127.0.0.1'])
+
+  calls.length = 0
+  for (const url of ['https://example.com', 'http://127.0.0.1.example.com', 'http://localhost@example.com', 'nonsense']) {
+    process.env.OLLAMA_URL = url
+    const res = await analyse({ photos, engine: 'ollama' })
+    assert.equal(res.status, 400, url)
+    assert.match(res.body.error.message, /must be on this computer/)
+  }
+  delete process.env.OLLAMA_URL
+  for (const model of ['qwen3-vl:235b-cloud', 'glm-5:cloud']) {
+    process.env.OLLAMA_MODEL = model
+    assert.match((await analyse({ photos, engine: 'ollama' })).body.error.message, /Ollama's servers/)
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('ai: photo links can not lead out of your own Cloudinary account, and no request follows a redirect', async () => {
+  for (const path of ['../../../other/image/upload/a.jpg', '%2e%2e/%2e%2e/%2e%2e/other/image/upload/a.jpg', 'v1/a.jpg?x=1']) {
+    assert.equal((await analyse({ photos: [{ url: CLOUD + path, role: 'front' }] })).status, 400, path)
+  }
+  assert.equal(calls.photos, undefined)
+  const inner = globalThis.fetch
+  const modes = []
+  globalThis.fetch = async (url, init) => { modes.push(init.redirect); return inner(url, init) }
+  const res = await analyse()
+  assert.equal(res.status, 200)
+  assert.ok(modes.length >= 2 && modes.every((m) => m === 'error'))
+  // The key goes to Google in a header only, and never comes back to the page.
+  const key = process.env.GEMINI_API_KEY
+  assert.ok(new URL(calls[0].url).hostname === 'generativelanguage.googleapis.com' && !calls[0].url.includes(key) && !JSON.stringify(calls[0].body).includes(key))
+  assert.ok(!JSON.stringify([res.body, (await agent.get('/api/ai-listing/status')).body]).includes(key))
+})
+
 test('ai: a key of a paid project is refused with a clear message, and the backup is not tried', async () => {
   Object.assign(process.env, { AI_BACKUP_PROVIDER: 'groq', GROQ_API_KEY: 'k' })
   answer = () => json(402, { error: {} })

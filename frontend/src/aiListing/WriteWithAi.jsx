@@ -42,10 +42,10 @@ const listOf = (words) => (words.length > 1 ? `${words.slice(0, -1).join(', ')} 
 
 const ENGINE_NAMES = { gemini: 'Gemini, free key (online)', groq: 'Groq, free key (online)', ollama: 'AI on this computer (Ollama)', basic: 'Without AI (fixed rules)' }
 /** What a way of writing does, costs and sends, in one or two sentences. */
-function aboutEngine({ id, label, model, usedToday }) {
+function aboutEngine({ id, label, model, usedToday, backup }) {
   if (id === 'basic') return 'Free, no limit, and no AI service is used. It finds the main colours in the photos and writes from the details you confirm, so describe the saree well. The wording is plainer.'
   if (id === 'ollama') return `Free, no limit, and your photos are not sent to an AI service. ${model} looks at the photos and can rewrite one text at a time. The full listing is written by fixed rules, because this model is small. It can take some minutes.`
-  return `${model}, ${usedToday} request${usedToday === 1 ? '' : 's'} used today. Photos, your description and the saree details are sent to ${label}. On a free plan it may use them to improve its products, so avoid photos with a recognisable face, and leave out prices. It costs nothing as long as billing is off for your key; the app can't check that.`
+  return `${model}, ${usedToday} request${usedToday === 1 ? '' : 's'} used today. Photos, your description and the saree details are sent to ${label}${backup ? `, or to your backup ${backup} when ${label} is at its limit or not answering` : ''}. Prices, SKUs and store names from the form are not. On a free plan it may use them to improve its products, so avoid photos with a recognisable face, and type no prices or private details. It costs nothing as long as billing is off for your key; the app can't check that.`
 }
 
 /**
@@ -220,7 +220,9 @@ export default function WriteWithAi({ design, label, platforms: picked, used, ca
   const setContent = (section, field, value) => setL((x) => ({ ...x, content: { ...x.content, [section]: { ...x.content[section], [field]: value } } }))
 
   const engines = ai?.engines || []
-  const engine = engines.find((e) => e.id === chosen) || engines.find((e) => e.id === ai.main && e.ready) || engines.find((e) => e.ready)
+  // Your choice is remembered on this computer only. Without one: the main AI if it is set up here, or else Without AI. A
+  // chosen way that is not ready says so; another one is never used in its place.
+  const engine = engines.find((e) => e.id === chosen) || engines.find((e) => e.id === ai.main && e.ready) || engines.find((e) => e.id === 'basic')
   const ready = Boolean(engine?.ready)
   const limits = limitsOf(picked, used, descriptionColumn)
   const analysed = Boolean(l.id)

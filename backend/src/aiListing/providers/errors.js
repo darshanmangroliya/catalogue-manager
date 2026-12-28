@@ -39,6 +39,7 @@ export async function postJson(label, url, { headers = {}, body, timeout = 90000
       headers: { 'Content-Type': 'application/json', ...headers },
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(timeout),
+      redirect: 'error', // the key and photos go to this address only, never on to another one
     })
   } catch {
     throw unavailable(label)

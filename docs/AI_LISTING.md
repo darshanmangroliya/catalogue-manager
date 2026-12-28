@@ -12,9 +12,30 @@ It is optional, and it never needs a paid service. Pick the way of writing at th
 | **Gemini, free key** | The most detail | The most natural wording | A free daily limit. Photos and text are sent to Google |
 
 The app never moves to another service by itself, unless you name a backup in `backend/.env`. To make sure that no online AI is
-ever called, add `AI_LOCAL_ONLY=true` there and restart the app.
+ever called, add `AI_LOCAL_ONLY=true` there and restart the app. An online backup never replaces **AI on this computer**.
 
-**Without AI** needs no setup. The other two are set up once.
+**Without AI** needs no setup. The other two are set up once on each computer.
+
+## If you use more than one computer
+
+Use **Without AI** or **Gemini**. Neither needs an extra program; Ollama is an extra for a computer that has it.
+
+- `backend/.env` is never on GitHub, so `git pull` does not bring the Gemini key. Add it on each computer (steps below). The same
+  key works on all of them and shares one daily limit.
+- Copy the key from AI Studio there. Don't send it by chat or email. If a computer is lost or the key was seen by someone,
+  delete the key in AI Studio and create a new one.
+- The way of writing you pick is remembered on that computer only. Without a key it starts with **Without AI**.
+
+## What is sent, and to whom
+
+| | Without AI | On this computer | Gemini |
+|---|---|---|---|
+| Photos | To no AI service | To no AI service | To Google, as copies of at most 1024 px |
+| Your description, the saree details, and a text you write again | To no AI service | To no AI service | To Google |
+| SKU, prices, GST, store names, sign-in details, marketplace API keys | Never | Never | Never |
+
+If you type a price or a phone number into the description yourself, it is sent with it. In all three ways the photos are in
+your Cloudinary account, as before. The Gemini key goes to Google only, never to the page in the browser.
 
 ## Set up the AI on your computer (Ollama)
 
@@ -150,7 +171,7 @@ Set these in `backend/.env`, then restart the app:
 | `AI_BACKUP_PROVIDER` | Used only when the main one is at its limit or not answering |
 | `GEMINI_MODEL`, `GROQ_MODEL`, `OLLAMA_MODEL` | Another model of that provider |
 | `GROQ_API_KEY` | Key from https://console.groq.com. Groq looks at the first 2 photos |
-| `OLLAMA_URL` | Only if Ollama runs at another address than `http://127.0.0.1:11434` |
+| `OLLAMA_URL` | Only if Ollama uses another port than `http://127.0.0.1:11434`. Other computers and Ollama's cloud models are refused |
 
 ## For developers
 

@@ -56,11 +56,12 @@ export async function findOr404(id) {
 async function loadPhotos(photos) {
   const cfg = await getCloudinaryConfig()
   const base = cfg && `https://res.cloudinary.com/${cfg.cloudName}/image/upload/`
-  if (!cfg || photos.some((p) => !p.url.startsWith(base))) throw ApiError.badRequest('Use photos uploaded with Add photos. Links to photos on other websites are not used.')
+  // ".." (also written as %2e) could lead out of the seller's own account.
+  if (!cfg || photos.some((p) => !p.url.startsWith(base) || new URL(p.url).href !== p.url || /%2e|%2f|%5c|[?#]/i.test(p.url))) throw ApiError.badRequest('Use photos uploaded with Add photos. Links to photos on other websites are not used.')
   return Promise.all(photos.map(async (p) => {
     let res
     try {
-      res = await fetch(`${base}c_limit,w_1024,h_1024,q_auto,f_jpg/${p.url.slice(base.length)}`, { signal: AbortSignal.timeout(30000) })
+      res = await fetch(`${base}c_limit,w_1024,h_1024,q_auto,f_jpg/${p.url.slice(base.length)}`, { signal: AbortSignal.timeout(30000), redirect: 'error' })
     } catch { /* handled below */ }
     if (!res?.ok) throw ApiError.badRequest("A photo could not be opened from Cloudinary. Check your internet connection, or remove the photo and add it again.")
     return { mimeType: 'image/jpeg', data: Buffer.from(await res.arrayBuffer()).toString('base64') }

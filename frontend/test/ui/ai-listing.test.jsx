@@ -270,7 +270,7 @@ describe('Write with AI', () => {
     aiListingApi.analyse.mockResolvedValue(listing())
     await openForm()
     await openAi(u)
-    expect(await screen.findByText(/no AI service is used/)).toBeInTheDocument() // the only one that is ready
+    expect(await screen.findByText(/no AI service is used/)).toBeInTheDocument()
     await u.click(button('Analyse photos'))
     expect(aiListingApi.analyse.mock.calls[0][0].engine).toBe('basic')
     await screen.findByLabelText('Base colour')
@@ -281,6 +281,14 @@ describe('Write with AI', () => {
     expect(localStorage.getItem('cm:ai-engine')).toBe('ollama')
     await u.click(button('Close'))
     expect(button(/Save as draft/)).toBeEnabled()
+  })
+
+  test('a computer with Ollama but no key still starts with Without AI', async () => {
+    const u = userEvent.setup()
+    aiListingApi.status.mockResolvedValue({ ...ready, engines: engines.map((e) => (e.id === 'gemini' ? { ...e, ready: false, message: 'No key.' } : { ...e, ready: true, message: '' })) })
+    await openForm()
+    await openAi(u)
+    expect(await screen.findByText(/no AI service is used/)).toBeInTheDocument()
   })
 
   test('keywords: add, change, remove, and move one to the first 5', async () => {

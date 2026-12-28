@@ -12,6 +12,8 @@ export const BASIC_LABEL = 'Without AI'
 const PROVIDERS = { gemini, groq, ollama }
 
 const isOnline = (id) => id !== 'ollama'
+// "AI on this computer" promises that nothing goes online, so an online backup never steps in for it.
+const backupOf = (cfg, id) => (cfg.backup && cfg.backup !== id && !setupProblem(cfg, cfg.backup) && (isOnline(id) || !isOnline(cfg.backup)) ? cfg.backup : '')
 const setupProblem = (cfg, id) =>
   PROVIDERS[id] ? (cfg.localOnly && isOnline(id) ? 'Online AI is switched off (AI_LOCAL_ONLY in backend/.env).' : PROVIDERS[id].missing(cfg)) : `AI_PROVIDER in backend/.env is “${id}”. Use one of: ${PROVIDER_IDS.join(', ')}.`
 
@@ -21,7 +23,7 @@ async function engines(cfg) {
   const list = await Promise.all(ids.map(async (id) => {
     const p = PROVIDERS[id]
     const message = setupProblem(cfg, id) || (p.problem ? await p.problem(cfg) : '')
-    return { id, label: p.label, model: p.model(cfg), online: isOnline(id), ready: !message, message, maxImages: p.maxImages, usedToday: await AiUsage.today(id) }
+    return { id, label: p.label, model: p.model(cfg), online: isOnline(id), ready: !message, message, backup: PROVIDERS[backupOf(cfg, id)]?.label || '', maxImages: p.maxImages, usedToday: await AiUsage.today(id) }
   }))
   return [...list, { id: BASIC, label: BASIC_LABEL, model: '', online: false, ready: true, message: '', maxImages: 8, usedToday: 0 }]
 }
@@ -31,7 +33,7 @@ export async function aiStatus() {
   const cfg = aiConfig()
   const problem = setupProblem(cfg, cfg.provider)
   const main = PROVIDERS[cfg.provider]
-  const backup = cfg.backup && cfg.backup !== cfg.provider && !setupProblem(cfg, cfg.backup) ? PROVIDERS[cfg.backup] : null
+  const backup = main && PROVIDERS[backupOf(cfg, cfg.provider)]
   return {
     configured: !problem,
     message: problem,
@@ -67,8 +69,7 @@ export async function askAi({ engine, system, prompt, images = [], schema, check
   const cfg = { ...aiConfig(), ...(engine && { provider: engine }) }
   const problem = setupProblem(cfg, cfg.provider)
   if (problem) throw new AiError('setup', `AI is not set up yet. ${problem}`)
-  const ids = [cfg.provider]
-  if (cfg.backup && cfg.backup !== cfg.provider && !setupProblem(cfg, cfg.backup)) ids.push(cfg.backup)
+  const ids = [cfg.provider, backupOf(cfg, cfg.provider)].filter(Boolean)
 
   let first
   for (const id of ids) {
