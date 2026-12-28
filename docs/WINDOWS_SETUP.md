@@ -1,5 +1,8 @@
 # Windows setup guide
 
+> **Already using MongoDB Atlas and Cloudinary, and setting up another computer?** Follow
+> [NEW_PC_SETUP.md](NEW_PC_SETUP.md) instead. It covers Windows and Mac and connects the new computer to your live data.
+
 This takes about 20 minutes the first time. Everything here is free, needs no credit card, and runs on your own computer.
 
 ## 1. Install the tools (one time)
