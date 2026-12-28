@@ -545,3 +545,22 @@ test('a Flipkart account is never filled from another account\'s template', asyn
   assert.equal(ok.status, 201, JSON.stringify(ok.body))
   assert.equal(ok.body.batches[0].downloadName, 'C_sari_bbbb2222_1312-1150FK_REQ8.xls')
 })
+
+test('a refused word never reaches the Meesho file, wherever the text was typed', async () => {
+  const { checkRows, replaceWords, valuesFor } = await import('../src/services/catalogueBuilder.service.js')
+  const template = { marketplace: 'Meesho', columns: [
+    { header: 'Product Name', source: 'row', rowField: 'productName', options: [] },
+    { header: 'Product Description', source: 'category', options: [] },
+  ] }
+  const meeshoWords = [{ word: 'next', instead: 'real' }, { word: 'real', instead: 'genuine' }, { word: 'desi', instead: '' }]
+  const text = 'Your NEXT desi saree, for the next party.\nReal weave'
+  const values = valuesFor(template, { categoryValues: { 'Product Description': text }, meeshoWords }, { productName: 'Desi , next saree' })
+  // The replacement of a word can be refused itself, and a word taken out leaves no gap.
+  assert.equal(values.get('Product Description'), 'Your GENUINE saree, for the genuine party.\nGenuine weave')
+  assert.equal(values.get('Product Name'), ', genuine saree')
+  assert.deepEqual(checkRows(template, { categoryValues: { 'Product Description': text }, meeshoWords }, [{ productName: 'Next saree' }]), [])
+  // Two words that bring each other back can't be replaced: the file is not made.
+  const loop = [{ word: 'next', instead: 'real' }, { word: 'real', instead: 'next' }]
+  assert.match(checkRows(template, { meeshoWords: loop }, [{ productName: 'Next saree' }])[0].message, /Product Name would still have “real”, which Meesho refuses/)
+  assert.equal(replaceWords('nothing  to  change', meeshoWords), 'nothing  to  change')
+})

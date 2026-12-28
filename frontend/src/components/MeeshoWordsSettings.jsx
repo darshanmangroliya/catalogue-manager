@@ -43,7 +43,8 @@ function ReplaceWords() {
       <p className="mb-4 text-sm text-slate-500">
         Meesho's QC refuses some words in the product name and description as “Error keywords”, for example “navy” (a brand name).
         When a Meesho file is made, each word on the left is replaced by the word on the right, so the file passes QC.
-        What you typed, and the Flipkart file, stay as they are. If Meesho rejects another word, add it here.
+        What you typed, and the Flipkart file, stay as they are. If Meesho rejects another word, add its file on Failed QC and the app
+        offers to add the word, or type it here.
       </p>
       <div className="space-y-2">
         <div className="grid grid-cols-[1fr_1fr_auto] gap-2 text-xs font-medium text-slate-500"><span>Meesho refuses</span><span>Write instead</span><span className="w-9" /></div>

@@ -10,7 +10,7 @@ import { fromMap, toMap } from '../utils/mapKeys.js'
 import { buildFile, findWords, valuesFor } from '../services/catalogueBuilder.service.js'
 import { ownerOf, wrongAccountProblem } from '../services/flipkartTemplateOwner.service.js'
 import { readFailedFile, withoutSarees } from '../services/qcFile.service.js'
-import { asRowTemplate, planRow, problemsWith, splitReasons, toRow } from '../services/qcPlan.service.js'
+import { asRowTemplate, newRefusedWords, planRow, problemsWith, splitReasons, toRow } from '../services/qcPlan.service.js'
 import { effectiveTemplate, eventsOf, mainPhotoClash, marketplaceFileName, qcSummary, safeName, sareeCount, saveQcSummary, serializeBatch } from './catalogueBuilder.controller.js'
 import { loadBlockedWords, loadMeeshoWords } from './meeshoWords.controller.js'
 
@@ -140,6 +140,7 @@ export async function analyse(req, res) {
   if (!ctx.account || !ctx.template) return res.json(out)
 
   out.rest = (await restOf(ctx)).map((r) => r.sku)
+  out.newWords = ctx.file.marketplace === 'Meesho' ? newRefusedWords(ctx.file.rows.filter((r) => r.result === 'rejected').map((r) => r.reason), ctx.words.meesho) : []
   const plans = plansFor(ctx)
   // What this app knows about the live listings the duplicates match.
   const liveKeys = plans.map((p) => p.plan.live?.sku?.toUpperCase()).filter(Boolean)

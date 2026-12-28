@@ -17,6 +17,7 @@ import { draftsApi } from '../api/drafts.js'
 import { sareeCategoriesApi } from '../api/sareeCategories.js'
 import { FeeSettingsModal, SettlementPanel } from '../components/FlipkartSettlement.jsx'
 import FlipkartListingCheck from '../components/FlipkartListingCheck.jsx'
+import MeeshoWordSwaps from '../components/MeeshoWordSwaps.jsx'
 import MeeshoListingCheck from '../components/MeeshoListingCheck.jsx'
 import LiveListingAudit from '../components/LiveListingAudit.jsx'
 import CatalogueStepper from '../components/wizard/CatalogueStepper.jsx'
@@ -1129,6 +1130,7 @@ export default function NewCatalogue() {
             <p className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"><CheckCircle2 className="h-4 w-4" /> Every required detail is filled in. {canFinish ? `Press ${finalLabel} to make the file${existingToMake.length + chosenNew.length > 1 ? 's' : ''}.` : ''}</p>
           )}
           {serverBanners}
+          {hasM && <MeeshoWordSwaps designs={designs} />}
 
           <div className="grid gap-4 lg:grid-cols-2">
             {w.platforms.map((m) => {

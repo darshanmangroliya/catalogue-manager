@@ -7,6 +7,7 @@ import Spinner from '../ui/Spinner.jsx'
 import { FreshTemplateBox } from '../wizard/designParts.jsx'
 import { SELLER_PANELS } from '../upload/UploadDialogs.jsx'
 import RefusedSaree from './RefusedSaree.jsx'
+import NewRefusedWords from './NewRefusedWords.jsx'
 import { useApp } from '../../context/AppContext.jsx'
 import { useToast } from '../../context/ToastContext.jsx'
 import { qcFixApi } from '../../api/qcFix.js'
@@ -140,6 +141,7 @@ export default function FailedFile({ file, onRemove }) {
           <p className="text-sm text-slate-700">There is no {market} template in the app yet. Add it on <Link className="text-indigo-600 underline" to="/templates">Platform Templates</Link>, then add this file again.</p>
         )}
 
+        {data?.newWords?.length > 0 && !done && <NewRefusedWords words={data.newWords} onAdded={() => read(data.account.id)} />}
         {done ? <Done data={data} done={done} panel={panel} full={withRest} /> : data?.template && data.account && (
           <>
             <ul className="divide-y divide-slate-200">

@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { Users } from 'lucide-react'
 import Modal from './ui/Modal.jsx'
 import ListingCheckBox from './ListingCheckBox.jsx'
+import MeeshoWordSwaps from './MeeshoWordSwaps.jsx'
 import { CompetitorPicker, CompetitorReport } from './CompetitorCompare.jsx'
 import { auditMeesho, autoFillMeesho } from '../utils/meeshoAudit.js'
 import { compareCompetitors } from '../utils/liveListingAudit.js'
@@ -27,6 +28,7 @@ export default function MeeshoListingCheck({ template, category, design, imageSl
     <ListingCheckBox context={context} marketplace="Meesho" audit={audit} fill={fill} onFill={onFill}
       scoreTitle="Worked out from the Meesho saree growth playbook: product name, details, description, photos, price and weight"
       note="Only true words: don't write “pure silk”, “handloom” or a regional weave unless it is one. Photos, colour accuracy, returns and dispatch speed can't be checked here: see the 1-minute check below and your Supplier Panel.">
+      <MeeshoWordSwaps designs={[design]} className="mt-3" />
       {suggested && !same && (
         <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg bg-white/70 px-3 py-2 text-sm">
           <span className="text-slate-500">Suggested name:</span>

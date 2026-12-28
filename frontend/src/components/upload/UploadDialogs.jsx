@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Download, ExternalLink } from 'lucide-react'
+import NewRefusedWords from '../qc/NewRefusedWords.jsx'
 import Modal from '../ui/Modal.jsx'
 import Spinner from '../ui/Spinner.jsx'
 import MarketplaceTag from '../ui/MarketplaceTag.jsx'
@@ -182,6 +183,7 @@ export function QcResultModal({ batch, onClose, onSaved }) {
               <ul className="mt-1 list-disc space-y-0.5 pl-5 text-xs">{summary.rejected.map((x) => <li key={x.sku}><b>{x.sku}</b>: {x.reason || 'no reason given'}</li>)}</ul>
             </div>
           )}
+          {summary.newWords?.length > 0 && <NewRefusedWords words={summary.newWords} onAdded={() => setSummary((s) => ({ ...s, newWords: [] }))} />}
           {summary.noResult.length > 0 && <p className="text-xs text-slate-600"><b>No result yet</b> ({summary.noResult.length}), left as they are: {summary.noResult.join(', ')}</p>}
           {summary.alreadyLive.length > 0 && <p className="text-xs text-slate-600"><b>Live already</b>, left live: {summary.alreadyLive.join(', ')}</p>}
           {summary.notInFile.length > 0 && <p className="text-xs text-slate-600"><b>Not in this file</b>: {summary.notInFile.join(', ')}</p>}

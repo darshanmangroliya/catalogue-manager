@@ -13,6 +13,7 @@ import { hostImage } from '../services/imageHosting.service.js'
 import { readQcResult } from '../services/qcResult.service.js'
 import { linkProducts } from '../services/productLink.service.js'
 import { wrongAccountProblem } from '../services/flipkartTemplateOwner.service.js'
+import { newRefusedWords } from '../services/qcPlan.service.js'
 import { loadBlockedWords, loadMeeshoWords } from './meeshoWords.controller.js'
 
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
@@ -708,6 +709,7 @@ export async function importQcResult(req, res) {
     throw ApiError.badRequest(`None of the ${b.rows.length} SKUs of ${b.batchCode} are in this file. Is it the result of another file?`)
   }
   const summary = qcSummary(b, parsed)
+  summary.newWords = b.marketplace === 'Meesho' ? newRefusedWords(summary.rejected.map((x) => x.reason), await loadMeeshoWords()) : []
   if (req.query.dryRun === 'true') return res.json({ summary })
   await saveQcSummary(b, summary)
   res.json({ summary, batch: serializeBatch(b) })

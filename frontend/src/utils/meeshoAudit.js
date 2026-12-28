@@ -4,6 +4,7 @@
 // MRP, packed weight in the 0–500 g shipping slab, and all photos. Problems are marked Critical / High / Medium / Low
 // with a score out of 100. It also suggests a product name and writes a description. No AI.
 import { isDescriptionField } from './designs.js'
+import { brandsNamed } from './meeshoWords.js'
 import { coloursNamed, sareeColourName } from './sareeSwatch.js'
 import { blousePhrase, detailsOf, SEVERITIES, suggestDescription, valueReader } from './flipkartAudit.js'
 
@@ -130,6 +131,12 @@ export function auditMeesho({ template, category, design, imageSlots = 4 }) {
       if (other.length) add('Critical', `${what} says “${other[0]}” but Color is ${shade}, so all ${design.colours.length} colours would say “${other[0]}”. Write “${shade}” there; each other colour then gets its own name.`)
     }
   }
+
+  // Other names in the template's own brand list. Meesho may read them as a brand, but doesn't always.
+  const brandCol = template.columns.find((c) => /^brand( name)?$/i.test(c.header) && c.options?.length)
+  const own = brandCol ? lower(get(brandCol.header)) : ''
+  const brands = brandCol ? brandsNamed(text, brandCol.options).filter((b) => lower(b) !== own) : []
+  if (brands.length) add('Medium', `“${brands.join('”, “')}” ${brands.length === 1 ? 'is' : 'are'} also in Meesho's brand list, so Meesho may flag it. Use another word if you can.`)
 
   if (/\bpure silk\b/i.test(text) && !/^silk$|pure/i.test(fabric)) add('High', `“Pure silk” is written but Saree Fabric is ${d.fabric.join(', ') || 'not set'}. Write it only for pure silk.`)
   if (/\bhand ?loom\b/i.test(text)) {

@@ -34,6 +34,15 @@ const TYPES = [
   ['price', /(price|mrp).*(greater|more|less|higher|lower|exceed|above|below)/i],
   ['value', /invalid|not (an? )?(allowed|valid|supported)|allowed values?|incorrect|exceed|at most|max(imum)?\b|too long|too short|characters?/i],
 ]
+
+/** The words a message names: "next(Warning) detected in …" → ["next"]. */
+export const wordsNamed = (message) => [...String(message || '').matchAll(/([\p{L}\p{N}' &-]+?)\s*\((?:warning|error)\)\s*detected/giu)].map((m) => m[1].trim()).filter(Boolean)
+
+/** The words Meesho refused in a result file that are not in Settings → Listing words yet. */
+export function newRefusedWords(reasons, known = []) {
+  const have = new Set(known.map((w) => low(w.word)))
+  return [...new Set(reasons.flatMap((r) => splitReasons(r)).flatMap(wordsNamed).map(low))].filter((w) => w.length <= 60 && !have.has(w))
+}
 export const reasonType = (message) => TYPES.find(([, re]) => re.test(message))?.[0] || 'other'
 
 // Names a marketplace uses in its messages for one or more of the template's columns.
@@ -192,7 +201,7 @@ export function planRow({ template, values, reason, configured = new Map(), word
       if (mine && low(mine) !== low(now[brand.header])) change(brand.header, mine, 'the brand saved for this account')
       else confirm = `${marketplace} has approved the brand for this account now`
     } else if (type === 'words') {
-      const said = [...text.matchAll(/([\p{L}\p{N}' &-]+?)\s*\((?:warning|error)\)\s*detected/giu)].map((m) => m[1].trim())
+      const said = wordsNamed(text)
       // "Aqua(Warning) … You can keep warning keywords except for brands / prohibited listings"
       const warning = said.length > 0 && !/\(error\)\s*detected/i.test(text) && /can keep warning keywords/i.test(text)
       const targets = (fields.length ? fields : columns).filter((c) => isDescriptionHeader(c.header) || c.rowField === 'productName')

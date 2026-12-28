@@ -71,6 +71,11 @@ export const flipkartFeesApi = {
 export const meeshoWordsApi = {
   get: () => api.get('/settings/meesho-words').then((r) => r.data.words),
   save: (words) => api.put('/settings/meesho-words', { words }).then((r) => r.data.words),
+  // Adds to the list as it is now, so words added on another computer stay.
+  add: async (words) => {
+    const now = await meeshoWordsApi.get()
+    return meeshoWordsApi.save([...now.filter((w) => !words.some((x) => x.word.toLowerCase() === w.word.toLowerCase())), ...words])
+  },
 }
 
 export const blockedWordsApi = {
