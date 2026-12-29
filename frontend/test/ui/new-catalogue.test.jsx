@@ -218,6 +218,55 @@ describe('New Catalogue wizard', () => {
     expect(builderApi.batchFileUrl).not.toHaveBeenCalled()
   })
 
+  test('a SKU in a ticked account stops step 4 until it is changed', async () => {
+    setup()
+    const ms = account({ marketplace: 'Meesho', storeName: 'Kanchi Weaves' })
+    builderApi.skuCheck.mockImplementation(async (skus) => skus.filter((s) => s === 'PEACOCK - BLUE 001').map((sku) => ({ sku, accounts: ['Kanchi'], confirm: false, message: `SKU ${sku} already exists in Kanchi.` })))
+    await renderApp('/new-catalogue', { accounts: [ms] })
+    await waitFor(() => expect(continueButton()).toBeEnabled())
+    const design = await toSarees()
+    await fillSaree(design)
+    expect((await within(design).findAllByText(/SKU PEACOCK - BLUE 001 already exists in Kanchi/)).length).toBe(1)
+    expect(continueButton()).toBeDisabled()
+    expect(within(design).queryByRole('button', { name: 'Yes, same saree' })).not.toBeInTheDocument()
+    expect(builderApi.skuCheck).toHaveBeenLastCalledWith(['PEACOCK - BLUE 001'], [ms.id])
+
+    // A new SKU opens the next step.
+    await user().clear(field('SKU', design))
+    await user().type(field('SKU', design), 'PEACOCK - BLUE 009')
+    await waitFor(() => expect(continueButton()).toBeEnabled())
+    await user().click(continueButton())
+    expect(await stepHeading('Review & generate')).toBeInTheDocument()
+  })
+
+  test('a SKU only in another account asks if it is the same saree, and then keeps the SKU', async () => {
+    setup()
+    const ms = account({ marketplace: 'Meesho', storeName: 'Kanchi Weaves' })
+    builderApi.skuCheck.mockImplementation(async (skus) => skus.map((sku) => ({ sku, accounts: ['Luxaro (Flipkart)'], confirm: true, message: `SKU ${sku} already exists in Luxaro (Flipkart).` })))
+    builderApi.generateMulti.mockResolvedValue([{ id: 'nb1', batchCode: 'NC-0010', marketplace: 'Meesho', account: { label: ms.label }, rows: [{}] }])
+    await renderApp('/new-catalogue', { accounts: [ms] })
+    await waitFor(() => expect(continueButton()).toBeEnabled())
+    const design = await toSarees()
+    await fillSaree(design)
+    // Pressed before the check has answered: it is asked again, and the review doesn't open.
+    await user().click(continueButton())
+    const same = await within(design).findByRole('button', { name: 'Yes, same saree' })
+    expect(within(design).getByRole('alert')).toHaveTextContent('SKU PEACOCK - BLUE 001 is already in Luxaro (Flipkart). Is this the same saree?')
+    expect(continueButton()).toBeDisabled()
+    expect(screen.queryByRole('heading', { level: 2, name: 'Review & generate' })).not.toBeInTheDocument()
+
+    await user().click(same)
+    await waitFor(() => expect(continueButton()).toBeEnabled())
+    // Another SKU has to be confirmed again.
+    await user().type(field('SKU', design), '2')
+    await waitFor(() => expect(continueButton()).toBeDisabled())
+    await user().type(field('SKU', design), '{Backspace}')
+    await waitFor(() => expect(continueButton()).toBeEnabled())
+    await user().click(continueButton())
+    await user().click(await screen.findByRole('button', { name: /Generate upload file/ }))
+    expect(builderApi.generateMulti.mock.calls[0][0].sameSaree).toEqual(['PEACOCK - BLUE 001'])
+  })
+
   test('Clear form asks first, then empties every design', async () => {
     setup()
     await renderApp('/new-catalogue', { accounts: [account({ marketplace: 'Meesho' })] })

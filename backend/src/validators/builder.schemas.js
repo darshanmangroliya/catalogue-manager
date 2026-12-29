@@ -38,12 +38,19 @@ export const builderRowSchema = z.object({
   where: z.string().trim().max(80).optional(),
 })
 
+// SKUs that another account already has, confirmed by the seller to be the same saree.
+const sameSareeSchema = z.array(z.string().trim().max(200)).max(500).optional()
+
 export const builderSchema = z.object({
   templateId: objectId,
   accountId: objectId,
   categoryId: objectId,
   rows: z.array(builderRowSchema).min(1, 'Add at least one saree').max(500, 'At most 500 sarees at a time'),
+  sameSaree: sameSareeSchema,
 })
+
+const skusSchema = z.array(z.string().trim().max(200)).max(500, 'At most 500 SKUs at a time')
+export const skuCheckSchema = z.object({ skus: skusSchema, accountIds: z.array(objectId).max(20) })
 
 const accountIdsSchema = z
   .array(objectId)
@@ -58,6 +65,7 @@ export const builderAllSchema = z.object({
   categoryId: objectId,
   accountIds: accountIdsSchema,
   rows: rowsSchema,
+  sameSaree: sameSareeSchema,
 })
 
 // Meesho and Flipkart together: one group per platform, each with its template, accounts and its own rows
@@ -77,6 +85,7 @@ export const builderMultiSchema = z
       .max(2, 'Choose at most one Meesho and one Flipkart template'),
     // Save even though some photo listings' main photos look close to others (warnings).
     acceptWarnings: z.boolean().optional(),
+    sameSaree: sameSareeSchema,
   })
   .refine((b) => new Set(b.groups.map((g) => g.templateId)).size === b.groups.length, { message: 'Choose one template per platform', path: ['groups'] })
   .refine((b) => b.groups.every((g) => g.rows.length === b.groups[0].rows.length), { message: 'Every platform needs the same sarees', path: ['groups'] })

@@ -85,7 +85,7 @@ test('Meesho and Flipkart together make exactly the files the separate flow make
   // Today's flow: Meesho first, then Flipkart, one platform at a time.
   const sepM = await agent.post('/api/catalogue-builder/generate-all').send({ templateId: mt.id, categoryId: cat.id, accountIds: [m1.id, m2.id], rows: meeshoRows() })
   assert.equal(sepM.status, 201, JSON.stringify(sepM.body))
-  const sepF = await agent.post('/api/catalogue-builder/generate-all').send({ templateId: ft.id, categoryId: cat.id, accountIds: [f1.id, f2.id], rows: flipkartRows() })
+  const sepF = await agent.post('/api/catalogue-builder/generate-all').send({ templateId: ft.id, categoryId: cat.id, accountIds: [f1.id, f2.id], rows: flipkartRows(), sameSaree: SKUS })
   assert.equal(sepF.status, 201, JSON.stringify(sepF.body))
   const separate = await filesOf([...sepM.body.batches, ...sepF.body.batches])
   // Deleting them (as if not uploaded) frees the SKUs and photos for the second run.
@@ -159,12 +159,12 @@ test('a problem on either platform blocks everything, and says which platform it
   res = await agent.post('/api/catalogue-builder/check-multi').send({ categoryId: cat.id, groups: [{ templateId: mt.id, accountIds: [m1.id], rows: twice(meeshoRows()) }, { templateId: ft.id, accountIds: [f1.id], rows: twice(flipkartRows()) }] })
   assert.equal(res.body.duplicates.filter((d) => d.kind === 'sku').length, 1)
 
-  // A SKU already imported on a ticked account blocks both platforms.
+  // A SKU already imported on a ticked account blocks both platforms, reported once; confirming doesn't help.
   const AccountCatalogue = (await import('../src/models/AccountCatalogue.js')).default
   await AccountCatalogue.create({ account: f1.id, marketplace: 'Flipkart', sellerSku: SKUS[1], source: 'imported' })
-  res = await agent.post('/api/catalogue-builder/generate-multi').send({ categoryId: cat.id, groups: groups(flipkartRows()) })
+  res = await agent.post('/api/catalogue-builder/generate-multi').send({ categoryId: cat.id, groups: groups(flipkartRows()), sameSaree: SKUS })
   assert.equal(res.status, 409)
-  assert.ok(res.body.duplicates.some((d) => d.row === 1 && d.kind === 'sku'))
+  assert.deepEqual(res.body.duplicates.filter((d) => d.kind === 'sku').map((d) => [d.row, d.confirm]), [[1, false]])
   assert.equal((await agent.get('/api/catalogue-builder/batches')).body.batches.length, 0)
 })
 
@@ -530,7 +530,7 @@ test('a Flipkart account is never filled from another account\'s template', asyn
 
   // Without its own copy, Flipkart Store 2 would get Flipkart Store 1's shared file: stopped, nothing made.
   assert.equal((await agent.delete(`/api/templates/${ft.id}/accounts/${f2.id}/file`)).status, 200)
-  const body = { categoryId: cat.id, groups: [{ templateId: ft.id, accountIds: [f2.id], rows: flipkartRows() }] }
+  const body = { categoryId: cat.id, groups: [{ templateId: ft.id, accountIds: [f2.id], rows: flipkartRows() }], sameSaree: SKUS }
   const blocked = await agent.post('/api/catalogue-builder/generate-multi').send(body)
   assert.equal(blocked.status, 409, JSON.stringify(blocked.body))
   assert.match(blocked.body.accountProblems.find((p) => p.accountId === f2.id).message, /no Flipkart template of its own yet.*downloaded on Flipkart Store 1's Flipkart account \(seller aaaa1111\)/)

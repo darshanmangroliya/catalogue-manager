@@ -26,6 +26,8 @@ export const builderApi = {
   checkAll: (data) => api.post('/catalogue-builder/check-all', data).then((r) => r.data),
   generateAll: (data) => api.post('/catalogue-builder/generate-all', data, { timeout: 180000 }).then((r) => r.data.batches),
   generateMulti: (data) => api.post('/catalogue-builder/generate-multi', data, { timeout: 300000 }).then((r) => r.data.batches),
+  // The SKUs that already exist in any account: [{ sku, accounts, confirm, message }].
+  skuCheck: (skus, accountIds) => api.post('/catalogue-builder/sku-check', { skus, accountIds }).then((r) => r.data.taken),
   zipUrl: (ids) => `/api/catalogue-builder/batches/zip?ids=${ids.join(',')}`,
   generate: (data) => api.post('/catalogue-builder/generate', data, { timeout: 120000 }).then((r) => r.data.batch),
   uploadImages: (files) => {

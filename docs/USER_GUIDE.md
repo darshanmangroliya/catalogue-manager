@@ -399,13 +399,16 @@ A marketplace-wide view, status filters and import history are **Planned**.
 
 ### 6.3 Which accounts are compared
 
-Both places now check SKUs **account by account**. A listing in Meesho 1 never stops the same saree going to Meesho 2.
+**New Catalogue (SKU and main photo: all accounts).** One saree keeps one SKU on every account, on Meesho and Flipkart. Shortly after you type a SKU in step 4, and again when you press Continue, the app looks for it in all your accounts: imported or hand-added listings, and catalogues made on New Catalogue.
 
-**New Catalogue (SKU: ticked accounts; main photo: all accounts).** When you press Save:
+- **New everywhere**: no message. One catalogue can go to all your accounts together.
+- **Already in an account you ticked**: Continue stays off. Untick that account in step 1, or use a new SKU.
+- **Only in accounts you did not tick**: the app names them and asks *Is this the same saree?* Press **Yes, same saree** to continue with the same SKU. If it is a different saree, type a new SKU.
 
-- each SKU is checked only against the accounts you ticked: their imported or hand-added listings and the catalogues made for them on New Catalogue;
+The app knows only the listings it has, so import each account on Existing Listings first (chapter 5). Also:
+
 - each main photo is checked against **all four accounts**. A main photo already used by **another SKU** blocks wherever it is. The same saree (same SKU) may reuse its own photos in an account it is not listed in yet;
-- a saree you made on New Catalogue for Meesho may be made again for Flipkart (or the other way round) with the **same SKU and the same photos**. That is how one saree goes to both platforms under one SKU.
+- a saree you made on New Catalogue for Meesho may be made again for Flipkart (or the other way round) with the **same SKU and the same photos**, once you say it is the same saree. That is how one saree goes to both platforms under one SKU.
 
 A Product with the same SKU never blocks: it is the same saree, and the new listings are linked to it (chapter 4).
 
@@ -416,8 +419,8 @@ Example with SR2001, already live in Meesho 1 and TRENDSPHERE2 (imported):
 | Account | Duplicate Check page | New Catalogue Save (that account ticked) |
 | --- | --- | --- |
 | Meesho 1 | Blocked: already exists | Blocked |
-| Meesho 2 | New: allowed | Allowed, with the same SKU and photos |
-| Luxaro | New: allowed | Allowed, with the same SKU and photos |
+| Meesho 2 | New: allowed | Asks *Is this the same saree?*, then allowed with the same SKU and photos |
+| Luxaro | New: allowed | Asks *Is this the same saree?*, then allowed with the same SKU and photos |
 | TRENDSPHERE2 | Blocked: already exists | Blocked |
 
 Tick Meesho 1 together with Meesho 2, and the whole Save is blocked, because SR2001 is already in Meesho 1. Tick only the accounts where the saree is new.
@@ -432,13 +435,13 @@ Tick Meesho 1 together with Meesho 2, and the whole Save is blocked, because SR2
 6. Read the card for each catalogue: one line per account, *Blocked* with the reason (SKU tag icon or photo icon), or *New*.
 7. If allowed pairs remain, press **Continue to Bulk Upload** to carry them over.
 
-This page only lists catalogues from the older form. For sarees typed on New Catalogue, the check runs automatically when you press Save.
+This page only lists catalogues from the older form. For sarees typed on New Catalogue, the SKU check runs while you type in step 4, and everything is checked again when the file is made.
 
 ### 6.5 Results and what to do next
 
 | Result in the specification | What the app shows | What to do |
 | --- | --- | --- |
-| Exact Duplicate | **Blocked** (Duplicate Check) or a red **⛔** line under the saree (New Catalogue) naming the SKU or photo and the account | Do not list it again in that account. If it is a different saree, give it a new SKU or put another photo first. |
+| Exact Duplicate | **Blocked** (Duplicate Check) or a red **⛔** line under the saree (New Catalogue) naming the SKU or photo and the account. New Catalogue asks *Is this the same saree?* when only other accounts have the SKU | Do not list it again in that account. If it is a different saree, give it a new SKU or put another photo first. |
 | No Duplicate Found | **New** (Duplicate Check) or the file downloads (New Catalogue) | Continue. |
 | Existing Listing Data Not Available | Amber **No listings imported yet** with an **Import** button, and an amber banner instead of the green *No duplicates found* | Press **Import**, import that account's listings, then check again. Do not upload before that. |
 | Possible Duplicate | Not shown | **Planned** |
@@ -490,7 +493,7 @@ Your typing is kept in this browser while you work, so a page refresh does not l
 | Selling price above MRP | *Selling price must not be more than MRP.* |
 | Returns price above selling price (Meesho) | *Wrong/Defective Returns Price must not be more than the selling price.* |
 | Flipkart Express with an SLA that is not 1 or 2 hours | *With Express, Procurement SLA is in hours: use 1 or 2 (hours).* |
-| SKU used twice in the batch, or already in a ticked account (chapter 6) | *SKU SR2001 is used twice in this catalogue.* / *SKU SR2001 already exists in Meesho 1.* |
+| SKU used twice in the batch, or already in a ticked account (chapter 6) | *SKU SR2001 is used twice in this catalogue.* / *SKU SR2001 already exists in Meesho 1. Untick that account in step 1, or use a new SKU.* |
 | Main photo already used (chapter 6) | *The main (first) photo of SKU … is the same as the main photo of SKU … in Luxaro. Put a different photo first.* |
 
 One problem anywhere stops the whole batch for every account, on both platforms. This keeps the accounts in step.
@@ -583,7 +586,7 @@ Sidebar: **Marketplaces → Bulk Upload**. A progress bar shows five steps.
 | Check in the specification | Today |
 | --- | --- |
 | Missing SKU | Available (New Catalogue: required field) |
-| Duplicate SKU | Available (in the batch and against the ticked accounts) |
+| Duplicate SKU | Available (in the batch and against all accounts) |
 | Missing product images | Available when the template marks the image column required |
 | Invalid image format | Partly: uploads accept JPEG, PNG and WEBP only; pasted links must be https |
 | Missing mandatory attributes | Available, with where to fill each one |
@@ -744,8 +747,8 @@ Blue Printed Saree, SKU SR2001, cost ₹500, purchased stock. It is already live
 | Account | Listing exists? | Wanted action | What the app does |
 | --- | --- | --- | --- |
 | Meesho 1 | Yes | Skip | Blocks SR2001 when Meesho 1 is ticked (correct) |
-| Meesho 2 | No | Prepare catalogue | Allows SR2001 with the same photos |
-| Luxaro | No | Prepare catalogue | Allows SR2001 with the same photos |
+| Meesho 2 | No | Prepare catalogue | Asks if it is the same saree, then allows SR2001 with the same photos |
+| Luxaro | No | Prepare catalogue | Asks if it is the same saree, then allows SR2001 with the same photos |
 | TRENDSPHERE2 | Yes | Skip | Blocks SR2001 when TRENDSPHERE2 is ticked (correct) |
 
 Cost and procurement type cannot be recorded yet (**Planned**). Step by step:
@@ -753,7 +756,7 @@ Cost and procurement type cannot be recorded yet (**Planned**). Step by step:
 1. **Existing Listings**: import all four accounts, so SR2001 shows in Meesho 1 and TRENDSPHERE2.
 2. **Duplicate Check** (only if SR2001 is a catalogue from the older form): check it against all four accounts. It shows Blocked in Meesho 1 and TRENDSPHERE2, New in Meesho 2 and Luxaro. This is the account-wise answer.
 3. **New Catalogue**: tick **Meesho 2** and **Luxaro** only (not Meesho 1 or TRENDSPHERE2), then pick the category.
-4. Type the design (name, ₹ prices, description) and the colour (SKU **SR2001**, colours, the same photos). Press **Save & download**.
+4. Type the design (name, ₹ prices, description) and the colour (SKU **SR2001**, colours, the same photos). Press **Yes, same saree** when the app asks, then make the file.
 5. Upload the Meesho 2 file in Meesho 2 and the Luxaro file in Luxaro under the exact file name shown.
 6. SR2001 is on **Products** once, with its listings in Meesho 2 and Luxaro linked to it.
 7. After both marketplaces accept, re-import Meesho 2 and Luxaro on Existing Listings. SR2001 shows as live in all four accounts.
@@ -778,8 +781,8 @@ Registering it on Products first is **Planned**.
 | # | Scenario | What to do today |
 | --- | --- | --- |
 | 1 | A completely new saree | Chapter 10.3. |
-| 2 | A saree that already exists | Save shows ⛔ *SKU … already exists in …*. Do not list it again there. |
-| 3 | Duplicate in one account but not another | The Duplicate Check page shows it per account. New Catalogue blocks it everywhere when an imported listing has the SKU; see 10.1 for the workaround. |
+| 2 | A saree that already exists | Step 4 shows ⛔ *SKU … already exists in …* and doesn't continue. Do not list it again there. |
+| 3 | Duplicate in one account but not another | The Duplicate Check page shows it per account. New Catalogue asks if it is the same saree; see 10.1. |
 | 4 | Importing existing catalogues | Chapter 5.1, one account at a time. |
 | 5 | Paused and blocked listings | Import them like any other. They are stored as live and still block a new copy, which is what you want while they exist. |
 | 6 | 50 sarees in bulk | New Catalogue: one design per design, one colour per colour, then one Save. Split into more Saves if the template's row limit is lower. |
@@ -809,9 +812,9 @@ Registering it on Products first is **Planned**.
 
 **Why can't I add a product on the Products page?** Adding products by hand is Planned. Save new sarees on New Catalogue: each one is added to Products automatically.
 
-**Can the same saree be on Meesho and Flipkart with the same SKU?** Yes. Make it on New Catalogue for each platform with the same SKU and photos.
+**Can the same saree be on Meesho and Flipkart with the same SKU?** Yes. Make it for both together, or later for the other platform: the app then asks if it is the same saree.
 
-**Can the same saree be in both Meesho accounts with the same SKU?** Yes. The SKU check covers only the accounts you tick, so tick the account where it is new. See 10.1.
+**Can the same saree be in both Meesho accounts with the same SKU?** Yes. Tick only the account where it is new, and press **Yes, same saree** when the app asks. See 10.1.
 
 **One saree in a file was refused. Do I have to redo the whole file?** No. Press **Fix** and **Retry** for it, or **Release** it to take it out of the file on its own (chapter 9).
 
@@ -937,7 +940,7 @@ All four open decisions were settled and built. None is open.
 
 | # | Gap | Decision | Where it is described |
 | --- | --- | --- | --- |
-| D1 | New Catalogue blocked a SKU found in **any** account. | The SKU check covers only the ticked accounts. The main photo check still covers all accounts, except the same SKU reusing its own photos. | 6.3, 10.1 |
+| D1 | New Catalogue blocked a SKU found in **any** account. | A SKU in a ticked account is stopped. Since 29 December 2026, a SKU found only in other accounts is stopped too, until you say it is the same saree. The main photo check still covers all accounts, except the same SKU reusing its own photos. | 6.3, 10.1 |
 | D2 | An account with no listings imported could still show *New*. | It shows **No listings imported yet** with an **Import** button, and an amber banner. The upload is not blocked. | 6.5, Rules |
 | D3 | New Catalogue did not create Products. | Each saved saree becomes a Product (one per SKU, linked if it exists), linked to its listings. Adding by hand stays Planned. | 4 |
 | D4 | A made catalogue held all its SKUs; one failed saree could not be taken out alone. | **Release** on Upload History takes one refused saree out of its file, frees its SKU on that account and keeps its Product. | 9 |
@@ -981,12 +984,12 @@ All four open decisions were settled and built. None is open.
 | # | Rule | Today |
 | --- | --- | --- |
 | 1 | Every central product has a unique internal Product ID. | Yes (Product code). |
-| 2 | SKUs are unique under the SKU policy. | Yes: one SKU per saree; the same SKU may be reused only for the same saree on the other platform. |
+| 2 | SKUs are unique under the SKU policy. | Yes: one SKU per saree; the same SKU may be reused only for the same saree in another account. |
 | 3 | One product can have several marketplace listings. | Yes. New Catalogue sarees are Products linked to their listing in each account (D3). |
 | 4 | Every listing belongs to one marketplace and one seller account. | Yes. |
 | 5 | Marketplace listing IDs are stored apart from internal IDs. | Yes (Listing ID and FSN or Product ID fields). |
 | 6 | Existing Listings are kept apart from Products. | Yes. |
-| 7 | Duplicate detection uses the right account context. | Yes. SKUs per account everywhere; New Catalogue checks the ticked accounts, and main photos across all accounts (D1). |
+| 7 | Duplicate detection uses the right account context. | Yes. SKUs per account everywhere; New Catalogue checks SKUs and main photos across all accounts (D1). |
 | 8 | Upload history is preserved. | Made catalogues are kept; full upload history is Planned. |
 | 9 | Product updates never overwrite marketplace-specific data. | Yes: template, account and category values live apart from per-saree values. |
 | 10 | Deleting a product never silently deletes listing history. | Yes: listed products are not deleted; accounts with app-made listings cannot be deleted. |

@@ -34,6 +34,7 @@ import { detailGaps } from '../utils/listingChecks.js'
 import { auditDesign } from '../utils/flipkartAudit.js'
 import { auditMeesho } from '../utils/meeshoAudit.js'
 import { addColour, blankDesign, countSarees, colourText, flattenDesigns, isColourField, isDescriptionField, listingPerPhoto } from '../utils/designs.js'
+import useTakenSkus, { keyOf } from '../utils/useTakenSkus.js'
 import { colourSwatch, sareeColourName, swatchBackground } from '../utils/sareeSwatch.js'
 import { PLATFORMS, designFields, fieldValue, flipkartPrice, formFields, imageSlotsOf, platformRows, setFieldValue, setSameDescription } from '../utils/platforms.js'
 import {
@@ -225,11 +226,19 @@ export default function NewCatalogue() {
     () => (platforms.length ? designIssues(designs, { fields, askName, skuLimit, separatePrice: both, hasFlipkart: hasF }) : []),
     [designs, fields, askName, skuLimit, both, hasF, platforms.length],
   )
+  // A SKU that any account already has, on Meesho or Flipkart, stops this step. When only accounts that aren't
+  // ticked have it, the seller can say it is the same saree: the colour then remembers that SKU (sameSaree).
+  const { takenOf, check: checkSkus } = useTakenSkus(platforms.length ? designs.flatMap((dz) => dz.colours.map((cz) => cz.sku)) : [], chosenNew.map((a) => a.id), batches)
+  const isSameSaree = (cz) => Boolean(cz.sameSaree) && cz.sameSaree === keyOf(cz.sku)
+  const [checkingSkus, setCheckingSkus] = useState(false)
+  const skuIssues = platforms.length
+    ? designs.flatMap((dz, d) => dz.colours.map((cz, c) => ({ d, c, field: 'sku', taken: takenOf(cz.sku), same: isSameSaree(cz) }))).filter((x) => x.taken && !(x.taken.confirm && x.same)).map((x) => ({ ...x, message: x.taken.message }))
+    : []
   const issues = [
     accountIssues(w, activeAccounts),
     typeIssues(w, activeAccounts),
     loaded ? detailIssues(w, { sel, category, used, reusedFiles, batches }) : [{ message: 'Loading templates and categories…' }],
-    formIssues,
+    [...skuIssues, ...formIssues],
     [],
   ]
   // After the files are made the review shows what was made, even though the sarees now start empty again.
@@ -241,8 +250,21 @@ export default function NewCatalogue() {
     if (!issues[i].length && (i < step || i <= w.furthest)) return 'complete'
     return 'upcoming'
   }
-  const goTo = (i) => {
+  const goTo = async (i) => {
     const to = reachableStep(i, issues)
+    if (to > STEP.sarees && step <= STEP.sarees && platforms.length) {
+      // The review opens only when every SKU is new, also for a SKU typed a moment ago.
+      setCheckingSkus(true)
+      try {
+        const confirmed = new Set(designs.flatMap((dz) => dz.colours.filter(isSameSaree).map((cz) => cz.sameSaree)))
+        const taken = (await checkSkus()).filter((x) => !(x.confirm && confirmed.has(keyOf(x.sku))))
+        if (taken.length) return toast(taken.length === 1 ? taken[0].message : `${taken.length} SKUs already exist in your accounts. They are marked in red.`, 'error', 'This SKU already exists')
+      } catch (err) {
+        return toast(apiError(err).message, 'error', 'Could not check the SKUs')
+      } finally {
+        setCheckingSkus(false)
+      }
+    }
     setW((x) => ({ ...x, step: to, furthest: Math.max(x.furthest, to) }))
     setShowErrors(false)
     requestAnimationFrame(() => topRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }))
@@ -409,9 +431,10 @@ export default function NewCatalogue() {
 
   // Problems from the server (after a blocked save) and, once asked, everything the form still needs.
   const allIssues = [
-    ...(result?.duplicates || []).map((x) => ({ row: x.row, dup: true, colour: true, message: x.message })),
+    ...(result?.duplicates || []).filter((x) => !skuIssues.some((s) => s.message === x.message)).map((x) => ({ row: x.row, dup: true, colour: true, message: x.message })),
     ...(result?.problems || []).map((p) => ({ row: p.row, dup: false, colour: colourHeaders.has(p.field), message: p.message })),
   ].map((x) => ({ ...x, at: place[x.row] })).filter((x) => x.at)
+    .concat(skuIssues.map((x) => ({ ...x, dup: true, colour: true, at: { d: x.d, c: x.c } })))
     .concat(showErrors ? formIssues.filter((x) => x.d !== undefined).map((x) => ({ ...x, colour: x.c !== undefined, at: { d: x.d, c: x.c } })) : [])
   const colourIssues = (d, c) => allIssues.filter((x) => x.colour && x.at.d === d && x.at.c === c)
   // A missing price is the same problem for every colour: show it once, on the design.
@@ -478,6 +501,7 @@ export default function NewCatalogue() {
             rows: platformRows(designs, m, used[m], { separatePrice: both }),
           })),
           ...(acceptWarnings ? { acceptWarnings: true } : {}),
+          sameSaree: designs.flatMap((dz) => dz.colours.filter(isSameSaree).map((cz) => cz.sku.trim())),
         })
         made.push(...out)
         toast(`${out.length} file${out.length === 1 ? '' : 's'} ready: ${out.map((b) => `${b.account.label} (${b.rows.length})`).join(', ')}. Downloading…`, 'success', 'All clear')
@@ -929,6 +953,7 @@ export default function NewCatalogue() {
           <div className="space-y-3">
             {dz.colours.map((cz, c) => {
               const cIssues = colourIssues(d, c)
+              const listed = cIssues.filter((x) => !x.taken?.confirm) // "Is this the same saree?" has its own box
               return (
                 <div key={cz.key} className={`relative overflow-hidden rounded-md border py-3 pr-3 pl-7 ${cIssues.length ? 'border-red-300 bg-red-50/40' : 'border-slate-200 bg-slate-50/60'}`}>
                   <Swatch extra={cz.extra} n={c + 1} className="absolute inset-y-0 left-0 w-4 items-start rounded-none pt-2 text-[11px]" />
@@ -1001,9 +1026,20 @@ export default function NewCatalogue() {
                     </p>
                   ))}
                   {c > 0 && cz.text && <ColourOwnText colour={cz} onChange={(text) => setColour(d, c, { text })} />}
-                  {cIssues.length > 0 && (
+                  {takenOf(cz.sku)?.confirm && (isSameSaree(cz) ? (
+                    <p className="mt-3 flex flex-wrap items-center gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+                      <CheckCircle2 className="h-4 w-4 shrink-0" /> Same saree as in {takenOf(cz.sku).accounts.join(', ')}, so it keeps this SKU.
+                      <button type="button" className="font-semibold text-indigo-700 underline" onClick={() => setColour(d, c, { sameSaree: '' })}>Undo</button>
+                    </p>
+                  ) : (
+                    <div role="alert" className="mt-3 flex flex-wrap items-center gap-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">
+                      <p className="min-w-0 flex-1"><b>SKU {cz.sku.trim()} is already in {takenOf(cz.sku).accounts.join(', ')}.</b> Is this the same saree? If not, type a new SKU.</p>
+                      <button type="button" className="btn-secondary px-3 py-1.5" onClick={() => setColour(d, c, { sameSaree: keyOf(cz.sku) })}>Yes, same saree</button>
+                    </div>
+                  ))}
+                  {listed.length > 0 && (
                     <ul className="mt-3 space-y-1 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
-                      {cIssues.map((x, k) => <li key={k}>{x.dup ? '⛔ ' : '• '}{x.message}</li>)}
+                      {listed.map((x, k) => <li key={k}>{x.dup ? '⛔ ' : '• '}{x.message}</li>)}
                     </ul>
                   )}
                 </div>
@@ -1040,7 +1076,7 @@ export default function NewCatalogue() {
           <div>
             <p className="font-semibold">Nothing was made for any account{both ? ', on Meesho or Flipkart' : ''}.</p>
             {result.accountProblems?.map((p) => <p key={p.accountId} className="mb-1">{p.message}</p>)}
-            <p>{result.duplicates.length ? `${result.duplicates.length} SKU or main photo clash${result.duplicates.length === 1 ? '' : 'es'} found in the ticked accounts. ` : ''}Fix the parts marked in red{step !== STEP.sarees ? ' in step 4' : ' below'} and press {finalLabel} again.</p>
+            <p>{result.duplicates.length ? `${result.duplicates.length} SKU or main photo clash${result.duplicates.length === 1 ? '' : 'es'} found in your accounts. ` : ''}Fix the parts marked in red{step !== STEP.sarees ? ' in step 4' : ' below'} and press {finalLabel} again.</p>
             {step !== STEP.sarees && <button type="button" className="btn-secondary mt-2 px-3 py-1.5" onClick={() => goTo(STEP.sarees)}>Go to step 4, Sarees & photos</button>}
           </div>
         </div>
@@ -1253,7 +1289,7 @@ export default function NewCatalogue() {
 
   const screens = [renderAccounts, renderType, renderDetails, renderSarees, renderReview]
   const isLast = step === STEP.review
-  const nextDisabled = isLast ? !canFinish || saving : stepIssues.length > 0
+  const nextDisabled = isLast ? !canFinish || saving : stepIssues.length > 0 || checkingSkus
 
   return (
     <div className="pb-32" ref={topRef}>
@@ -1308,7 +1344,7 @@ export default function NewCatalogue() {
           ) : (
             <button type="button" className="btn-primary" onClick={() => goTo(step + 1)} disabled={nextDisabled}
               title={nextDisabled ? stepIssues[0]?.message : undefined}>
-              Continue <ArrowRight className="h-4 w-4" />
+              {checkingSkus ? <><Spinner className="h-4 w-4 text-white" /> Checking SKUs…</> : <>Continue <ArrowRight className="h-4 w-4" /></>}
             </button>
           )}
         </div>

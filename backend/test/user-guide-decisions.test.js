@@ -1,5 +1,5 @@
 // The four decisions from the user guide's gap list (chapter 13):
-//   D1 the New Catalogue SKU check covers only the ticked accounts (catalogue-builder.test.js covers the check itself),
+//   D1 a SKU in a ticked account blocks; one only in other accounts must be confirmed as the same saree (catalogue-builder.test.js covers the check itself),
 //   D2 an account with no listings imported shows "No listings imported yet" (duplicates.test.js),
 //   D3 every saree saved on New Catalogue becomes a Product, one per SKU, linked to its listings,
 //   D4 one failed or refused saree can be released from a made catalogue on its own.
@@ -82,8 +82,8 @@ test('D3: a SKU that already has a Product is linked to it, never copied', async
   assert.equal((await agent.post('/api/catalogue-builder/generate').send(body)).status, 201)
   const first = await Product.findOne({ sku: saree(1).sku })
 
-  // The same saree saved later for another account (allowed: the SKU check covers only the ticked account).
-  const second = await agent.post('/api/catalogue-builder/generate').send({ ...body, accountId: a2.id })
+  // The same saree saved later for another account (allowed once confirmed as the same saree).
+  const second = await agent.post('/api/catalogue-builder/generate').send({ ...body, accountId: a2.id, sameSaree: [saree(1).sku] })
   assert.equal(second.status, 201, JSON.stringify(second.body))
   assert.deepEqual(second.body.products, { created: 0, linked: 1 })
   assert.equal(await Product.countDocuments(), 1)
