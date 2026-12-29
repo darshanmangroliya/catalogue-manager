@@ -30,6 +30,7 @@ import { SelectCard, StepChecklist, StepHeading, StepSection, TypeTag } from '..
 import ColourOwnText from '../aiListing/ColourOwnText.jsx'
 import WriteWithAi from '../aiListing/WriteWithAi.jsx'
 import BestSellerStyle from '../components/BestSellerStyle.jsx'
+import FinalText from '../components/FinalText.jsx'
 import { normaliseFees } from '../utils/flipkartFees.js'
 import { detailGaps } from '../utils/listingChecks.js'
 import { auditDesign } from '../utils/flipkartAudit.js'
@@ -827,7 +828,16 @@ export default function NewCatalogue() {
           </div>
         </header>
 
-        <DesignPart title="Write with AI" hint="Optional: writes the name and description from the photos">
+        {(askName || descriptionField) && (
+          <DesignPart title="Best seller style" hint="Start here: a title in the order of a listing that sells well, and a matching description">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <button type="button" className="btn-primary" onClick={() => setStyling(dz.key)}><TrendingUp className="h-4 w-4" /> Write in best seller style</button>
+              <p className="min-w-0 flex-1 text-sm text-slate-500">Free, without AI. It uses the category's details and the colours you picked, so fill {many ? "every colour's" : 'the'} Color and Blouse Color first. You check the text before it fills this design.</p>
+            </div>
+          </DesignPart>
+        )}
+
+        <DesignPart title="Write with AI" hint="Extra: for search keywords, or fresh ideas from the photos">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             {dz.colours[0].images.length > 0
               ? <button type="button" className="btn-secondary text-indigo-700" onClick={() => setWriting(dz.key)}><Sparkles className="h-4 w-4" /> Write with AI</button>
@@ -836,15 +846,6 @@ export default function NewCatalogue() {
             <p className="min-w-0 flex-1 text-sm text-slate-500">{dz.colours[0].images.length > 0 ? `Uses ${many ? "colour 1's" : 'this saree\'s'} photos and a short description you type. You check the text before it fills this design.` : `The AI looks at the photos${many ? ' of colour 1' : ''}. They show under ${many ? 'Colours' : 'Colour'} below.`}</p>
           </div>
         </DesignPart>
-
-        {(askName || descriptionField) && (
-          <DesignPart title="Best seller style" hint="Optional: a title in the order of a listing that sells well, and a matching description">
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-              <button type="button" className="btn-secondary" onClick={() => setStyling(dz.key)}><TrendingUp className="h-4 w-4" /> Write in best seller style</button>
-              <p className="min-w-0 flex-1 text-sm text-slate-500">Free, without AI. It uses the category's details and the colours you picked, so fill {many ? "every colour's" : 'the'} Color and Blouse Color first. You check the text before it fills this design.</p>
-            </div>
-          </DesignPart>
-        )}
 
         <DesignPart title="Details" hint={both ? 'Same on Meesho and Flipkart, for every colour' : 'Same for every colour'}>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -1025,6 +1026,7 @@ export default function NewCatalogue() {
             <Palette className="h-4 w-4" /> Add another colour of this design
           </button>
         </DesignPart>
+        <div className="border-t border-slate-100 p-4 sm:p-5"><FinalText design={dz} used={used} category={category} /></div>
       </article>
     )
   }
@@ -1143,6 +1145,7 @@ export default function NewCatalogue() {
           )}
           {serverBanners}
           {hasM && <MeeshoWordSwaps designs={designs} />}
+          {platforms.length > 0 && designs.map((dz, d) => <FinalText key={dz.key} design={dz} used={used} category={category} label={designs.length > 1 ? `Design ${d + 1}` : ''} onEdit={() => goTo(STEP.sarees)} />)}
 
           <div className="grid gap-4 lg:grid-cols-2">
             {w.platforms.map((m) => {

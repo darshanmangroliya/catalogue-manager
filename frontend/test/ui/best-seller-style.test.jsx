@@ -51,6 +51,11 @@ describe('Best seller style', () => {
     await waitFor(() => expect(savedDesign().productName).toBe('Lotus Soft Silk Saree with Zari Woven Design'))
     expect(savedDesign().extra['Product Description']).toMatch(/lotus zari woven design/)
 
+    // The final text shows what the file gets, whoever wrote it.
+    const final = screen.getByRole('region', { name: 'Final text for the file' })
+    expect(within(final).getByText('Lotus Soft Silk Saree with Zari Woven Design')).toBeInTheDocument()
+    expect(within(final).getByText(/lotus zari woven design/)).toBeInTheDocument()
+
     // Opens again as it was left, and asks before it replaces text.
     await user().click(screen.getByRole('button', { name: 'Write in best seller style' }))
     expect(await screen.findByLabelText('Main design')).toHaveValue('Lotus')

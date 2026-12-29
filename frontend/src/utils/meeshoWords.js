@@ -1,6 +1,8 @@
 // Words Meesho's QC refuses (Settings → Listing words): what its file will say instead, shown before the file is made.
 // The backend does the real replacing, with the same rule (replaceWords in catalogueBuilder.service.js).
-import { flattenDesigns, isDescriptionField } from './designs.js'
+import { colourText, flattenDesigns, isDescriptionField } from './designs.js'
+import { valueReader } from './flipkartAudit.js'
+import { sareeColourName } from './sareeSwatch.js'
 
 const str = (v) => String(v ?? '').trim()
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -33,4 +35,48 @@ export function brandsNamed(text, brands = []) {
   }
   const re = BRAND_CHECKS.get(brands)
   return re ? [...new Set([...str(text).matchAll(re)].map((m) => m[1].toLowerCase()))] : []
+}
+
+const sameCase = (found, to) => (found === found.toUpperCase() && found !== found.toLowerCase() ? to.toUpperCase() : /^\p{Lu}/u.test(found) ? to.charAt(0).toUpperCase() + to.slice(1) : to)
+
+/** The text as Meesho's file gets it: every refused word replaced (the backend's replaceWords). */
+export function replaceWords(text, words = []) {
+  const map = new Map(words.filter((w) => str(w?.word)).map((w) => [str(w.word).toLowerCase(), str(w.instead)]))
+  if (!text || !map.size) return text
+  const re = wholeWord([...map.keys()].sort((a, b) => b.length - a.length).map(escapeRe).join('|'))
+  const once = (t) => {
+    const out = t.replace(re, (found) => sameCase(found, map.get(found.toLowerCase())))
+    return out !== t && [...map.values()].includes('') ? out.replace(/ {2,}/g, ' ').replace(/ +([.,;!?])/g, '$1').trim() : out
+  }
+  const first = once(String(text))
+  let now = first
+  for (let i = 0; i < 5; i++) {
+    const next = once(now)
+    if (next === now) return now
+    now = next
+  }
+  return first
+}
+
+/**
+ * The title and description every colour gets in the files, whoever wrote them:
+ * [{ colour, texts: [{ marketplaces, title, description }] }]. Flipkart writes its own title (null).
+ */
+export function finalTexts({ design, used, category, words }) {
+  return design.colours.map((colour, i) => {
+    const { productName, extra } = colourText(design, i)
+    const texts = []
+    for (const m of ['Meesho', 'Flipkart']) {
+      const template = used[m]
+      if (!template) continue
+      const column = template.columns.find((c) => isDescriptionField(c.header) && !c.hidden)
+      const fix = (t) => (m === 'Meesho' ? replaceWords(str(t), words) : str(t))
+      const description = column ? fix(valueReader({ template, category, design: { extra }, colour, platform: m })(column.header)) : null
+      const title = template.columns.some((c) => c.rowField === 'productName') ? fix(productName) : null
+      const same = texts.find((t) => title === null && t.description === description)
+      if (same) same.marketplaces.push(m)
+      else texts.push({ marketplaces: [m], title, description })
+    }
+    return { colour: sareeColourName(colour.extra), texts }
+  })
 }
