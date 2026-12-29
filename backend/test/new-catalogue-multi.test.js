@@ -264,6 +264,15 @@ test('Meesho refuses "navy" (a brand name): its file gets "dark blue" instead, F
   assert.equal(replaceWords('Kolam design, kolamwork', saved.body.words), 'Rangoli design, kolamwork')
 })
 
+test('titles of listings that sell well are kept for Best seller style', async () => {
+  const url = '/api/settings/best-seller-titles'
+  assert.deepEqual((await agent.get(url)).body.titles, [])
+  const saved = await agent.put(url).send({ titles: [' Soft Silk Saree with Zari Border ', 'Soft Silk Saree with Zari Border'] })
+  assert.deepEqual(saved.body.titles, ['Soft Silk Saree with Zari Border'])
+  assert.deepEqual((await agent.get(url)).body.titles, saved.body.titles)
+  assert.equal((await agent.put(url).send({ titles: [''] })).status, 400)
+})
+
 test('a word added to the defaults later ("care") joins a list saved before, once', async () => {
   const { default: AppSetting } = await import('../src/models/AppSetting.js')
   // A list saved by an older version of the app (no record of later words).

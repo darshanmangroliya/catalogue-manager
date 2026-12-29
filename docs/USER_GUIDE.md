@@ -71,6 +71,13 @@ A new user should set up once (about an hour), then use New Catalogue for every 
 4. Upload the downloaded file in the Meesho Supplier Panel or Flipkart Seller Hub.
 5. Later, re-import that account's listings on **Existing Listings** so the new listings show as live.
 
+**Optional: write in best seller style.** In step 4 of New Catalogue, pick the **Color** and **Blouse Color** of every colour, then press **Write in best seller style**. It is free and uses no AI.
+1. Pick a listing that sells well: *NEW MORLO 006*, *New Morlo 001*, or paste another title and press **Add title** (kept for all your computers). Only the order of its parts is used, not its words.
+2. Check the saree's details. They come from the form and the saree category. Empty a box if this saree doesn't have it. **Body colour** is for sarees whose **Color** is the border colour: type *Cream* and the title says *(Cream & Green)*.
+3. Read the title, the description and the title of each colour, edit them if needed, and press **Approve and insert**. It asks first if the form already has text. Words Meesho refuses are shown there and replaced in the Meesho file, as before.
+
+A regional weave such as Kanjivaram is written as *Kanjivaram-style* unless the fabric is pure silk; change the box if it is the real weave. A good title helps buyers find a saree, but photos, price and reviews matter too.
+
 **Optional: let AI write the text.** In step 4 of New Catalogue, add the photos and press **Write with AI**. It turns the photos, and a short description you type (fabric, border and so on), into a name, description and keywords, with different search words for each colour and simple Hindi and regional words. You can write without any AI, with a small AI on your own computer, or with a free Gemini key. At the free limit, the same step can be done without AI or with any other AI by copy and paste. Check and edit them, then **Approve and insert** fills only the text. SKU, prices and all other details stay yours to type. Setup and use: [AI_LISTING.md](AI_LISTING.md).
 
 ### How the pages connect

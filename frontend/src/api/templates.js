@@ -82,3 +82,9 @@ export const blockedWordsApi = {
   get: () => api.get('/settings/blocked-words').then((r) => r.data.words),
   save: (words) => api.put('/settings/blocked-words', { words }).then((r) => r.data.words),
 }
+
+// Titles of listings that sell well, for "Best seller style" on New Catalogue.
+export const bestSellerTitlesApi = {
+  get: () => api.get('/settings/best-seller-titles').then((r) => r.data.titles),
+  save: (titles) => api.put('/settings/best-seller-titles', { titles }).then((r) => r.data.titles),
+}

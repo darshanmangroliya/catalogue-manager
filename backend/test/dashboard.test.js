@@ -129,7 +129,7 @@ test('every data route needs a sign-in', async () => {
   const routes = [
     '/api/accounts', '/api/products', '/api/catalogues', '/api/listings', '/api/listings/summary',
     '/api/saree-categories', '/api/templates', '/api/catalogue-builder/batches', '/api/catalogue-builder/uploads',
-    '/api/settings/photo-hosting', '/api/settings/flipkart-fees', '/api/settings/meesho-words', '/api/duplicates/checks/0123456789abcdef01234567',
+    '/api/settings/photo-hosting', '/api/settings/flipkart-fees', '/api/settings/meesho-words', '/api/settings/best-seller-titles', '/api/duplicates/checks/0123456789abcdef01234567',
   ]
   for (const url of routes) {
     const res = await anonymous.get(url)

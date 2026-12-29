@@ -8,7 +8,8 @@ import * as builder from '../controllers/catalogueBuilder.controller.js'
 import * as photoHosting from '../controllers/photoHosting.controller.js'
 import * as flipkartFees from '../controllers/flipkartFees.controller.js'
 import * as meeshoWords from '../controllers/meeshoWords.controller.js'
-import { builderSchema, builderAllSchema, builderMultiSchema, cloudinarySchema, flipkartFeesSchema, meeshoWordsSchema, blockedWordsSchema, fixRowSchema } from '../validators/builder.schemas.js'
+import * as bestSellerTitles from '../controllers/bestSellerTitles.controller.js'
+import { builderSchema, builderAllSchema, builderMultiSchema, cloudinarySchema, flipkartFeesSchema, meeshoWordsSchema, blockedWordsSchema, bestSellerTitlesSchema, fixRowSchema } from '../validators/builder.schemas.js'
 
 export const builderRouter = Router()
 builderRouter.use(requireAuth)
@@ -46,3 +47,5 @@ settingsRouter.get('/meesho-words', meeshoWords.get)
 settingsRouter.put('/meesho-words', validate({ body: meeshoWordsSchema }), meeshoWords.save)
 settingsRouter.get('/blocked-words', meeshoWords.getBlocked)
 settingsRouter.put('/blocked-words', validate({ body: blockedWordsSchema }), meeshoWords.saveBlocked)
+settingsRouter.get('/best-seller-titles', bestSellerTitles.get)
+settingsRouter.put('/best-seller-titles', validate({ body: bestSellerTitlesSchema }), bestSellerTitles.save)

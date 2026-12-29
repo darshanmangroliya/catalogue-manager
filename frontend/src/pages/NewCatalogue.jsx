@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, ChevronLeft, Copy, Download, Eraser, FilePlus2, FolderOpen,
-  ImagePlus, Link2, Palette, Plus, RotateCcw, Save, ShoppingBag, Sparkles, Store, Trash2, X,
+  ImagePlus, Link2, Palette, Plus, RotateCcw, Save, ShoppingBag, Sparkles, Store, Trash2, TrendingUp, X,
 } from 'lucide-react'
 import PageHeader from '../components/ui/PageHeader.jsx'
 import ConfirmDialog from '../components/ui/ConfirmDialog.jsx'
@@ -29,6 +29,7 @@ import { Choice, DesignPart, FreshTemplateBox, PlatformField, Swatch } from '../
 import { SelectCard, StepChecklist, StepHeading, StepSection, TypeTag } from '../components/wizard/parts.jsx'
 import ColourOwnText from '../aiListing/ColourOwnText.jsx'
 import WriteWithAi from '../aiListing/WriteWithAi.jsx'
+import BestSellerStyle from '../components/BestSellerStyle.jsx'
 import { normaliseFees } from '../utils/flipkartFees.js'
 import { detailGaps } from '../utils/listingChecks.js'
 import { auditDesign } from '../utils/flipkartAudit.js'
@@ -84,6 +85,7 @@ export default function NewCatalogue() {
   const [clearing, setClearing] = useState(false)
   const [restarting, setRestarting] = useState(false)
   const [showErrors, setShowErrors] = useState(false) // mark every missing field in step 4, after "Show what's missing"
+  const [styling, setStyling] = useState(null) // key of the design open in Best seller style
   const [writing, setWriting] = useState(null) // key of the design open in Write with AI
   // Flipkart rate card for the bank settlement estimate (starting values until the seller saves theirs).
   const [fees, setFees] = useState(() => normaliseFees(null))
@@ -835,6 +837,15 @@ export default function NewCatalogue() {
           </div>
         </DesignPart>
 
+        {(askName || descriptionField) && (
+          <DesignPart title="Best seller style" hint="Optional: a title in the order of a listing that sells well, and a matching description">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <button type="button" className="btn-secondary" onClick={() => setStyling(dz.key)}><TrendingUp className="h-4 w-4" /> Write in best seller style</button>
+              <p className="min-w-0 flex-1 text-sm text-slate-500">Free, without AI. It uses the category's details and the colours you picked, so fill {many ? "every colour's" : 'the'} Color and Blouse Color first. You check the text before it fills this design.</p>
+            </div>
+          </DesignPart>
+        )}
+
         <DesignPart title="Details" hint={both ? 'Same on Meesho and Flipkart, for every colour' : 'Same for every colour'}>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {askName && <div className="sm:col-span-2 lg:col-span-4"><label className="label">Product name <span className="text-red-500">*</span> {hasF && hasM && <span className="font-normal text-slate-400">(Meesho uses it; Flipkart writes its own title)</span>}</label><input className="input" value={dz.productName} onChange={(e) => setDesign(d, { productName: e.target.value })} placeholder="e.g. Royal Peacock Motif & Floral Border Saree" />
@@ -1048,6 +1059,7 @@ export default function NewCatalogue() {
     </>
   )
 
+  const stylingDesign = step === STEP.sarees && platforms.length > 0 ? designs.find((x) => x.key === styling) : null
   const writingDesign = step === STEP.sarees && platforms.length > 0 ? designs.find((x) => x.key === writing) : null
 
   const renderSarees = () => (
@@ -1314,6 +1326,10 @@ export default function NewCatalogue() {
         </div>
       </div>
 
+      {stylingDesign && (
+        <BestSellerStyle key={stylingDesign.key} design={stylingDesign} label={`Design ${designs.indexOf(stylingDesign) + 1}`} used={used} category={category} withName={askName} descriptionField={descriptionField}
+          onClose={() => setStyling(null)} onUse={(patch) => { patchDesign(stylingDesign.key, patch); setStyling(null); toast('Text added to the design. Read it through, then see the Listing check.') }} />
+      )}
       {writingDesign && (
         <WriteWithAi key={writingDesign.key} design={writingDesign} label={`Design ${designs.indexOf(writingDesign) + 1}`} platforms={platforms} used={used} category={category}
           accountIds={Object.fromEntries(platforms.map((m) => [m, newBy[m].map((a) => a.id)]))}

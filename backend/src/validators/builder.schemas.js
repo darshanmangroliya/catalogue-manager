@@ -118,6 +118,11 @@ export const meeshoWordsSchema = z.object({
     .max(200, 'At most 200 words'),
 })
 
+// Titles of listings that sell well, added by the seller for "Best seller style" on New Catalogue.
+export const bestSellerTitlesSchema = z.object({
+  titles: z.array(z.string().trim().min(1, 'Paste the title').max(300, 'Keep it under 300 characters')).max(20, 'At most 20 titles'),
+})
+
 // Words never allowed in a listing's name or description (copies, fakes, other brands).
 export const blockedWordsSchema = z.object({
   words: z.array(z.string().trim().min(1, 'Enter the word').max(60, 'Keep it under 60 characters')).max(500, 'At most 500 words'),
