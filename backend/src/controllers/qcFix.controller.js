@@ -12,7 +12,8 @@ import { ownerOf, wrongAccountProblem } from '../services/flipkartTemplateOwner.
 import { readFailedFile, withoutSarees } from '../services/qcFile.service.js'
 import { asRowTemplate, newRefusedWords, planRow, problemsWith, splitReasons, toRow } from '../services/qcPlan.service.js'
 import { effectiveTemplate, eventsOf, mainPhotoClash, marketplaceFileName, qcSummary, safeName, sareeCount, saveQcSummary, serializeBatch } from './catalogueBuilder.controller.js'
-import { loadBlockedWords, loadMeeshoWords } from './meeshoWords.controller.js'
+import { loadMeeshoWords } from './meeshoWords.controller.js'
+import { rulesFor } from '../services/wordRules.service.js'
 
 // Failed QC: any result file from Seller Hub or the Supplier Panel, for any account, whether or not this app made
 // it. analyse says why each saree was refused and what can be done; fix writes the corrected sarees into that same
@@ -86,7 +87,8 @@ async function prepare(req) {
 
   const category = batches[0] ? await SareeCategory.findById(batches[0].category) : null
   const preset = category?.presets.find((p) => String(p.template) === String(template._id))
-  const words = { meesho: file.marketplace === 'Meesho' ? await loadMeeshoWords() : [], blocked: await loadBlockedWords() }
+  const meesho = file.marketplace === 'Meesho' ? await loadMeeshoWords() : []
+  const words = { meesho, rules: await rulesFor({ marketplace: file.marketplace, category: category?.name, meeshoWords: meesho }) }
   const configured = valuesFor(effective, { accountValues: fromMap(account.listingDefaults), categoryValues: fromMap(preset?.values) }, { extra: {} })
   return { file, fileName, ...found, batches, batchOf, template, own, effective, templateFileName, category, words, configured, templateProblem: await templateProblem({ file, fileName, account, own, templateFileName }) }
 }
@@ -239,7 +241,7 @@ export async function fix(req, res) {
     rows = rows.map((r) => (r.group && inFile(r.group) > 1 && !ctx.file.rows.some((x) => groupOf(x.values) === r.group && x.result === 'live') && rows.filter((x) => x.group === r.group).length === 1 ? { ...r, group: '' } : r))
     const source = ctx.own ? await AccountTemplateFile.findById(ctx.own._id).select('+file') : await PlatformTemplate.findById(ctx.template._id).select('+file')
     try {
-      file = await buildFile(asRowTemplate(ctx.effective), await withoutSarees(source.file, ctx.effective), { meeshoWords: ctx.words.meesho }, rows)
+      file = await buildFile(asRowTemplate(ctx.effective), await withoutSarees(source.file, ctx.effective), { meeshoWords: ctx.words.meesho, wordRules: ctx.words.rules }, rows)
     } catch (err) {
       throw ApiError.badRequest(err.message)
     }

@@ -9,6 +9,7 @@ catalogue-manager/
 │   ├── WINDOWS_SETUP.md    Install and run on Windows
 │   ├── UI_GUIDE.md         The one look every screen uses (Untitled UI)
 │   └── ARCHITECTURE.md     This file
+├── shared/                 Plain code used by both the website and the API: the blocked words check (docs/BLOCKED_WORDS.md)
 ├── mockup/                 Phase 1 clickable prototype (kept for reference, not used by the app)
 ├── backend/                Express + Mongoose API
 │   ├── .env.example        Settings template (real .env is created by `npm run setup`, never committed)

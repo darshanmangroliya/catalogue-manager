@@ -24,6 +24,8 @@ export const templatesApi = {
 export const builderApi = {
   check: (data) => api.post('/catalogue-builder/check', data).then((r) => r.data),
   checkAll: (data) => api.post('/catalogue-builder/check-all', data).then((r) => r.data),
+  // The blocked words of every file these sarees would make: [{ marketplace, critical, warnings, issues }].
+  checkWords: (data) => api.post('/catalogue-builder/check-words', data, { timeout: 60000 }).then((r) => r.data.wordReports),
   generateAll: (data) => api.post('/catalogue-builder/generate-all', data, { timeout: 180000 }).then((r) => r.data.batches),
   generateMulti: (data) => api.post('/catalogue-builder/generate-multi', data, { timeout: 300000 }).then((r) => r.data.batches),
   zipUrl: (ids) => `/api/catalogue-builder/batches/zip?ids=${ids.join(',')}`,
@@ -76,9 +78,4 @@ export const meeshoWordsApi = {
     const now = await meeshoWordsApi.get()
     return meeshoWordsApi.save([...now.filter((w) => !words.some((x) => x.word.toLowerCase() === w.word.toLowerCase())), ...words])
   },
-}
-
-export const blockedWordsApi = {
-  get: () => api.get('/settings/blocked-words').then((r) => r.data.words),
-  save: (words) => api.put('/settings/blocked-words', { words }).then((r) => r.data.words),
 }

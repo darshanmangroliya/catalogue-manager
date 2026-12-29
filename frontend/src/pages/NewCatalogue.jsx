@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, ChevronLeft, Copy, Download, Eraser, FilePlus2, FolderOpen,
@@ -18,6 +18,9 @@ import { sareeCategoriesApi } from '../api/sareeCategories.js'
 import { FeeSettingsModal, SettlementPanel } from '../components/FlipkartSettlement.jsx'
 import FlipkartListingCheck from '../components/FlipkartListingCheck.jsx'
 import MeeshoWordSwaps from '../components/MeeshoWordSwaps.jsx'
+import ComplianceReport from '../components/words/ComplianceReport.jsx'
+import LiveWordCheck from '../components/words/LiveWordCheck.jsx'
+import useWordRules from '../components/words/useWordRules.js'
 import MeeshoListingCheck from '../components/MeeshoListingCheck.jsx'
 import LiveListingAudit from '../components/LiveListingAudit.jsx'
 import CatalogueStepper from '../components/wizard/CatalogueStepper.jsx'
@@ -36,6 +39,7 @@ import { auditMeesho } from '../utils/meeshoAudit.js'
 import { addColour, blankDesign, countSarees, colourText, flattenDesigns, isColourField, isDescriptionField, listingPerPhoto } from '../utils/designs.js'
 import { colourSwatch, sareeColourName, swatchBackground } from '../utils/sareeSwatch.js'
 import { PLATFORMS, designFields, fieldValue, flipkartPrice, formFields, imageSlotsOf, platformRows, setFieldValue, setSameDescription } from '../utils/platforms.js'
+import { liveIssues } from '../utils/wordCheck.js'
 import {
   STEP, STEPS, TYPE_LABEL, accountIssues, blankWizard, designIssues, detailIssues, draftNameFor, hasWork, reachableStep, sareeCountText,
   savedState, selectionOf, typeIssues, wizardFromSaved, workOf,
@@ -206,6 +210,11 @@ export default function NewCatalogue() {
   const colourFields = [...fields.shared.filter((f) => f.colour), ...PLATFORMS.flatMap((m) => fields.only[m].filter((f) => f.colour))]
   const allDesignFields = [...sharedDesignFields, ...PLATFORMS.flatMap((m) => onlyDesignFields[m])]
   const descriptionField = allDesignFields.find((f) => isDescriptionField(f.column.header))
+  // Blocked words, checked while typing with the list from Settings (the backend checks every file again).
+  const { rules: wordRules, offline: wordRulesOffline } = useWordRules(category?.name)
+  const checkedDesigns = useDeferredValue(designs)
+  const wordIssues = useMemo(() => liveIssues(checkedDesigns, { used, category, rules: wordRules }), [checkedDesigns, used.Meesho, used.Flipkart, category, wordRules])
+  const descriptionHeaders = descriptionField ? descriptionField.links.map((l) => l.column.header) : []
   // Fields whose problems belong to one colour rather than the whole design.
   const colourHeaders = new Set(['sku', 'images', ...usedTemplates.flatMap((t) => t.columns.filter((c) => c.rowField === 'sku' || c.rowField?.startsWith('image') || (c.source === 'row' && isColourField(c.header))).map((c) => c.header))])
   // Flipkart writes its own product title, so its template has no product name column.
@@ -461,6 +470,14 @@ export default function NewCatalogue() {
   const allValid = issues.every((x) => !x.length)
   const canFinish = allValid && (platforms.length > 0 || existingToMake.length > 0)
 
+  const newRequest = () => ({
+    categoryId: w.categoryId,
+    groups: platforms.map((m) => ({
+      templateId: used[m].id,
+      accountIds: newBy[m].map((a) => a.id),
+      rows: platformRows(designs, m, used[m], { separatePrice: both }),
+    })),
+  })
   const finish = async ({ acceptWarnings = false } = {}) => {
     if (!canFinish) return
     setSaving(true)
@@ -471,12 +488,7 @@ export default function NewCatalogue() {
       if (platforms.length) {
         // One group per New marketplace: its template, its chosen accounts, and the sarees as that marketplace's rows.
         const out = await builderApi.generateMulti({
-          categoryId: w.categoryId,
-          groups: platforms.map((m) => ({
-            templateId: used[m].id,
-            accountIds: newBy[m].map((a) => a.id),
-            rows: platformRows(designs, m, used[m], { separatePrice: both }),
-          })),
+          ...newRequest(),
           ...(acceptWarnings ? { acceptWarnings: true } : {}),
         })
         made.push(...out)
@@ -517,6 +529,7 @@ export default function NewCatalogue() {
   }
 
   const blocked = result && (result.duplicates.length > 0 || result.problems.length > 0 || result.accountProblems?.length > 0)
+  const onlyBlockedWords = blocked && !result.duplicates.length && !result.accountProblems?.length && result.problems.every((p) => p.blockedWord)
   const onlyWarnings = result && !blocked && result.warnings?.length > 0
 
   // ---- Drafts ----
@@ -853,6 +866,7 @@ export default function NewCatalogue() {
               {shared.map((x, k) => <li key={k}>• {x.message}</li>)}
             </ul>
           )}
+          <LiveWordCheck issues={wordIssues[d]} offline={wordRulesOffline} designs={designs} onDesigns={setDesigns} descriptionHeaders={descriptionHeaders} />
         </DesignPart>
 
         <DesignPart title="Price" hint={hasF ? 'With what reaches your bank from Flipkart' : 'Per saree, in rupees'}>
@@ -1040,7 +1054,7 @@ export default function NewCatalogue() {
           <div>
             <p className="font-semibold">Nothing was made for any account{both ? ', on Meesho or Flipkart' : ''}.</p>
             {result.accountProblems?.map((p) => <p key={p.accountId} className="mb-1">{p.message}</p>)}
-            <p>{result.duplicates.length ? `${result.duplicates.length} SKU or main photo clash${result.duplicates.length === 1 ? '' : 'es'} found in the ticked accounts. ` : ''}Fix the parts marked in red{step !== STEP.sarees ? ' in step 4' : ' below'} and press {finalLabel} again.</p>
+            {step === STEP.review && onlyBlockedWords ? <p>The listing text has blocked words. Change them in the blocked words report below, then press {finalLabel} again.</p> : <p>{result.duplicates.length ? `${result.duplicates.length} SKU or main photo clash${result.duplicates.length === 1 ? '' : 'es'} found in the ticked accounts. ` : ''}Fix the parts marked in red{step !== STEP.sarees ? ' in step 4' : ' below'} and press {finalLabel} again.</p>}
             {step !== STEP.sarees && <button type="button" className="btn-secondary mt-2 px-3 py-1.5" onClick={() => goTo(STEP.sarees)}>Go to step 4, Sarees & photos</button>}
           </div>
         </div>
@@ -1127,9 +1141,10 @@ export default function NewCatalogue() {
               </ul>
             </div>
           ) : (
-            <p className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"><CheckCircle2 className="h-4 w-4" /> Every required detail is filled in. {canFinish ? `Press ${finalLabel} to make the file${existingToMake.length + chosenNew.length > 1 ? 's' : ''}.` : ''}</p>
+            <p className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"><CheckCircle2 className="h-4 w-4" /> Every required detail is filled in. {canFinish ? `Press ${finalLabel} to check the text and make the file${existingToMake.length + chosenNew.length > 1 ? 's' : ''}.` : ''}</p>
           )}
           {serverBanners}
+          {platforms.length > 0 && allValid && <ComplianceReport request={JSON.stringify(newRequest())} designs={designs} onDesigns={setDesigns} descriptionHeaders={descriptionHeaders} />}
           {hasM && <MeeshoWordSwaps designs={designs} />}
 
           <div className="grid gap-4 lg:grid-cols-2">

@@ -3,6 +3,8 @@ import CatalogueBatch from '../models/CatalogueBatch.js'
 import SellerAccount from '../models/SellerAccount.js'
 import { writeCells } from './xlsx.service.js'
 import { emptyValueFor, isDescriptionHeader, isFabricField, isListingTextHeader, isRequired } from './templateImport.service.js'
+import { rowIssues, issueMessage } from './wordCheck.service.js'
+import { isCritical } from '../../../shared/wordCheck.js'
 import { fingerprintsFor, lookalikePhoto, samePhoto } from './photoMatch.service.js'
 
 // Builds the upload-ready file for a "New Catalogue": the platform template, filled with
@@ -95,14 +97,6 @@ export const DEFAULT_MEESHO_WORDS = [
 // then deletes one keeps it deleted).
 export const LATER_MEESHO_WORDS = ['care', 'next to', 'next', 'aqua']
 
-// Words never allowed in a listing's name or description on either platform: copies and fakes (counterfeit and
-// trademark rules), and well-known saree brands and designers, which only their owners may use.
-export const DEFAULT_BLOCKED_WORDS = [
-  'replica', 'first copy', '1st copy', 'master copy', 'copy of', 'dupe', 'fake', 'inspired by', 'look alike', 'lookalike',
-  'Sabyasachi', 'Manish Malhotra', 'Nalli', 'Pothys', 'Kalki', 'Biba', 'Fabindia', 'Manyavar', 'Mohey', 'Global Desi',
-  'Satya Paul', 'Ritu Kumar', 'Taneira', 'Kalamandir', 'Soch', 'Meena Bazaar',
-]
-
 /** The listed words found in a text (whole words, any case). */
 export function findWords(text, words = []) {
   const t = String(text || '')
@@ -135,14 +129,6 @@ export function replaceWords(text, words = []) {
   }
   return first // words that keep bringing each other back: checkRows stops the file
 }
-
-// Contact details and links, which Meesho and Flipkart do not allow in a listing's name or description.
-const CONTACT_PATTERNS = [
-  [/\b[\w.+-]+@[\w-]+\.[\w.]+\b/, 'an email address'],
-  [/(?:https?:\/\/|www\.)\S+|\b[a-z0-9-]+\.(?:com|in|net|org|shop|store)\b/i, 'a web link'],
-  [/(?:\+?91[\s-]?)?\b[6-9]\d{4}[\s-]?\d{5}\b/, 'a phone number'],
-  [/\b(?:whats\s?app|call\s+(?:me|us|now)|contact\s+(?:me|us))\b/i, 'a request to contact you'],
-]
 
 const colourKey = (r) => Object.entries(r.extra || {}).filter(([k]) => /^colou?r$/i.test(k)).map(([, v]) => str(v).toLowerCase()).join('|')
 
@@ -243,16 +229,8 @@ export function checkRows(template, sources, rows) {
     if (typeCol && slaCol && values.get(typeCol.header).toLowerCase() === 'express' && !['1', '2'].includes(values.get(slaCol.header))) {
       problems.push({ row: i, field: slaCol.header, source: slaCol.source, message: 'With Express, Procurement SLA is in hours: use 1 or 2 (hours).' })
     }
-    // Marketplaces refuse contact details and links in the name and description (buyers must order through them),
-    // and copies, fakes and other brands' names.
-    for (const c of template.columns) {
-      if (c.source !== 'row' || !(c.rowField === 'productName' || isDescriptionHeader(c.header))) continue
-      const v = values.get(c.header) || ''
-      const blocked = findWords(v, sources.blockedWords || [])
-      if (blocked.length) problems.push({ row: i, field: c.header, source: 'row', message: `${c.header} has “${blocked.join('”, “')}”. ${template.marketplace} can block listings that name other brands or copies: take it out (Settings → Listing words).` })
-      const found = CONTACT_PATTERNS.find(([re]) => re.test(v))
-      if (found) problems.push({ row: i, field: c.header, source: 'row', message: `${c.header} has ${found[1]}. ${template.marketplace} does not allow contact details or links in listings: take it out.` })
-    }
+    // Copies, other brands, offers, contact details …: a critical one stops the file, wherever the text was typed.
+    for (const x of rowIssues(template, sources, row).filter(isCritical)) problems.push({ row: i, field: x.field, source: x.from, blockedWord: true, message: issueMessage(x) })
     // The last check of a Meesho file: no refused word is left in it, whoever wrote the text.
     if (template.marketplace === 'Meesho') {
       for (const c of template.columns.filter(isBuyerText)) {
@@ -492,6 +470,9 @@ export async function buildFile(template, fileBuffer, sources, rows) {
   if (rows.length > template.lastDataRow - template.firstDataRow + 1) {
     throw new Error(`This template takes at most ${template.lastDataRow - template.firstDataRow + 1} sarees at a time.`)
   }
+  // The last gate: whoever calls this, no file is made with a critical blocked word in it.
+  const stop = rows.flatMap((row) => rowIssues(template, sources, row).filter(isCritical).map((x) => `${row.sku}: ${issueMessage(x)}`))
+  if (stop.length) throw new Error(stop[0])
   const cells = new Map()
   variantGroups(rows).forEach((row, i) => {
     const r = template.firstDataRow + i

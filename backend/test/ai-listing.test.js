@@ -308,6 +308,7 @@ test('ai: save notes where the text was used; an account of the other marketplac
 
 test('ai: only its own two collections are written', async () => {
   const count = async () => Object.fromEntries(await Promise.all((await mongoose.connection.db.listCollections().toArray()).map(async ({ name }) => [name, await mongoose.connection.collection(name).countDocuments()])))
+  await agent.get('/api/word-rules') // the blocked words list fills itself once, whoever opens it first
   const start = await count()
   const l = (await analyse()).body.listing
   await write(l)

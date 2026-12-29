@@ -115,7 +115,7 @@ export function toRow(template, values) {
 /** What is still wrong with one saree's values: [{ header, message }]. */
 export function problemsWith(template, values, words = {}) {
   const priceHeader = headerOf(template, 'price')
-  return checkRows(asRowTemplate(template), { blockedWords: words.blocked || [], meeshoWords: words.meesho || [] }, [toRow(template, values)])
+  return checkRows(asRowTemplate(template), { wordRules: words.rules, meeshoWords: words.meesho || [] }, [toRow(template, values)])
     .map((p) => ({ header: p.field === 'price' ? priceHeader : p.field, message: p.message.replace(/ \(fill it in this saree\)/, '') }))
 }
 
@@ -142,7 +142,7 @@ export function contradictions(columns, values) {
 /**
  * The plan for one refused saree.
  * values: { header: value } as in the refused file. configured: Map(header → value) of the account's and template's
- * saved settings. words: { meesho, blocked }. heldBy: SKUs of the same colour group that have a real error.
+ * saved settings. words: { meesho, rules }. heldBy: SKUs of the same colour group that have a real error.
  */
 export function planRow({ template, values, reason, configured = new Map(), words = {}, heldBy = [] }) {
   const { marketplace } = template
