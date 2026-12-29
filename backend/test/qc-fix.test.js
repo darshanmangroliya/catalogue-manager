@@ -250,12 +250,12 @@ test('Meesho: a warned word, and the full file with the sarees that had no probl
   const file = (await agent.get(`/api/catalogue-builder/batches/${made.body.batch.id}/file`).buffer(true).parse(binary)).body
   const col = (re) => t.columns.find((c) => re.test(c.header)).col
   const [name, sku] = [col(/^product name$/i), col(/^sku id$/i)]
-  const AQUA = CARE.replace('Care', 'Aqua').replace('DESCRIPTION', 'NAME')
-  const failed = await writeCells(file, sheet, new Map([[6, new Map([['B', 'INVALID'], ['C', AQUA], [name, 'Saree Cream & Aqua Blue']])]]))
+  const TULIP = CARE.replace('Care', 'Tulip').replace('DESCRIPTION', 'NAME')
+  const failed = await writeCells(file, sheet, new Map([[6, new Map([['B', 'INVALID'], ['C', TULIP], [name, 'Saree Cream & Tulip Blue']])]]))
   const a = (await analyse(failed, 'r.xlsx')).body
   assert.equal(a.rest.length, 2)
-  assert.match(a.sarees[0].issues[0].title, /warning for the word “Aqua”/)
-  assert.deepEqual(a.newWords, ['aqua']) // offered for Settings → Listing words
+  assert.match(a.sarees[0].issues[0].title, /warning for the word “Tulip”/)
+  assert.deepEqual(a.newWords, ['tulip']) // offered for Settings → Listing words
   assert.deepEqual(a.sarees[0].asks.map((x) => [x.header, x.mayKeepWord]), [['Product Name', true]])
   assert.equal((await fix(failed, 'r.xlsx', acc.id, [{ row: 6 }])).status, 409)
 
@@ -277,10 +277,10 @@ test('Meesho: a warned word, and the full file with the sarees that had no probl
   assert.equal((await analyse(failed, 'r.xlsx')).body.rest.length, 1)
   const only = await send({ sarees: [{ row: 6, confirmed: true }] })
   assert.equal(only.status, 200, JSON.stringify(only.body))
-  assert.deepEqual(await names(only), ['Saree Cream & Aqua Blue'])
+  assert.deepEqual(await names(only), ['Saree Cream & Tulip Blue'])
   // Once added, it is no longer new and Fix replaces it.
   const { words } = (await agent.get('/api/settings/meesho-words')).body
-  await agent.put('/api/settings/meesho-words').send({ words: [...words, { word: 'aqua', instead: 'light' }] })
+  await agent.put('/api/settings/meesho-words').send({ words: [...words, { word: 'tulip', instead: 'light' }] })
   const known = (await analyse(failed, 'r.xlsx')).body
   assert.deepEqual(known.newWords, [])
   assert.deepEqual(known.sarees[0].changes.map((x) => x.to), ['Saree Cream & Light Blue'])
