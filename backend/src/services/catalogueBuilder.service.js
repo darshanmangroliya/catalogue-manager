@@ -86,11 +86,14 @@ export const DEFAULT_MEESHO_WORDS = [
   // "next(Warning) detected in PRODUCT DESCRIPTION" (December 2026): "your next party". NEXT is a clothing brand.
   { word: 'next to', instead: 'beside' },
   { word: 'next', instead: 'upcoming' },
+  // "Aqua(Warning) detected in PRODUCT NAME" and in the description (Luxaro, December 2026): "Aqua Blue … Saree". The
+  // Color column may still say Aqua Blue: Meesho's own list has it, and only the text was flagged.
+  { word: 'aqua', instead: 'rama' },
 ]
 
 // Words added to the defaults after sellers may have saved their own list: added to a saved list once (a seller who
 // then deletes one keeps it deleted).
-export const LATER_MEESHO_WORDS = ['care', 'next to', 'next']
+export const LATER_MEESHO_WORDS = ['care', 'next to', 'next', 'aqua']
 
 // Words never allowed in a listing's name or description on either platform: copies and fakes (counterfeit and
 // trademark rules), and well-known saree brands and designers, which only their owners may use.
