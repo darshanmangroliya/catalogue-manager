@@ -47,7 +47,7 @@ function OrderRow({ row, children }) {
   const [label, tone] = STATUS[row.status] || [words(row.status) || '—', 'inactive']
   return (
     <tr className="border-t border-slate-100 hover:bg-slate-50">
-      <td className="td font-mono text-xs">{row.orderId || '—'}</td>
+      <td className="td text-xs">{row.orderId || '—'}</td>
       <td className="td whitespace-nowrap">{formatDateTime(row.orderedAt)}</td>
       <td className="td font-medium break-words text-slate-900">{row.sku || '—'}</td>
       <td className="td text-right tabular-nums">{row.quantity ?? '—'}</td>

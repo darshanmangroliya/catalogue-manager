@@ -1,49 +1,54 @@
 @import "tailwindcss";
 
 /*
-  Look and feel: Untitled UI (https://www.untitledui.com), the free Figma kit's design language: white pages, grey
-  hairlines, small soft shadows, one purple brand colour and the Inter typeface. No Untitled UI code is used, only
-  its colour, shadow and spacing values, written here by hand.
+  Look and feel: indigo-dyed cloth with a zari (gold thread) border. A deep indigo menu with a woven gold edge, a pale
+  cool page, white surfaces, thin lines and very few shadows. The rules are in docs/UI_GUIDE.md.
 
-  Every page uses Tailwind's stock colour names, and this file gives them Untitled UI's values:
-    slate          -> Gray (text, borders, surfaces)
-    indigo         -> Brand (main buttons, links, focus). To change the app's colour, change only this scale.
-    green, emerald -> Success    red -> Error    amber, yellow -> Warning
-    sky            -> Blue light    blue, fuchsia, rose, orange, violet -> the same names in Untitled UI
+  Every page uses Tailwind's stock colour names, and this file gives them the app's values:
+    slate          -> neutrals with a little indigo in them (text, borders, surfaces)
+    indigo         -> the app's colour (menu, main buttons, links, focus)
+    zari           -> gold: the woven edge of the menu and "this is waiting for you". Nothing else.
+    green, emerald -> success    red, rose -> error    amber, yellow -> warning    sky -> information
+    blue -> Flipkart    fuchsia -> Meesho
 */
 @theme {
-  --font-sans: "Inter Variable", "Inter", "Nirmala UI", "Segoe UI", system-ui, -apple-system, sans-serif;
-  /* Untitled UI's heaviest interface weight is semibold. */
-  --font-weight-bold: 600;
+  /* Anek Latin, by the Indian type foundry Ek Type. Free (OFL) and served by the app itself. */
+  --font-sans: "Anek Latin Variable", "Anek Latin", "Nirmala UI", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-weight-bold: 650;
 
-  --color-slate-50: #fafafa;
-  --color-slate-100: #f5f5f5;
-  --color-slate-200: #e9eaeb;
-  --color-slate-300: #d5d7da;
-  --color-slate-400: #a4a7ae;
-  --color-slate-500: #717680;
-  --color-slate-600: #535862;
-  --color-slate-700: #414651;
-  --color-slate-800: #252b37;
-  --color-slate-900: #181d27;
-  --color-slate-950: #0a0d12;
-  /* Text is one step darker than the scale, so hints and small print stay easy to read on white. */
-  --text-color-slate-400: #717680;
-  --text-color-slate-500: #535862;
-  /* Lines between rows: gray 100 is too faint on a white page. */
-  --border-color-slate-100: #e9eaeb;
+  --color-slate-50: #f6f6fa;
+  --color-slate-100: #eff0f5;
+  --color-slate-200: #e1e2ea;
+  --color-slate-300: #c9cbd7;
+  --color-slate-400: #9497a8;
+  --color-slate-500: #64677a;
+  --color-slate-600: #4b4e61;
+  --color-slate-700: #373a4b;
+  --color-slate-800: #262839;
+  --color-slate-900: #181a29;
+  --color-slate-950: #0f1020;
+  /* Text is one step darker than the scale, so hints and small print stay easy to read. */
+  --text-color-slate-400: #686b7e;
+  --text-color-slate-500: #565a6c;
+  /* Lines between rows. */
+  --border-color-slate-100: #e9eaf0;
 
-  --color-indigo-50: #f9f5ff;
-  --color-indigo-100: #f4ebff;
-  --color-indigo-200: #e9d7fe;
-  --color-indigo-300: #d6bbfb;
-  --color-indigo-400: #b692f6;
-  --color-indigo-500: #9e77ed;
-  --color-indigo-600: #7f56d9;
-  --color-indigo-700: #6941c6;
-  --color-indigo-800: #53389e;
-  --color-indigo-900: #42307d;
-  --color-indigo-950: #2c1c5f;
+  --color-indigo-50: #f2f3fb;
+  --color-indigo-100: #e5e7f6;
+  --color-indigo-200: #cdd1ee;
+  --color-indigo-300: #a8aee0;
+  --color-indigo-400: #7d84cb;
+  --color-indigo-500: #5a61b4;
+  --color-indigo-600: #3f4599;
+  --color-indigo-700: #343a82;
+  --color-indigo-800: #2a2f69;
+  --color-indigo-900: #212551;
+  --color-indigo-950: #191c41;
+
+  --color-zari-50: #fdf8ea;
+  --color-zari-200: #f2dc9c;
+  --color-zari-400: #dfae3a;
+  --color-zari-700: #7d5a12;
 
   --color-green-50: #ecfdf3;
   --color-green-100: #dcfae6;
@@ -116,21 +121,26 @@
   --color-rose-200: #fecdd6;
   --color-rose-700: #c01048;
   --color-rose-900: #89123e;
-  --color-violet-50: #f5f3ff;
-  --color-violet-600: #7839ee;
+  --color-violet-50: #f2f3fb;
+  --color-violet-600: #3f4599;
 
-  --shadow-xs: 0 1px 2px rgb(10 13 18 / 0.05);
-  --shadow-sm: 0 1px 3px rgb(10 13 18 / 0.1), 0 1px 2px -1px rgb(10 13 18 / 0.1);
-  --shadow-md: 0 4px 6px -1px rgb(10 13 18 / 0.1), 0 2px 4px -2px rgb(10 13 18 / 0.06);
-  --shadow-lg: 0 12px 16px -4px rgb(10 13 18 / 0.08), 0 4px 6px -2px rgb(10 13 18 / 0.03), 0 2px 2px -1px rgb(10 13 18 / 0.04);
-  --shadow-xl: 0 20px 24px -4px rgb(10 13 18 / 0.08), 0 8px 8px -4px rgb(10 13 18 / 0.03), 0 3px 3px -1.5px rgb(10 13 18 / 0.04);
-  /* Buttons: a soft inner edge, slightly darker at the bottom. */
-  --shadow-button: 0 1px 2px rgb(10 13 18 / 0.05), inset 0 0 0 1px rgb(10 13 18 / 0.18), inset 0 -2px 0 rgb(10 13 18 / 0.05);
-  --shadow-button-solid: 0 1px 2px rgb(10 13 18 / 0.05), inset 0 0 0 1px rgb(10 13 18 / 0.18), inset 0 0 0 2px rgb(255 255 255 / 0.12), inset 0 -2px 0 rgb(10 13 18 / 0.05);
+  /* Shadows are only for what floats above the page: menus, dialogs, messages. */
+  --shadow-xs: 0 1px 1px rgb(24 26 41 / 0.04);
+  --shadow-sm: 0 1px 2px rgb(24 26 41 / 0.08);
+  --shadow-md: 0 4px 8px -2px rgb(24 26 41 / 0.1);
+  --shadow-lg: 0 10px 24px -6px rgb(24 26 41 / 0.18), 0 2px 6px -2px rgb(24 26 41 / 0.08);
+  --shadow-xl: 0 24px 48px -12px rgb(24 26 41 / 0.28);
+
+  --animate-drawer: drawer 160ms ease-out;
+  @keyframes drawer { from { transform: translateX(24px); opacity: 0; } }
 }
 
+/* The menu's width, shared with bars that sit beside it (AdminLayout narrows it). */
+:root { --sidebar-w: 15rem; }
+:root[data-sidebar="narrow"] { --sidebar-w: 4.5rem; }
+
 html { -webkit-font-smoothing: antialiased; }
-body { font-size: 14px; line-height: 1.5; }
+body { font-size: 14px; line-height: 1.5; font-variant-numeric: tabular-nums; }
 
 /* In the base layer, so the classes on one element (a text input's own focus ring, a checkbox's size) still win. */
 @layer base {
@@ -156,18 +166,35 @@ body { font-size: 14px; line-height: 1.5; }
 }
 
 /* Reusable component classes (Tailwind v4 @utility syntax) */
-@utility card { @apply rounded-xl border border-slate-200 bg-white shadow-xs; }
-@utility btn { @apply inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3.5 py-2.5 text-sm leading-5 font-semibold transition-colors duration-100 disabled:cursor-not-allowed disabled:opacity-50; }
-@utility btn-primary { @apply btn bg-indigo-600 text-white shadow-button-solid hover:bg-indigo-700; }
-@utility btn-secondary { @apply btn bg-white text-slate-700 shadow-button hover:bg-slate-50 hover:text-slate-800; }
-@utility btn-danger { @apply btn bg-red-600 text-white shadow-button-solid hover:bg-red-700; }
-@utility btn-ghost { @apply btn text-slate-600 hover:bg-slate-50 hover:text-slate-700; }
-@utility input { @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm leading-[22px] text-slate-900 shadow-xs placeholder:text-slate-400 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500; }
-@utility input-error { @apply border-red-300 focus:border-red-500 focus:ring-red-500; }
+@utility card { @apply rounded-xl border border-slate-200 bg-white; }
+@utility btn { @apply inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-md border border-transparent px-3.5 py-2 text-sm leading-5 font-semibold transition-colors duration-100 disabled:cursor-not-allowed disabled:opacity-50; }
+@utility btn-primary { @apply btn bg-indigo-600 text-white hover:bg-indigo-700 active:bg-indigo-800; }
+@utility btn-secondary { @apply btn border-slate-300 bg-white text-slate-700 hover:border-slate-400 hover:bg-slate-50 hover:text-slate-900 active:bg-slate-100; }
+@utility btn-danger { @apply btn bg-red-600 text-white hover:bg-red-700 active:bg-red-800; }
+@utility btn-ghost { @apply btn text-slate-600 hover:bg-slate-100 hover:text-slate-900 active:bg-slate-200; }
+/* A square button with only an icon. Always give it an aria-label. */
+@utility btn-icon { @apply btn h-9 w-9 shrink-0 p-0 text-slate-500 hover:bg-slate-100 hover:text-slate-900 active:bg-slate-200; }
+@utility input { @apply w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm leading-[22px] text-slate-900 placeholder:text-slate-400 hover:border-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500; }
+@utility input-error { @apply border-red-500 focus:border-red-600 focus:ring-red-200; }
 @utility label { @apply mb-1.5 block text-sm font-medium text-slate-700; }
-@utility th { @apply bg-slate-50 px-4 py-3 text-left text-xs font-semibold whitespace-nowrap text-slate-500; }
-@utility td { @apply px-4 py-3.5 text-sm text-slate-600; }
-@utility page-title { @apply text-2xl leading-8 font-semibold tracking-[-0.01em] text-slate-900 sm:text-[1.875rem] sm:leading-[2.375rem]; }
+@utility th { @apply border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-left text-xs font-semibold whitespace-nowrap text-slate-500; }
+@utility td { @apply px-4 py-3 text-sm text-slate-600; }
+@utility page-title { @apply text-[1.375rem] leading-7 font-semibold text-slate-900 sm:text-2xl sm:leading-8; }
+/* Tabs that filter a list or switch a view: an underline, not a box. */
+@utility tab { @apply relative inline-flex cursor-pointer items-center gap-2 border-b-2 border-transparent px-1 py-2.5 text-sm font-medium whitespace-nowrap text-slate-600 hover:text-slate-900; }
+@utility tab-active { @apply border-indigo-600 text-slate-900; }
+
+/* The pieces of the step ribbon (StepBar): each points at the next one, like the temple points of a saree border. */
+@utility step-first { border-radius: 8px 0 0 8px; clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 0 100%); }
+@utility step-middle { clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 0 100%, 12px 50%); }
+@utility step-last { border-radius: 0 8px 8px 0; clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 12px 50%); }
+
+/* The woven gold edge of the menu: two threads and a row of temple points, as on a saree's border. */
+@utility zari-edge {
+  background-color: var(--color-indigo-900);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='10'%3E%3Cpath d='M6 0h2v10H6z' fill='%23dfae3a'/%3E%3Cpath d='M6 1v8L1.5 5z' fill='%23dfae3a' fill-opacity='.75'/%3E%3C/svg%3E");
+  background-repeat: repeat-y;
+}
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
@@ -185,4 +212,24 @@ body { font-size: 14px; line-height: 1.5; }
   background-color: var(--color-slate-100);
   background-image: repeating-linear-gradient(135deg, transparent 0 3px, var(--color-slate-200) 3px 4px);
   color: var(--color-slate-600);
+}
+
+/*
+  Tables on a phone: each row becomes a card, so nothing is off screen. Give every cell a data-label, or one of
+  stack-title (the row's name, on top), stack-corner (its checkbox) and stack-actions (its buttons, at the bottom).
+*/
+@media (width < 48rem) {
+  .stack-table, .stack-table > tbody { display: block; }
+  .stack-table > thead { display: none; }
+  .stack-table > tbody > tr { position: relative; display: block; padding: 0.875rem 1rem; }
+  .stack-table > tbody > tr > td { display: block; padding: 0; }
+  .stack-table > tbody > tr > td[data-label] { padding-block: 0.1875rem; text-align: right; }
+  .stack-table > tbody > tr > td[data-label]::after { content: ""; display: block; clear: both; }
+  .stack-table > tbody > tr > td[data-label] > .flex { justify-content: flex-end; }
+  .stack-table > tbody > tr > td[data-label]::before { content: attr(data-label); float: left; margin-right: 1rem; font-size: 0.75rem; color: var(--color-slate-500); }
+  .stack-table > tbody > tr > .stack-title { margin-bottom: 0.5rem; padding-right: 2.25rem; }
+  .stack-table > tbody > tr > .stack-corner { position: absolute; top: 0.875rem; right: 1rem; z-index: 1; }
+  .stack-table > tbody > tr > .stack-actions { margin-top: 0.5rem; }
+  /* Fingers need more room than a mouse. */
+  input[type="checkbox"], input[type="radio"] { width: 1.25rem; height: 1.25rem; }
 }

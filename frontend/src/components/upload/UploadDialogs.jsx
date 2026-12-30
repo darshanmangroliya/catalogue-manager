@@ -113,7 +113,7 @@ export function MarkLiveModal({ batch, onClose, onSaved }) {
           </label>
         ))}
       </div>
-      <p className="mt-3 text-xs text-slate-500">Live sarees stay taken on this account, and Remake leaves them out of the next file. A saree the marketplace refused for good can be left out of the catalogue on New Catalogue.</p>
+      <p className="mt-3 text-xs text-slate-500">Live sarees stay taken on this account, and Remake leaves them out of the next file. A saree the marketplace refused for good can be left out of the catalogue: More actions, Leave sarees out.</p>
     </Modal>
   )
 }
@@ -236,7 +236,7 @@ export function FixRowModal({ batch, sku, onClose, onSaved }) {
         <label><span className="label">Selling price (₹)</span><input className="input" inputMode="decimal" value={form.price} onChange={(e) => set({ price: e.target.value })} /></label>
         <label><span className="label">MRP (₹)</span><input className="input" inputMode="decimal" value={form.mrp} onChange={(e) => set({ mrp: e.target.value })} /></label>
         <label className="sm:col-span-2"><span className="label">Photo links, one per line (the first is the main photo)</span>
-          <textarea className="input font-mono text-xs" rows={Math.min(8, Math.max(3, row.images.length + 1))} value={form.images} onChange={(e) => set({ images: e.target.value })} /></label>
+          <textarea className="input text-xs" rows={Math.min(8, Math.max(3, row.images.length + 1))} value={form.images} onChange={(e) => set({ images: e.target.value })} /></label>
         {Object.keys(form.extra).sort().map((k) => (
           <label key={k} className={long(k) ? 'sm:col-span-2' : ''}><span className="label">{k}</span>
             {long(k)

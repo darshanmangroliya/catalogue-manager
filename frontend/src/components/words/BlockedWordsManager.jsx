@@ -102,18 +102,18 @@ export default function BlockedWordsManager() {
       {!shown.length ? <EmptyState icon={Ban} title="No words found" message={rules.length ? 'Change the search or the filters.' : 'Add the first blocked word.'} /> : (
         <>
           <div className="relative mt-4 overflow-x-auto rounded-xl border border-slate-200">
-            <table className="w-full min-w-[46rem]">
+            <table className="stack-table w-full">
               <thead><tr><th className="th">Word</th><th className="th">Marketplace</th><th className="th">Severity</th><th className="th">Classification</th><th className="th">Suggestions</th><th className="th">On</th><th className="th"><span className="sr-only">Actions</span></th></tr></thead>
               <tbody className="divide-y divide-slate-100">
                 {shown.slice((at - 1) * LIMIT, at * LIMIT).map((r) => (
                   <tr key={r.id} className={r.isActive ? '' : 'opacity-60'}>
-                    <td className="td"><span className="font-medium text-slate-900">{r.word}</span>{r.category && <span className="block text-xs text-slate-500">{r.category} only</span>}</td>
-                    <td className="td"><MarketplaceTag marketplace={r.marketplace} /></td>
-                    <td className="td"><SeverityBadge severity={r.severity} /></td>
-                    <td className="td">{CLASSIFICATIONS[r.classification]}<span className="block text-xs text-slate-500">{r.sourceUrl ? <a className="font-medium text-indigo-700 hover:underline" href={r.sourceUrl} target="_blank" rel="noreferrer">{VERIFICATIONS[r.verification]}</a> : VERIFICATIONS[r.verification]}</span></td>
-                    <td className="td max-w-[14rem] text-xs">{r.alternatives.join(', ') || 'Take it out'}</td>
-                    <td className="td"><span title={r.isActive ? 'On' : 'Off'}><Toggle checked={r.isActive} disabled={busy === r.id} onChange={() => toggle(r)} /></span></td>
-                    <td className="td whitespace-nowrap">
+                    <td className="td stack-title"><span className="font-medium text-slate-900">{r.word}</span>{r.category && <span className="block text-xs text-slate-500">{r.category} only</span>}</td>
+                    <td className="td" data-label="Marketplace"><MarketplaceTag marketplace={r.marketplace} /></td>
+                    <td className="td" data-label="Severity"><SeverityBadge severity={r.severity} /></td>
+                    <td className="td" data-label="Classification">{CLASSIFICATIONS[r.classification]}<span className="block text-xs text-slate-500">{r.sourceUrl ? <a className="font-medium text-indigo-700 hover:underline" href={r.sourceUrl} target="_blank" rel="noreferrer">{VERIFICATIONS[r.verification]}</a> : VERIFICATIONS[r.verification]}</span></td>
+                    <td className="td max-w-[14rem] text-xs" data-label="Suggestions">{r.alternatives.join(', ') || 'Take it out'}</td>
+                    <td className="td" data-label="On"><span title={r.isActive ? 'On' : 'Off'}><Toggle label={`Use the rule for ${r.word || 'this word'}`} checked={r.isActive} disabled={busy === r.id} onChange={() => toggle(r)} /></span></td>
+                    <td className="td whitespace-nowrap stack-actions">
                       <button type="button" className="btn-ghost px-2" aria-label={`Edit ${r.word} (${r.marketplace})`} onClick={() => setEditing({ rule: r })}><Pencil className="h-4 w-4" /></button>
                       <button type="button" className="btn-ghost px-2 text-slate-400 hover:text-red-600" aria-label={`Delete ${r.word} (${r.marketplace})`} onClick={() => setRemoving(r)}><Trash2 className="h-4 w-4" /></button>
                     </td>

@@ -52,8 +52,8 @@ function ReplaceWords() {
         <div className="grid grid-cols-[1fr_1fr_auto] gap-2 text-xs font-medium text-slate-500"><span>Meesho refuses</span><span>Write instead</span><span className="w-9" /></div>
         {words.map((w, i) => (
           <div key={i} className="grid grid-cols-[1fr_1fr_auto] gap-2">
-            <input className="input" value={w.word} onChange={(e) => set(i, 'word', e.target.value)} placeholder="e.g. navy" />
-            <input className="input" value={w.instead} onChange={(e) => set(i, 'instead', e.target.value)} placeholder="e.g. dark blue (empty: take it out)" />
+            <input className="input" value={w.word} onChange={(e) => set(i, 'word', e.target.value)} placeholder="e.g. navy" aria-label={`Word Meesho refuses, row ${i + 1}`} />
+            <input className="input" value={w.instead} onChange={(e) => set(i, 'instead', e.target.value)} placeholder="e.g. dark blue (empty: take it out)" aria-label={`Write instead of ${w.word || `row ${i + 1}`}`} />
             <button type="button" className="btn-ghost px-2 text-slate-400 hover:text-red-600" onClick={() => setWords((ws) => ws.filter((_, j) => j !== i))} aria-label={`Remove ${w.word}`}><Trash2 className="h-4 w-4" /></button>
           </div>
         ))}

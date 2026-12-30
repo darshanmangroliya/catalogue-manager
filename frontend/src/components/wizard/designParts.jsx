@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import FieldInput from '../FieldInput.jsx'
 import Spinner from '../ui/Spinner.jsx'
 import { isDescriptionField } from '../../utils/designs.js'
@@ -10,7 +10,7 @@ import { fieldValue, overrideKey, platformsNeedingOwn, setFieldValue } from '../
 export function Choice({ active, onClick, children, disabled }) {
   return (
     <button type="button" onClick={onClick} disabled={disabled}
-      className={`rounded-lg border px-3.5 py-2 text-sm font-medium transition disabled:opacity-40 ${active ? 'border-indigo-600 bg-indigo-50 text-indigo-700 ring-1 ring-indigo-600' : 'border-slate-300 shadow-xs bg-white text-slate-700 hover:bg-slate-50'}`}>
+      className={`rounded-md border px-3.5 py-2 text-sm font-medium transition disabled:opacity-40 ${active ? 'border-indigo-600 bg-indigo-50 text-indigo-700 ring-1 ring-indigo-600' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'}`}>
       {children}
     </button>
   )
@@ -18,15 +18,30 @@ export function Choice({ active, onClick, children, disabled }) {
 
 // One part of a design (details, price, listing check, colours): its name sits to the left on wide screens, so a
 // long design reads as a short list of parts.
-export function DesignPart({ title, hint, children }) {
+export function DesignPart({ id, title, hint, children }) {
   return (
-    <section className="grid gap-x-6 gap-y-3 border-t border-slate-200 px-4 py-5 sm:px-5 lg:grid-cols-[10rem_minmax(0,1fr)]">
+    <section id={id} className="grid scroll-mt-32 gap-x-6 gap-y-3 border-t border-slate-200 px-4 py-5 sm:px-5 lg:grid-cols-[10rem_minmax(0,1fr)]">
       <div>
         <h3 className="text-sm font-semibold text-slate-800">{title}</h3>
         {hint && <p className="mt-0.5 text-xs leading-snug text-slate-500">{hint}</p>}
       </div>
       <div className="min-w-0">{children}</div>
     </section>
+  )
+}
+
+// The parts of a long design, always in reach under the page header: press one to go to it. A part with something to
+// correct is marked. parts: [[element id, name, hasProblem]]
+export function DesignJump({ label, parts }) {
+  return (
+    <nav aria-label={label} className="sticky top-14 z-10 flex gap-1 overflow-x-auto border-t border-slate-200 bg-white px-3 py-1.5 shadow-xs sm:px-4">
+      {parts.map(([id, name, bad]) => (
+        <button key={id} type="button" className="flex shrink-0 cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+          onClick={() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
+          {name}{bad && <span className="rounded bg-red-50 px-1.5 text-xs font-semibold text-red-700">Fix</span>}
+        </button>
+      ))}
+    </nav>
   )
 }
 
@@ -81,6 +96,13 @@ export function FreshTemplateBox({ marketplace, label, fileName, status, busy, o
   )
 }
 
+// How much of a text is used. `show` keeps it on screen from the start; other fields show it only near their limit.
+export function CharCount({ value, max, show = false }) {
+  const n = String(value || '').length
+  if (!max ? !show || !n : !show && n < max * 0.8) return null
+  return <p className={`mt-1 text-right text-xs ${max && n >= max ? 'font-semibold text-amber-800' : 'text-slate-500'}`}>{max ? `${n} of ${max} characters${n >= max ? ', the most this field takes' : ''}` : `${n} characters`}</p>
+}
+
 // The older "Wrong/Defective Returns Price": left empty, Meesho's own formula fills it (selling price - 28).
 function autoReturns(price) {
   const p = Number(price)
@@ -91,6 +113,7 @@ function autoReturns(price) {
 const shadeHint = (extra) => (sareeColourName(extra) ? `Empty = ${sareeColourName(extra)}` : 'The real shade, e.g. Rama')
 
 export function PlatformField({ field, extra, onExtra, price, colourName, many }) {
+  const id = useId()
   const c = field.column
   const value = fieldValue(field, extra)
   const set = (v) => onExtra(setFieldValue(field, extra, v))
@@ -98,20 +121,21 @@ export function PlatformField({ field, extra, onExtra, price, colourName, many }
   const description = isDescriptionField(c.header)
   return (
     <div className={description ? 'sm:col-span-2 lg:col-span-4' : ''}>
-      <label className="label">{field.label || (c.hasFormula && !/₹/.test(c.header) ? `${c.header} (₹)` : c.header)}{c.required && <span className="text-red-500"> *</span>}</label>
+      <label className="label" htmlFor={id}>{field.label || (c.hasFormula && !/₹/.test(c.header) ? `${c.header} (₹)` : c.header)}{c.required && <span className="text-red-500"> *</span>}</label>
       {description ? (
         <>
-          <FieldInput column={c} value={value} onChange={set} placeholder={`Write it for colour 1, e.g. “${colourName || 'Maroon'} saree with …”`} />
+          <FieldInput id={id} column={c} value={value} onChange={set} placeholder={`Write it for colour 1, e.g. “${colourName || 'Maroon'} saree with …”`} />
           {field.links.length > 1 && <p className="mt-1 text-xs text-slate-500">Goes into {field.links.map((l) => `${l.platform}'s ${l.column.header}`).join(' and ')}.</p>}
           {many && <p className="mt-1 text-xs text-slate-500">Write it for colour 1. Each other colour gets the same text with its own saree and blouse colour names in place of colour 1's.</p>}
         </>
       ) : c.hasFormula ? (
         // Typed per design; left empty, the template works it out (Meesho's older file: selling price - 28;
         // its newer "Return Discount" is never shown).
-        <input className="input" inputMode="decimal" value={value || ''} placeholder={autoReturns(price)} onChange={(e) => set(e.target.value)} />
+        <input id={id} className="input" inputMode="decimal" value={value || ''} placeholder={autoReturns(price)} onChange={(e) => set(e.target.value)} />
       ) : (
-        <FieldInput compact column={c} value={value} onChange={set} placeholder={isBrandColour(field.links[0].column.header) ? shadeHint(extra) : undefined} />
+        <FieldInput compact id={id} column={c} value={value} onChange={set} placeholder={isBrandColour(field.links[0].column.header) ? shadeHint(extra) : undefined} />
       )}
+      {!c.options?.length && <CharCount value={value} max={c.maxLength} show={description} />}
       {own.map((l) => (
         <div key={l.platform} className="mt-2 rounded-lg bg-amber-50 p-2">
           <p className="mb-1 text-xs text-amber-800">“{value}” is not in {l.platform}'s list. Pick the {l.platform} {l.column.header}:</p>

@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
-import { CheckCircle2, Eye, EyeOff, Lock, Mail, User, ServerCrash, RefreshCw } from 'lucide-react'
+import { Eye, EyeOff, ServerCrash, RefreshCw } from 'lucide-react'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useToast } from '../context/ToastContext.jsx'
 import Logo from '../components/ui/Logo.jsx'
+import SareeCloth from '../components/ui/SareeCloth.jsx'
 import Spinner from '../components/ui/Spinner.jsx'
 import { apiError } from '../api/client.js'
 import FullPageLoader from '../components/ui/FullPageLoader.jsx'
@@ -59,10 +60,17 @@ export default function Login() {
   }
 
   return (
-    <div className="grid min-h-screen bg-white lg:grid-cols-2">
-      <div className="flex flex-col p-6 sm:p-8">
-        <p className="flex items-center gap-2.5 text-lg font-semibold text-slate-900"><Logo /> Catalogue Manager</p>
-        <form onSubmit={submit} className="m-auto w-full max-w-[22.5rem] py-10" noValidate>
+    <div className="flex min-h-dvh flex-col bg-white lg:grid lg:grid-cols-[minmax(0,1.15fr)_minmax(30rem,1fr)]">
+      <header className="relative px-6 pt-5 pb-14 lg:flex lg:flex-col lg:justify-between lg:p-12 lg:pr-32">
+        <SareeCloth edge="bottom" className="lg:hidden" />
+        <SareeCloth className="max-lg:hidden" />
+        <p className="relative flex items-center gap-2.5 text-lg font-semibold text-white"><Logo /> Catalogue Manager</p>
+        <p className="relative mt-3 text-xl leading-snug font-semibold text-white sm:text-2xl lg:mt-0 lg:max-w-[13ch] lg:text-[3.25rem] lg:leading-[1.1]">Make a catalogue once. List it on every account.</p>
+        <p className="relative hidden text-indigo-200 lg:block">For your Flipkart and Meesho seller accounts</p>
+      </header>
+
+      <div className="flex flex-1 flex-col px-6 pb-6 sm:px-8">
+        <form onSubmit={submit} className="mx-auto w-full max-w-[24rem] py-6 sm:py-10 lg:my-auto" noValidate>
           {state === 'offline' && (
             <div className="mb-6 flex gap-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
               <ServerCrash className="h-5 w-5 shrink-0" />
@@ -75,21 +83,20 @@ export default function Login() {
               </button>
             </div>
           )}
-          <h1 className="page-title">{isSetup ? 'Create your owner account' : 'Sign in'}</h1>
-          <p className="mt-2 text-base text-slate-500">
+          <h1 className="text-[1.75rem] leading-9 font-semibold text-slate-900">{isSetup ? 'Create your owner account' : 'Sign in'}</h1>
+          <p className="mt-1.5 text-sm text-slate-500">
             {isSetup
               ? 'First time here. This account is stored only in your local database.'
               : 'Sign in with the owner account you created on first run.'}
           </p>
 
-          <div className="mt-8 space-y-5">
+          <div className="mt-5 space-y-4 sm:mt-7 sm:space-y-5">
             {isSetup && (
               <div>
-                <label className="label">Your name</label>
+                <label className="label" htmlFor="login-name">Your name</label>
                 <div className="relative">
-                  <User className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                  <input
-                    className={`input pl-9 ${errors.name ? 'input-error' : ''}`}
+                  <input id="login-name"
+                    className={`input py-3 ${errors.name ? 'input-error' : ''}`}
                     placeholder="Store owner"
                     autoComplete="name"
                     value={form.name}
@@ -100,12 +107,11 @@ export default function Login() {
               </div>
             )}
             <div>
-              <label className="label">Email</label>
+              <label className="label" htmlFor="login-email">Email</label>
               <div className="relative">
-                <Mail className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                <input
+                <input id="login-email"
                   type="email"
-                  className={`input pl-9 ${errors.email ? 'input-error' : ''}`}
+                  className={`input py-3 ${errors.email ? 'input-error' : ''}`}
                   placeholder="you@example.com"
                   autoComplete="email"
                   value={form.email}
@@ -115,18 +121,17 @@ export default function Login() {
               {errors.email && <p className="mt-1 text-xs text-red-600">{errors.email}</p>}
             </div>
             <div>
-              <label className="label">Password</label>
+              <label className="label" htmlFor="login-password">Password</label>
               <div className="relative">
-                <Lock className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                <input
+                <input id="login-password"
                   type={show ? 'text' : 'password'}
-                  className={`input px-9 ${errors.password ? 'input-error' : ''}`}
+                  className={`input py-3 pr-11 ${errors.password ? 'input-error' : ''}`}
                   placeholder="••••••••"
                   autoComplete={isSetup ? 'new-password' : 'current-password'}
                   value={form.password}
                   onChange={(e) => setForm({ ...form, password: e.target.value })}
                 />
-                <button type="button" onClick={() => setShow(!show)} className="absolute top-1/2 right-3 -translate-y-1/2 text-slate-400">
+                <button type="button" onClick={() => setShow(!show)} className="absolute top-1/2 right-1.5 -translate-y-1/2 cursor-pointer rounded p-1.5 text-slate-400 hover:text-slate-700" aria-label={show ? 'Hide the password' : 'Show the password'}>
                   {show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
               </div>
@@ -134,12 +139,11 @@ export default function Login() {
             </div>
             {isSetup ? (
               <div>
-                <label className="label">Confirm password</label>
+                <label className="label" htmlFor="login-confirm">Confirm password</label>
                 <div className="relative">
-                  <Lock className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                  <input
+                  <input id="login-confirm"
                     type={show ? 'text' : 'password'}
-                    className={`input pl-9 ${errors.confirm ? 'input-error' : ''}`}
+                    className={`input py-3 ${errors.confirm ? 'input-error' : ''}`}
                     placeholder="••••••••"
                     autoComplete="new-password"
                     value={form.confirm}
@@ -168,26 +172,13 @@ export default function Login() {
                 </button>
               </div>
             )}
-            <button className="btn-primary w-full py-2.5" disabled={loading || state === 'offline'}>
+            <button className="btn-primary w-full py-3" disabled={loading || state === 'offline'}>
               {loading && <Spinner className="h-4 w-4 text-white" />}
               {isSetup ? (loading ? 'Creating account…' : 'Create account') : loading ? 'Signing in…' : 'Sign in'}
             </button>
           </div>
         </form>
-        <p className="text-sm text-slate-500">Runs on your own computer. Your data stays here.</p>
-      </div>
-
-      <div className="hidden p-4 pl-0 lg:flex">
-        <div className="flex flex-1 flex-col justify-center rounded-3xl bg-indigo-800 px-12 xl:px-20">
-          <h2 className="max-w-[18ch] text-4xl leading-[1.2] font-semibold tracking-[-0.02em] text-white xl:text-5xl xl:leading-[1.2]">
-            Create a saree catalogue once. List it on every account.
-          </h2>
-          <ul className="mt-8 max-w-md space-y-4 text-lg text-indigo-200">
-            {['Each Flipkart and Meesho seller account is checked for duplicates before you upload.', 'Upload history, errors and retries stay in one place.'].map((text) => (
-              <li key={text} className="flex gap-3"><CheckCircle2 className="mt-1 h-5 w-5 shrink-0 text-indigo-300" /> {text}</li>
-            ))}
-          </ul>
-        </div>
+        <p className="mx-auto w-full max-w-[24rem] text-xs text-slate-500">Runs on your own computer. Your data stays here.</p>
       </div>
     </div>
   )

@@ -16,7 +16,7 @@ function ReturnRow({ row }) {
   const [label, tone] = STATUS[row.status?.toUpperCase()] || [words(row.status) || '—', 'inactive']
   return (
     <tr className="border-t border-slate-100 hover:bg-slate-50">
-      <td className="td font-mono text-xs">{row.orderId || '—'}</td>
+      <td className="td text-xs">{row.orderId || '—'}</td>
       <td className="td whitespace-nowrap">{formatDate(row.returnedAt)}</td>
       <td className="td font-medium break-words text-slate-900">{row.sku || '—'}</td>
       <td className="td text-right tabular-nums">{row.quantity ?? '—'}</td>
@@ -25,7 +25,7 @@ function ReturnRow({ row }) {
         <p className="text-xs text-slate-500">{[words(row.reason), words(row.detail)].filter(Boolean).join(': ')}</p>
       </td>
       <td className="td">
-        <p className="font-mono text-xs">{row.trackingId || '—'}</p>
+        <p className="text-xs">{row.trackingId || '—'}</p>
         {row.courier && <p className="text-xs text-slate-500">{row.courier}</p>}
       </td>
       <td className="td">

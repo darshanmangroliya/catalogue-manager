@@ -16,6 +16,7 @@ export default function Select({
   isSearchable,
   error = false,
   className = '',
+  id, // of the text box inside, so a <label htmlFor> reaches it
   ...rest
 }) {
   const opts = options.map(toOption)
@@ -25,6 +26,7 @@ export default function Select({
     <ReactSelect
       className={className}
       classNamePrefix="rs"
+      inputId={id}
       options={opts}
       value={selected}
       onChange={(o) => onChange(o ? o.value : '')}

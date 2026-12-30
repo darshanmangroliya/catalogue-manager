@@ -66,8 +66,8 @@ export default function DuplicateDetection() {
 
       <div className="card mb-6 space-y-5 p-5">
         <div>
-          <label className="label">1. Catalogues to check</label>
-          <CataloguePicker isMulti value={picked} onChange={(v) => { setPicked(v || []); setCheck(null) }} placeholder="Search by catalogue code, name or SKU…" />
+          <label className="label" htmlFor="duplicatedetection-1-catalogues-to-check">1. Catalogues to check</label>
+          <CataloguePicker id="duplicatedetection-1-catalogues-to-check" isMulti value={picked} onChange={(v) => { setPicked(v || []); setCheck(null) }} placeholder="Search by catalogue code, name or SKU…" />
         </div>
 
         <div>

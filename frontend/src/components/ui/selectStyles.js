@@ -7,12 +7,12 @@ export const selectStyles = (error = false) => ({
     return {
       ...base,
       minHeight: 40,
-      borderRadius: 8,
+      borderRadius: 6,
       fontSize: 14,
       cursor: 'pointer',
       backgroundColor: s.isDisabled ? c('slate-50') : 'white',
       borderColor: edge,
-      boxShadow: s.isFocused ? `0 0 0 1px ${edge}` : 'var(--shadow-xs)',
+      boxShadow: s.isFocused ? `0 0 0 2px ${c(error ? 'red-200' : 'indigo-200')}` : 'none',
       '&:hover': { borderColor: edge },
     }
   },
@@ -34,7 +34,7 @@ export const selectStyles = (error = false) => ({
     borderRadius: 6,
     padding: '8px 10px',
     fontWeight: s.isSelected ? 600 : 500,
-    backgroundColor: s.isSelected ? c('indigo-50') : s.isFocused ? c('slate-50') : 'white',
+    backgroundColor: s.isSelected ? c('indigo-50') : s.isFocused ? c('slate-100') : 'white',
     color: s.isSelected ? c('indigo-700') : c('slate-700'),
     ':active': { backgroundColor: c('slate-100') },
   }),

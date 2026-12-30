@@ -57,7 +57,7 @@ export default function DuplicateResultsTable({ rows }) {
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 py-3">
               <div className="min-w-0">
                 <p className="truncate font-medium text-slate-900">{c.productName}</p>
-                <p className="font-mono text-xs text-slate-500">
+                <p className="text-xs text-slate-500">
                   {c.catalogueCode} · SKU {c.sku}
                   {c.catalogueStatus !== 'Ready' && <span className="ml-2 font-sans text-amber-700">{c.catalogueStatus}: finish it before uploading</span>}
                 </p>

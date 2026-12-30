@@ -7,6 +7,11 @@ import { listingsApi } from '../../src/api/listings.js'
 import { account, apiFailure, renderApp } from './render.jsx'
 
 const user = () => userEvent.setup()
+// An action from an account's menu.
+async function more(a, action) {
+  await user().click(await screen.findByRole('button', { name: `More actions for ${a.label}` }))
+  await user().click(await screen.findByRole('menuitem', { name: action }))
+}
 // The form's labels sit just above their input.
 const field = (label) => screen.getByText(label, { selector: 'label' }).parentElement.querySelector('input, textarea')
 
@@ -21,8 +26,8 @@ describe('Seller Accounts', () => {
     const f = account({ marketplace: 'Flipkart', storeName: 'Banaras House' })
     listingsApi.summary.mockResolvedValue([{ accountId: m.id, status: 'Uploaded', count: 14 }])
     await renderApp('/accounts', { accounts: [m, f] })
-    const card = (await screen.findByRole('heading', { name: 'Kanchi Weaves' })).closest('.card')
-    await waitFor(() => expect(within(card).getByText('Live listings').nextSibling).toHaveTextContent('14'))
+    const card = (await screen.findByRole('heading', { name: 'Kanchi Weaves' })).closest('tr')
+    await waitFor(() => expect(card.querySelector('[data-label="Live listings"]')).toHaveTextContent('14'))
 
     await user().click(screen.getByRole('button', { name: /^Flipkart\s*1$/ }))
     expect(screen.queryByRole('heading', { name: 'Kanchi Weaves' })).not.toBeInTheDocument()
@@ -89,7 +94,7 @@ describe('Seller Accounts', () => {
     const a = account({ marketplace: 'Flipkart', storeName: 'Banaras House' })
     accountsApi.update.mockResolvedValue({ ...a, storeName: 'Banaras House 2', label: 'Banaras House 2 (Flipkart)' })
     await renderApp('/accounts', { accounts: [a] })
-    await user().click(await screen.findByRole('button', { name: /Edit/ }))
+    await more(a, 'Edit')
     expect(screen.getByRole('button', { name: 'Meesho' })).toBeDisabled() // the marketplace can't change
     await user().clear(field('Store / display name *'))
     await user().type(field('Store / display name *'), 'Banaras House 2')
@@ -115,7 +120,7 @@ describe('Seller Accounts', () => {
     accountsApi.usage.mockResolvedValue({ madeHere: 3, imported: 10 })
     accountsApi.setStatus.mockResolvedValue({ ...a, status: 'inactive' })
     await renderApp('/accounts', { accounts: [a] })
-    await user().click(await screen.findByRole('button', { name: `Delete ${a.label}` }))
+    await more(a, 'Delete')
     expect(await screen.findByRole('heading', { name: 'This account can’t be deleted' })).toBeInTheDocument()
     await user().click(screen.getByRole('button', { name: 'Switch it off instead' }))
     expect(accountsApi.remove).not.toHaveBeenCalled()
@@ -127,7 +132,7 @@ describe('Seller Accounts', () => {
     accountsApi.usage.mockResolvedValue({ madeHere: 0, imported: 4 })
     accountsApi.remove.mockResolvedValue({ removedListings: 4 })
     await renderApp('/accounts', { accounts: [a] })
-    await user().click(await screen.findByRole('button', { name: `Delete ${a.label}` }))
+    await more(a, 'Delete')
     await user().click(await screen.findByRole('button', { name: 'Delete account and listings' }))
     expect(accountsApi.remove).toHaveBeenCalledWith(a.id, true)
     expect(await screen.findByText(`${a.label} deleted with 4 imported listings.`)).toBeInTheDocument()

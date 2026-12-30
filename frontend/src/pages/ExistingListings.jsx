@@ -6,6 +6,7 @@ import { useToast } from '../context/ToastContext.jsx'
 import PageHeader from '../components/ui/PageHeader.jsx'
 import Select from '../components/ui/Select.jsx'
 import SearchInput from '../components/ui/SearchInput.jsx'
+import Alert from '../components/ui/Alert.jsx'
 import Badge from '../components/ui/Badge.jsx'
 import Modal from '../components/ui/Modal.jsx'
 import Spinner from '../components/ui/Spinner.jsx'
@@ -36,6 +37,7 @@ export default function ExistingListings() {
   const [q, setQ] = useState('')
   const search = useDebounced(q)
   const [linked, setLinked] = useState('')
+  const [status, setStatus] = useState(STATUSES.includes(params.get('status')) ? params.get('status') : '')
   const [page, setPage] = useState(1)
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
@@ -51,14 +53,15 @@ export default function ExistingListings() {
     if (!accountId) return
     setError(null)
     try {
-      setData(await listingsApi.list({ account: accountId, q: search || undefined, linked: linked || undefined, page, limit: LIMIT }))
+      setData(await listingsApi.list({ account: accountId, q: search || undefined, linked: linked || undefined, ...(status && { status }), page, limit: LIMIT }))
     } catch (err) {
       setError(apiError(err).message)
     }
-  }, [accountId, search, linked, page])
+  }, [accountId, search, linked, status, page])
 
   useEffect(() => { load() }, [load])
-  useEffect(() => setPage(1), [accountId, search, linked])
+  useEffect(() => setPage(1), [accountId, search, linked, status])
+  const filtersOn = Boolean(search || linked || status)
 
   const save = async () => {
     if (saving) return
@@ -125,8 +128,8 @@ export default function ExistingListings() {
 
   const field = (k, label, props = {}) => (
     <div>
-      <label className="label">{label}</label>
-      <input className={`input ${formErrors[k] ? 'input-error' : ''}`} value={form[k] ?? ''} onChange={(e) => setForm({ ...form, [k]: e.target.value })} {...props} />
+      <label className="label" htmlFor={`listing-${k}`}>{label}</label>
+      <input id={`listing-${k}`} aria-invalid={formErrors[k] ? true : undefined} className={`input ${formErrors[k] ? 'input-error' : ''}`} value={form[k] ?? ''} onChange={(e) => setForm({ ...form, [k]: e.target.value })} {...props} />
       {formErrors[k] && <p className="mt-1 text-xs text-red-600">{formErrors[k]}</p>}
     </div>
   )
@@ -158,34 +161,35 @@ export default function ExistingListings() {
         }
       />
 
-      <div className="card mb-4 flex flex-col gap-3 p-4 lg:flex-row lg:items-center">
-        <div className="lg:w-72">
+      <div className="card overflow-hidden">
+      <div className="grid grid-cols-2 gap-2 border-b border-slate-200 p-3 sm:px-4 xl:flex xl:items-center">
+        <div className="max-xl:col-span-2 xl:w-72">
           <Select
+            aria-label="Seller account"
             value={accountId}
             onChange={(v) => setParams(v ? { account: v } : {})}
-            options={accounts.map((a) => ({ value: a.id, label: `${a.label} · ${a.storeName}${a.status === 'inactive' ? ' (inactive)' : ''}` }))}
+            options={accounts.map((a) => ({ value: a.id, label: `${a.label}${a.storeName && !a.label.includes(a.storeName) ? ` (${a.storeName})` : ''}${a.status === 'inactive' ? ' (inactive)' : ''}` }))}
           />
         </div>
-        <SearchInput value={q} onChange={setQ} placeholder="Seller SKU, listing ID, FSN or title…" className="lg:w-80" />
-        <div className="lg:w-48">
-          <Select value={linked} onChange={setLinked} isClearable placeholder="Linked or not" options={[{ value: 'yes', label: 'Linked to a catalogue' }, { value: 'no', label: 'Not linked' }]} />
+        <SearchInput value={q} onChange={setQ} placeholder="Seller SKU, listing ID, FSN or title…" className="max-xl:col-span-2 xl:w-80" />
+        <div className="xl:w-44"><Select aria-label="Status" value={status} onChange={setStatus} isClearable placeholder="Any status" options={STATUSES} /></div>
+        <div className="xl:w-48">
+          <Select aria-label="Linked or not" value={linked} onChange={setLinked} isClearable placeholder="Linked or not" options={[{ value: 'yes', label: 'Linked to a catalogue' }, { value: 'no', label: 'Not linked' }]} />
         </div>
         {account && (
-          <p className="text-xs text-slate-500 lg:ml-auto">
+          <p className="text-xs whitespace-nowrap text-slate-500 max-xl:col-span-2 xl:ml-auto">
             <MarketplaceTag marketplace={account.marketplace} short /> Last import: {account.lastSync ? formatDate(account.lastSync) : 'never'}
           </p>
         )}
       </div>
-
-      <div className="card overflow-hidden">
-        {error && <p className="p-4 text-sm text-red-600">{error}</p>}
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[900px]">
+        {error && <div className="p-4"><Alert title="The listings could not be loaded" action={<button type="button" className="btn-secondary px-3 py-1.5" onClick={load}>Try again</button>}>{error}</Alert></div>}
+        <div className="md:overflow-x-auto">
+          <table className="stack-table w-full">
             <thead className="bg-slate-50">
               <tr>
                 <th className="th">Seller SKU</th>
                 <th className="th">{account?.marketplace === 'Meesho' ? 'Catalog ID / Product ID' : 'Listing ID / FSN'}</th>
-                <th className="th">Title</th>
+                <th className="th md:max-[1200px]:hidden">Title</th>
                 <th className="th">Status</th>
                 <th className="th">Your catalogue</th>
                 <th className="th text-right">Actions</th>
@@ -197,17 +201,17 @@ export default function ExistingListings() {
                 const editable = l.source !== 'app'
                 return (
                   <tr key={l.id} className="border-t border-slate-100">
-                    <td className="td">
-                      <p className="font-mono text-xs font-medium text-slate-900">{l.sellerSku}</p>
-                      <p className="text-[11px] text-slate-500">{SOURCE[l.source]}</p>
+                    <td className="td stack-title">
+                      <p className="font-medium break-words text-slate-900 md:min-w-36">{l.sellerSku}</p>
+                      <p className="text-xs text-slate-500">{SOURCE[l.source]}</p>
                     </td>
-                    <td className="td font-mono text-xs">
+                    <td className="td text-xs" data-label={account?.marketplace === 'Meesho' ? 'Catalog ID / Product ID' : 'Listing ID / FSN'}>
                       {l.listingId || <span className="text-slate-400">—</span>}
                       {l.marketplaceProductId && <p className="text-slate-500">{l.marketplaceProductId}</p>}
                     </td>
-                    <td className="td max-w-xs truncate">{l.title || <span className="text-slate-400">—</span>}</td>
-                    <td className="td"><Badge status={l.panelStatus || l.status} /></td>
-                    <td className="td">
+                    <td className="td md:max-w-xs md:truncate md:max-[1200px]:hidden" data-label="Title">{l.title || <span className="text-slate-400">—</span>}</td>
+                    <td className="td" data-label="Status"><Badge status={l.panelStatus || l.status} /></td>
+                    <td className="td" data-label="Your catalogue">
                       {l.catalogue ? (
                         <div>
                           <p className="font-medium text-slate-900">{l.catalogue.catalogueCode}</p>
@@ -219,12 +223,12 @@ export default function ExistingListings() {
                         <span className="text-xs text-slate-400">—</span>
                       )}
                     </td>
-                    <td className="td text-right whitespace-nowrap">
+                    <td className="td text-right whitespace-nowrap stack-actions">
                       {editable ? (
                         <>
-                          {l.catalogue && <button className="btn-ghost px-2 py-1" title="Unlink from catalogue" onClick={() => unlink(l)}><Unlink className="h-4 w-4" /></button>}
-                          <button className="btn-ghost px-2 py-1" title="Edit" onClick={() => { setFormErrors({}); setForm({ id: l.id, sellerSku: l.sellerSku, listingId: l.listingId || '', marketplaceProductId: l.marketplaceProductId || '', title: l.title || '', status: l.status }) }}><Pencil className="h-4 w-4" /></button>
-                          <button className="btn-ghost px-2 py-1 text-red-600" title="Delete" onClick={() => setDeleting(l)}><Trash2 className="h-4 w-4" /></button>
+                          {l.catalogue && <button className="btn-icon" title="Unlink from catalogue" aria-label={`Unlink ${l.sellerSku} from its catalogue`} onClick={() => unlink(l)}><Unlink className="h-4 w-4" /></button>}
+                          <button className="btn-icon" title="Edit" aria-label={`Edit ${l.sellerSku}`} onClick={() => { setFormErrors({}); setForm({ id: l.id, sellerSku: l.sellerSku, listingId: l.listingId || '', marketplaceProductId: l.marketplaceProductId || '', title: l.title || '', status: l.status }) }}><Pencil className="h-4 w-4" /></button>
+                          <button className="btn-icon text-red-600 hover:bg-red-50 hover:text-red-700" title="Delete" aria-label={`Delete ${l.sellerSku}`} onClick={() => setDeleting(l)}><Trash2 className="h-4 w-4" /></button>
                         </>
                       ) : (
                         <span className="text-xs text-slate-400">Managed by uploads</span>
@@ -239,9 +243,9 @@ export default function ExistingListings() {
         {data && data.total === 0 && (
           <EmptyState
             icon={ListChecks}
-            title={search || linked ? 'No listings match' : `No listings recorded for ${account?.label}`}
-            message={search || linked ? 'Try another search or filter.' : 'Import the listing export from the seller panel so duplicate checks know what is already in this account.'}
-            action={!search && !linked && <button className="btn-primary" onClick={() => setImporting(true)}><Upload className="h-4 w-4" /> Import file</button>}
+            title={filtersOn ? 'No listings match' : `No listings recorded for ${account?.label}`}
+            message={filtersOn ? 'Try another search or filter.' : 'Import the listing export from the seller panel so duplicate checks know what is already in this account.'}
+            action={!filtersOn && <button className="btn-primary" onClick={() => setImporting(true)}><Upload className="h-4 w-4" /> Import file</button>}
           />
         )}
         {data && data.total > 0 && (
@@ -272,18 +276,18 @@ export default function ExistingListings() {
       >
         {form && (
           <div className="grid gap-4 sm:grid-cols-2">
-            {field('sellerSku', 'Seller SKU *', { className: 'input font-mono' })}
-            {field('listingId', account?.marketplace === 'Meesho' ? 'Catalog ID' : 'Listing ID', { className: 'input font-mono' })}
-            {field('marketplaceProductId', account?.marketplace === 'Meesho' ? 'Product ID' : 'FSN', { className: 'input font-mono' })}
+            {field('sellerSku', 'Seller SKU *', { className: 'input' })}
+            {field('listingId', account?.marketplace === 'Meesho' ? 'Catalog ID' : 'Listing ID', { className: 'input' })}
+            {field('marketplaceProductId', account?.marketplace === 'Meesho' ? 'Product ID' : 'FSN', { className: 'input' })}
             <div>
-              <label className="label">Status</label>
-              <Select value={form.status} onChange={(v) => setForm({ ...form, status: v || 'Uploaded' })} options={STATUSES} />
+              <label className="label" htmlFor="existinglistings-status">Status</label>
+              <Select id="existinglistings-status" value={form.status} onChange={(v) => setForm({ ...form, status: v || 'Uploaded' })} options={STATUSES} />
             </div>
             <div className="sm:col-span-2">{field('title', 'Title on the marketplace')}</div>
             {!form.id && (
               <div className="sm:col-span-2">
-                <label className="label">Your catalogue (optional)</label>
-                <CataloguePicker value={form.catalogue || null} onChange={(o) => setForm({ ...form, catalogue: o })} />
+                <label className="label" htmlFor="existinglistings-your-catalogue-optional">Your catalogue (optional)</label>
+                <CataloguePicker id="existinglistings-your-catalogue-optional" value={form.catalogue || null} onChange={(o) => setForm({ ...form, catalogue: o })} />
                 {formErrors.catalogueId && <p className="mt-1 text-xs text-red-600">{formErrors.catalogueId}</p>}
               </div>
             )}

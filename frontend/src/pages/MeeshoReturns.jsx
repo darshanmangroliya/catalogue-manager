@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
-import { ClipboardCopy, PackageX, Truck, Undo2, UploadCloud, X } from 'lucide-react'
+import { ClipboardCopy, UploadCloud, X } from 'lucide-react'
 import PageHeader from '../components/ui/PageHeader.jsx'
-import StatCard from '../components/ui/StatCard.jsx'
+import StatCard, { StatRow } from '../components/ui/StatCard.jsx'
 import Spinner from '../components/ui/Spinner.jsx'
 import { useToast } from '../context/ToastContext.jsx'
 import { reportsApi } from '../api/reports.js'
@@ -93,20 +93,20 @@ export default function MeeshoReturns() {
 
       {a && (
         <>
-          <div className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <StatCard icon={Undo2} label="Returns" value={a.total.toLocaleString('en-IN')} hint={a.orders ? `of ${a.orders.total.toLocaleString('en-IN')} orders` : 'in the report'} />
-            <StatCard icon={PackageX} tone="red" label="Customer returns" value={a.customer.toLocaleString('en-IN')} hint={a.orders?.returnRate !== null && a.orders ? `${a.orders.returnRate}% of shipped orders` : 'the listing can lower these'} />
-            <StatCard icon={Truck} tone="amber" label="Courier returns (RTO)" value={a.rto.toLocaleString('en-IN')} hint={a.orders?.rtoRate !== null && a.orders ? `${a.orders.rtoRate}% of shipped orders` : 'parcel not taken by the buyer'} />
-            {a.orders && <StatCard icon={X} tone="plum" label="Cancelled orders" value={a.orders.cancelled.toLocaleString('en-IN')} hint={`${a.orders.cancelRate ?? 0}% of orders`} />}
-          </div>
+          <StatRow className={`mt-6 ${a.orders ? 'lg:grid-cols-4' : 'sm:grid-cols-3'}`}>
+            <StatCard label="Returns" value={a.total.toLocaleString('en-IN')} hint={a.orders ? `of ${a.orders.total.toLocaleString('en-IN')} orders` : 'in the report'} />
+            <StatCard tone="red" label="Customer returns" value={a.customer.toLocaleString('en-IN')} hint={a.orders?.returnRate !== null && a.orders ? `${a.orders.returnRate}% of shipped orders` : 'the listing can lower these'} />
+            <StatCard tone="amber" label="Courier returns (RTO)" value={a.rto.toLocaleString('en-IN')} hint={a.orders?.rtoRate !== null && a.orders ? `${a.orders.rtoRate}% of shipped orders` : 'parcel not taken by the buyer'} />
+            {a.orders && <StatCard label="Cancelled orders" value={a.orders.cancelled.toLocaleString('en-IN')} hint={`${a.orders.cancelRate ?? 0}% of orders`} />}
+          </StatRow>
 
           <section className="card mt-6 p-4">
-            <h2 className="text-base font-bold text-slate-900">What to do first</h2>
+            <h2 className="text-base font-semibold text-slate-900">What to do first</h2>
             <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-sm text-slate-700">{a.actions.map((x) => <li key={x}>{x}</li>)}</ol>
           </section>
 
           <section className="card mt-6 p-4">
-            <h2 className="text-base font-bold text-slate-900">Why sarees come back</h2>
+            <h2 className="text-base font-semibold text-slate-900">Why sarees come back</h2>
             <ul className="mt-3 space-y-3">
               {a.groups.map((g) => (
                 <li key={g.key}>
@@ -125,31 +125,31 @@ export default function MeeshoReturns() {
           </section>
 
           <section className="card mt-6 overflow-x-auto p-4">
-            <h2 className="text-base font-bold text-slate-900">Sarees with the most returns</h2>
+            <h2 className="text-base font-semibold text-slate-900">Sarees with the most returns</h2>
             <p className="mt-1 text-sm text-slate-500">{a.orders ? 'Highest return rate first (sarees with at least 5 orders lead).' : 'Most returns first. Add the orders report to see return rates.'}</p>
-            <table className="mt-3 w-full text-sm">
+            <table className="stack-table mt-3 w-full text-sm">
               <thead>
-                <tr className="text-left text-slate-500">
-                  <th className="py-1.5 pr-3 font-medium">SKU</th>
-                  <th className="py-1.5 pr-3 font-medium">Returns</th>
-                  {a.orders && <th className="py-1.5 pr-3 font-medium">Orders</th>}
-                  {a.orders && <th className="py-1.5 pr-3 font-medium">Return rate</th>}
-                  <th className="py-1.5 pr-3 font-medium">Main reason</th>
-                  <th className="py-1.5 pr-3 font-medium">What to change</th>
+                <tr>
+                  <th className="th">SKU</th>
+                  <th className="th">Returns</th>
+                  {a.orders && <th className="th">Orders</th>}
+                  {a.orders && <th className="th">Return rate</th>}
+                  <th className="th">Main reason</th>
+                  <th className="th">What to change</th>
                 </tr>
               </thead>
               <tbody>
                 {a.skus.slice(0, 25).map((s) => (
                   <tr key={s.sku} className="border-t border-slate-100 align-top">
-                    <td className="py-1.5 pr-3">
+                    <td className="td stack-title">
                       <span className="font-medium text-slate-800">{s.sku}</span>
                       {s.product && <span className="block max-w-[22rem] truncate text-xs text-slate-500" title={s.product}>{s.product}</span>}
                     </td>
-                    <td className="py-1.5 pr-3 tabular-nums">{s.returns}<span className="block text-xs text-slate-500">{s.customer} customer · {s.rto} RTO</span></td>
-                    {a.orders && <td className="py-1.5 pr-3 tabular-nums">{s.orders ?? '–'}</td>}
-                    {a.orders && <td className="py-1.5 pr-3 tabular-nums">{s.returnRate !== null ? `${s.returnRate}%` : '–'}{s.rtoRate ? <span className="block text-xs text-slate-500">+{s.rtoRate}% RTO</span> : null}</td>}
-                    <td className="py-1.5 pr-3">{s.top.name}</td>
-                    <td className="py-1.5 pr-3 text-slate-600">{s.fix}</td>
+                    <td className="td tabular-nums" data-label="Returns">{s.returns}<span className="block text-xs text-slate-500">{s.customer} customer · {s.rto} RTO</span></td>
+                    {a.orders && <td className="td tabular-nums" data-label="Orders">{s.orders ?? '–'}</td>}
+                    {a.orders && <td className="td tabular-nums" data-label="Return rate">{s.returnRate !== null ? `${s.returnRate}%` : '–'}{s.rtoRate ? <span className="block text-xs text-slate-500">+{s.rtoRate}% RTO</span> : null}</td>}
+                    <td className="td" data-label="Main reason">{s.top.name}</td>
+                    <td className="td text-slate-600" data-label="What to change">{s.fix}</td>
                   </tr>
                 ))}
               </tbody>

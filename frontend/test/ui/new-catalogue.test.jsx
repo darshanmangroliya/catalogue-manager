@@ -63,8 +63,9 @@ async function fillSaree(design, { name = 'Royal Peacock Silk Saree', price = '8
   await user().type(field('MRP (₹)', design), mrp)
   await user().type(field('SKU', design), sku)
   if (photo) {
-    vi.spyOn(window, 'prompt').mockReturnValueOnce(photo)
     await user().click(within(design).getAllByRole('button', { name: /Paste link/ })[0])
+    await user().type(screen.getByRole('textbox', { name: /Image links/ }), photo)
+    await user().click(screen.getByRole('button', { name: 'Add photo' }))
   }
 }
 
@@ -144,8 +145,9 @@ describe('New Catalogue wizard', () => {
     await user().type(skus[1], 'PEACOCK - RED 001')
     expect(continueButton()).toBeDisabled()
     expect(screen.getByText(/colour 2: add at least one photo/, { selector: 'li' })).toBeInTheDocument()
-    vi.spyOn(window, 'prompt').mockReturnValueOnce('https://res.cloudinary.com/x/red.jpg')
     await user().click(within(design).getAllByRole('button', { name: /Paste link/ })[1])
+    await user().type(screen.getByRole('textbox', { name: /Image links/ }), 'https://res.cloudinary.com/x/red.jpg')
+    await user().click(screen.getByRole('button', { name: 'Add photo' }))
     expect(continueButton()).toBeEnabled()
 
     await user().click(continueButton())
@@ -316,8 +318,9 @@ describe('New Catalogue wizard', () => {
     await user().clear(flipkartPrice)
     await user().type(flipkartPrice, '999')
     await user().type(field('SKU', design), 'PEACOCK - BLUE 001')
-    vi.spyOn(window, 'prompt').mockReturnValueOnce('https://res.cloudinary.com/x/1.jpg')
     await user().click(within(design).getByRole('button', { name: /Paste link/ }))
+    await user().type(screen.getByRole('textbox', { name: /Image links/ }), 'https://res.cloudinary.com/x/1.jpg')
+    await user().click(screen.getByRole('button', { name: 'Add photo' }))
     await user().click(continueButton())
     await user().click(await screen.findByRole('button', { name: /Generate upload files/ }))
 

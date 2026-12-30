@@ -10,10 +10,11 @@ const load = async (q) => {
   return res.catalogues.map(toCatalogueOption)
 }
 
-export default function CataloguePicker({ value, onChange, isMulti = false, placeholder = 'Search catalogue, name or SKU…' }) {
+export default function CataloguePicker({ value, onChange, isMulti = false, placeholder = 'Search catalogue, name or SKU…', id }) {
   return (
     <AsyncSelect
       classNamePrefix="rs"
+      inputId={id}
       cacheOptions
       defaultOptions
       loadOptions={load}

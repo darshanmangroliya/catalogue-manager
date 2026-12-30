@@ -1,5 +1,5 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import {
   AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, ChevronLeft, Copy, Download, Eraser, FilePlus2, FolderOpen,
   ImagePlus, Link2, Palette, Plus, RotateCcw, Save, ShoppingBag, Sparkles, Store, Trash2, TrendingUp, X,
@@ -23,12 +23,13 @@ import LiveWordCheck from '../components/words/LiveWordCheck.jsx'
 import useWordRules from '../components/words/useWordRules.js'
 import MeeshoListingCheck from '../components/MeeshoListingCheck.jsx'
 import LiveListingAudit from '../components/LiveListingAudit.jsx'
-import CatalogueStepper from '../components/wizard/CatalogueStepper.jsx'
+import StepBar from '../components/ui/StepBar.jsx'
 import BatchList, { RemakePrompts } from '../components/wizard/BatchList.jsx'
+import PasteLinkModal from '../components/wizard/PasteLinkModal.jsx'
 import DraftsModal from '../components/wizard/DraftsModal.jsx'
 import AuditMenu from '../components/wizard/AuditMenu.jsx'
 import { ExistingCatalogueDetails, ExistingCataloguePicker } from '../components/wizard/ExistingCatalogue.jsx'
-import { Choice, DesignPart, FreshTemplateBox, PlatformField, Swatch } from '../components/wizard/designParts.jsx'
+import { CharCount, Choice, DesignJump, DesignPart, FreshTemplateBox, PlatformField, Swatch } from '../components/wizard/designParts.jsx'
 import { SelectCard, StepChecklist, StepHeading, StepSection, TypeTag } from '../components/wizard/parts.jsx'
 import ColourOwnText from '../aiListing/ColourOwnText.jsx'
 import WriteWithAi from '../aiListing/WriteWithAi.jsx'
@@ -98,12 +99,14 @@ export default function NewCatalogue() {
   const [feesOpen, setFeesOpen] = useState(false)
   // Drafts in the database.
   const [draftsOpen, setDraftsOpen] = useState(false)
+  const [pasting, setPasting] = useState(null) // { d, c } while photo links are pasted for a colour
+  const [params, setParams] = useSearchParams()
   const [drafts, setDrafts] = useState(null)
   const [draftBusy, setDraftBusy] = useState(null) // 'save' | draft id
   const [openingDraft, setOpeningDraft] = useState(null) // a draft to open after confirming the current work is replaced
   const [savedWork, setSavedWork] = useState(() => (saved.draftId ? workOf(wizardFromSaved(saved, [])) : null))
   const [savedAt, setSavedAt] = useState(null)
-  // Making a file again for an Existing catalogue (shared with "Catalogues made here").
+  // Making a file again for an Existing catalogue (asked again on the review step).
   const [remaking, setRemaking] = useState(null)
   const [remakeAsk, setRemakeAsk] = useState(null) // { id, fields, values }
   const [remakeWarn, setRemakeWarn] = useState(null) // { id, warnings, body }
@@ -261,6 +264,14 @@ export default function NewCatalogue() {
     if (i === STEP.review) return finished ? 'complete' : 'upcoming'
     if (!issues[i].length && (i < step || i <= w.furthest)) return 'complete'
     return 'upcoming'
+  }
+  // What was chosen in each finished step, shown in the step bar.
+  const pickedMarkets = PLATFORMS.filter((m) => chosenBy[m].length)
+  const chosenIn = {
+    accounts: pickedMarkets.flatMap((m) => chosenBy[m]).map((a) => a.storeName).join(', '),
+    type: new Set(pickedMarkets.map((m) => w.types[m])).size > 1 ? 'New and existing' : TYPE_LABEL[w.types[pickedMarkets[0]]],
+    details: [platforms.length ? category?.name : '', ...existingPlatforms.map((m) => existingBatch(m)?.batchCode)].filter(Boolean).join(', '),
+    sarees: platforms.length ? sareeCountText(designs) : '',
   }
   const goTo = async (i) => {
     const to = reachableStep(i, issues)
@@ -435,10 +446,7 @@ export default function NewCatalogue() {
     toast(`Added ${made.length} listing${made.length === 1 ? '' : 's'}: ${made.join(', ')}. Each has a different main photo. You can change the SKUs.${photoNote ? ` ${photoNote}` : ''}`)
   }
   const pasteLink = (d, c) => {
-    const url = window.prompt('Paste the image link (it must start with https://)')
-    if (!url) return
-    if (!/^https?:\/\/\S+$/.test(url.trim())) return toast('That is not a web link.', 'error')
-    setColour(d, c, { images: [...designs[d].colours[c].images, url.trim()].slice(0, imageSlots) })
+    setPasting({ d, c })
   }
 
   // Problems from the server (after a blocked save) and, once asked, everything the form still needs.
@@ -606,6 +614,12 @@ export default function NewCatalogue() {
       setDraftBusy(null)
     }
   }
+  // The Dashboard's "unfinished drafts" opens this page with the list of drafts.
+  useEffect(() => {
+    if (!params.get('drafts')) return
+    openDrafts()
+    setParams({}, { replace: true })
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const askOpenDraft = (d) => (dirty && d.id !== w.draftId ? setOpeningDraft(d) : loadDraft(d))
   const deleteDraft = async (d) => {
     setDraftBusy(d.id)
@@ -647,7 +661,7 @@ export default function NewCatalogue() {
 
   const renderAccounts = () => (
     <>
-      <StepHeading n={1} title="Marketplace & seller accounts" hint="Pick where this catalogue goes. A saree can go to Meesho and Flipkart together; each account gets its own file and its own records." />
+      <StepHeading title="Marketplace & seller accounts" hint="Pick where this catalogue goes. A saree can go to Meesho and Flipkart together; each account gets its own file and its own records." />
       <div className="space-y-5">
         <StepSection title="Marketplace" hint="Pick one or both.">
           <div className="grid gap-3 sm:grid-cols-2">
@@ -693,7 +707,7 @@ export default function NewCatalogue() {
 
   const renderType = () => (
     <>
-      <StepHeading n={2} title="Catalogue type" hint="Choose for each marketplace on its own. A saree can be a new catalogue on Meesho and an existing one on Flipkart." />
+      <StepHeading title="Catalogue type" hint="Choose for each marketplace on its own. A saree can be a new catalogue on Meesho and an existing one on Flipkart." />
       <div className="space-y-5">
         {w.platforms.map((m) => {
           const accts = chosenBy[m]
@@ -745,14 +759,14 @@ export default function NewCatalogue() {
 
   const renderDetails = () => (
     <>
-      <StepHeading n={3} title="Catalogue details" hint={platforms.length && existingPlatforms.length ? 'The category and template for the new catalogue, and the existing catalogue to work on.' : platforms.length ? 'The category fills the fabric details saved for it (HSN, weight, purity …); the template is the marketplace file it goes into.' : 'Pick the existing catalogue to work on.'} />
+      <StepHeading title="Catalogue details" hint={platforms.length && existingPlatforms.length ? 'The category and template for the new catalogue, and the existing catalogue to work on.' : platforms.length ? 'The category fills the fabric details saved for it (HSN, weight, purity …); the template is the marketplace file it goes into.' : 'Pick the existing catalogue to work on.'} />
       <div className="space-y-5">
         {platforms.length > 0 && (
           <StepSection title={<span className="flex flex-wrap items-center gap-2">New catalogue {platforms.map((m) => <MarketplaceTag key={m} marketplace={m} />)}</span>}
             hint="Saved category details and account details are filled in for you; you type only what changes from saree to saree.">
             <div className="space-y-4">
               <div>
-                <p className="label">Saree category <span className="text-red-500">*</span></p>
+                <p className="label">Saree category <span className="text-red-700">*</span></p>
                 {activeCategories.length ? (
                   <div className="flex flex-wrap gap-2">
                     {activeCategories.map((c) => <Choice key={c.id} active={w.categoryId === c.id} onClick={() => update({ categoryId: c.id })}>{c.name}</Choice>)}
@@ -847,7 +861,7 @@ export default function NewCatalogue() {
         </div>
         <header className="flex items-start gap-4 px-4 pt-4 pb-4 sm:px-5">
           <div className="min-w-0 flex-1">
-            <h3 className="text-lg leading-tight font-bold tracking-tight text-slate-900">Design {d + 1}</h3>
+            <h3 className="text-lg leading-tight font-semibold text-slate-900">Design {d + 1}</h3>
             <p className={`mt-0.5 truncate text-sm ${dz.productName ? 'text-slate-600' : 'text-slate-400'}`}>
               {dz.productName || (askName ? 'No product name yet' : 'Flipkart writes the title from the details below')}
             </p>
@@ -864,118 +878,16 @@ export default function NewCatalogue() {
             )}
           </div>
         </header>
+        <DesignJump label={`Parts of design ${d + 1}`} parts={[
+          [`${dz.key}-colours`, many ? 'Colours and photos' : 'Colour and photos', dz.colours.some((_, c) => colourIssues(d, c).length > 0)],
+          (askName || descriptionField) && [`${dz.key}-title`, 'Title and description'],
+          [`${dz.key}-details`, 'Details', shared.length > 0],
+          [`${dz.key}-price`, 'Price'],
+          ((hasM && used.Meesho) || (hasF && used.Flipkart)) && [`${dz.key}-check`, 'Listing check'],
+          [`${dz.key}-final`, 'Final text'],
+        ].filter(Boolean)} />
 
-        {(askName || descriptionField) && (
-          <DesignPart title="Best seller style" hint="Start here: a title in the order of a listing that sells well, and a matching description">
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-              <button type="button" className="btn-primary" onClick={() => setStyling(dz.key)}><TrendingUp className="h-4 w-4" /> Write in best seller style</button>
-              <p className="min-w-0 flex-1 text-sm text-slate-500">Free, without AI. It uses the category's details and the colours you picked, so fill {many ? "every colour's" : 'the'} Color and Blouse Color first. You check the text before it fills this design.</p>
-            </div>
-          </DesignPart>
-        )}
-
-        <DesignPart title="Write with AI" hint="Extra: for search keywords, or fresh ideas from the photos">
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            {dz.colours[0].images.length > 0
-              ? <button type="button" className="btn-secondary text-indigo-700" onClick={() => setWriting(dz.key)}><Sparkles className="h-4 w-4" /> Write with AI</button>
-              : <button type="button" className="btn-secondary" disabled={uploadingKey !== null || !photoHosting?.configured} onClick={() => fileInputs.current[dz.colours[0].key]?.click()}
-                title={photoHosting?.configured ? '' : 'Add your Cloudinary keys in Settings first'}><ImagePlus className="h-4 w-4" /> Add photos first</button>}
-            <p className="min-w-0 flex-1 text-sm text-slate-500">{dz.colours[0].images.length > 0 ? `Uses ${many ? "colour 1's" : 'this saree\'s'} photos and a short description you type. You check the text before it fills this design.` : `The AI looks at the photos${many ? ' of colour 1' : ''}. They show under ${many ? 'Colours' : 'Colour'} below.`}</p>
-          </div>
-        </DesignPart>
-
-        <DesignPart title="Details" hint={both ? 'Same on Meesho and Flipkart, for every colour' : 'Same for every colour'}>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {askName && <div className="sm:col-span-2 lg:col-span-4"><label className="label">Product name <span className="text-red-500">*</span> {hasF && hasM && <span className="font-normal text-slate-400">(Meesho uses it; Flipkart writes its own title)</span>}</label><input className="input" value={dz.productName} onChange={(e) => setDesign(d, { productName: e.target.value })} placeholder="e.g. Royal Peacock Motif & Floral Border Saree" />
-              {many && <p className="mt-1 text-xs text-slate-500">If it names colour 1's colour, each other colour gets its own colour name here too.</p>}</div>}
-            {designFields(sharedDesignFields, dz).map((f) => (
-              <PlatformField key={f.key} field={f} extra={dz.extra} onExtra={(extra) => setDesign(d, { extra })} price={dz.price} colourName={dz.colours[0].extra.Color?.split('::')[0]} many={many} />
-            ))}
-            {descriptionField?.links.length > 1 && (
-              <label className="inline-flex items-center gap-2 text-sm text-slate-600 sm:col-span-2 lg:col-span-4">
-                <input type="checkbox" className="h-4 w-4 accent-indigo-600" checked={dz.dSame !== false} onChange={(e) => setDesign(d, setSameDescription(descriptionField, dz, e.target.checked))} /> Same description on Meesho and Flipkart
-              </label>
-            )}
-          </div>
-          {shared.length > 0 && (
-            <ul className="mt-3 space-y-1 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
-              {shared.map((x, k) => <li key={k}>• {x.message}</li>)}
-            </ul>
-          )}
-          <LiveWordCheck issues={wordIssues[d]} offline={wordRulesOffline} designs={designs} onDesigns={setDesigns} descriptionHeaders={descriptionHeaders} />
-        </DesignPart>
-
-        <DesignPart title="Price" hint={hasF ? 'With what reaches your bank from Flipkart' : 'Per saree, in rupees'}>
-          {!both && (
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <div><label className="label">Selling price (₹)</label><input className="input" inputMode="decimal" value={dz.price} onChange={(e) => setDesign(d, { price: e.target.value })} /></div>
-              <div><label className="label">MRP (₹)</label><input className="input" inputMode="decimal" value={dz.mrp} onChange={(e) => setDesign(d, { mrp: e.target.value })} /></div>
-            </div>
-          )}
-          {both && (
-            <div className="grid gap-3 md:grid-cols-2">
-              <div className="rounded-lg border border-fuchsia-100 bg-fuchsia-50/30 p-3">
-                <p className="mb-2"><MarketplaceTag marketplace="Meesho" /></p>
-                <div className="grid grid-cols-2 gap-3">
-                  <div><label className="label">Selling price (₹)</label><input className="input" inputMode="decimal" value={dz.price} onChange={(e) => setDesign(d, { price: e.target.value })} /></div>
-                  <div><label className="label">MRP (₹)</label><input className="input" inputMode="decimal" value={dz.mrp} onChange={(e) => setDesign(d, { mrp: e.target.value })} /></div>
-                </div>
-              </div>
-              <div className="rounded-lg border border-blue-100 bg-blue-50/30 p-3">
-                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                  <MarketplaceTag marketplace="Flipkart" />
-                  <label className="inline-flex items-center gap-2 text-sm text-slate-600">
-                    <input type="checkbox" className="h-4 w-4 accent-indigo-600" checked={dz.fSame !== false}
-                      onChange={(e) => setDesign(d, e.target.checked ? { fSame: true } : { fSame: false, fPrice: dz.fPrice || dz.price, fMrp: dz.fMrp || dz.mrp })} /> Same as Meesho
-                  </label>
-                </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div><label className="label">Selling price (₹)</label><input className="input disabled:bg-slate-50 disabled:text-slate-500" inputMode="decimal" disabled={dz.fSame !== false} value={flipkartPrice(dz, true).price ?? ''} onChange={(e) => setDesign(d, { fPrice: e.target.value })} /></div>
-                  <div><label className="label">MRP (₹)</label><input className="input disabled:bg-slate-50 disabled:text-slate-500" inputMode="decimal" disabled={dz.fSame !== false} value={flipkartPrice(dz, true).mrp ?? ''} onChange={(e) => setDesign(d, { fMrp: e.target.value })} /></div>
-                </div>
-              </div>
-            </div>
-          )}
-          {hasF && (
-            <SettlementPanel price={flipkartPrice(dz, both).price} fees={fees} onEditFees={() => setFeesOpen(true)}
-              onUsePrice={(p) => setDesign(d, both ? { fSame: false, fPrice: String(p), fMrp: dz.fMrp || dz.mrp } : { price: String(p) })} />
-          )}
-        </DesignPart>
-
-        {((hasM && used.Meesho) || (hasF && used.Flipkart)) && (
-          <DesignPart title="Listing check" hint="Audited as a new listing on each marketplace: the score, and what to fix">
-            <div className={`grid gap-4 [&>*]:mt-0 ${hasM && used.Meesho && hasF && used.Flipkart ? '2xl:grid-cols-2' : ''}`}>
-              {hasM && used.Meesho && (
-                <MeeshoListingCheck template={used.Meesho} category={category} design={dz} imageSlots={imageSlotsOf(used.Meesho)}
-                  context={{ type: 'new', account: newBy.Meesho.map((a) => a.storeName).join(', ') }}
-                  onName={(name) => { setDesign(d, { productName: name }); toast(`Product name set for design ${d + 1}. Check every word is true for this saree.`) }}
-                  onFill={(values, fromButton) => { fillListing(d, values); if (fromButton) toast(`Filled ${Object.keys(values).join(', ')} for design ${d + 1}. Read it through and correct anything that isn't true for this saree.`) }} />
-              )}
-              {hasF && used.Flipkart && (
-                <FlipkartListingCheck template={used.Flipkart} category={category} design={dz} price={flipkartPrice(dz, both).price} mrp={flipkartPrice(dz, both).mrp}
-                  context={{ type: 'new', account: newBy.Flipkart.map((a) => a.storeName).join(', ') }}
-                  imageSlots={imageSlotsOf(used.Flipkart)} onFill={(values, fromButton) => { fillListing(d, values); if (fromButton) toast(`Filled ${Object.keys(values).join(', ')} for design ${d + 1}. Read it through and correct anything that isn't true for this saree.`) }} />
-              )}
-            </div>
-          </DesignPart>
-        )}
-        {PLATFORMS.some((m) => onlyDesignFields[m].length > 0) && (
-          <DesignPart title="More details" hint={both ? 'Asked by one platform only' : undefined}>
-            <div className={`grid gap-3 ${both ? 'xl:grid-cols-2' : ''}`}>
-              {PLATFORMS.filter((m) => onlyDesignFields[m].length > 0).map((m) => (
-                <div key={m} className={`rounded-md border p-3 ${m === 'Flipkart' ? 'border-blue-100' : 'border-fuchsia-100'}`}>
-                  {both && <p className="mb-2 flex items-center gap-2 text-sm font-semibold text-slate-700"><MarketplaceTag marketplace={m} /> only</p>}
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    {onlyDesignFields[m].map((f) => (
-                      <PlatformField key={f.key} field={f} extra={dz.extra} onExtra={(extra) => setDesign(d, { extra })} price={dz.price} colourName={dz.colours[0].extra.Color?.split('::')[0]} many={many} />
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </DesignPart>
-        )}
-        <DesignPart title={many ? 'Colours' : 'Colour'} hint={many ? 'SKU, colour and photos for each' : 'SKU, colour and photos'}>
+        <DesignPart id={`${dz.key}-colours`} title={many ? 'Colours and photos' : 'Colour and photos'} hint={many ? 'SKU, colour and photos for each' : 'SKU, colour and photos'}>
           <div className="space-y-3">
             {dz.colours.map((cz, c) => {
               const cIssues = colourIssues(d, c)
@@ -985,8 +897,8 @@ export default function NewCatalogue() {
                   <Swatch extra={cz.extra} n={c + 1} className="absolute inset-y-0 left-0 w-4 items-start rounded-none pt-2 text-[11px]" />
                   <div className="flex items-start gap-3">
                     <div className="grid flex-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                      <div><label className="label">SKU <span className="text-red-500">*</span></label><input className="input" value={cz.sku} maxLength={skuLimit || undefined} onChange={(e) => setColour(d, c, { sku: e.target.value })}
-                        placeholder={c > 0 && dz.colours[0].sku ? `e.g. ${dz.colours[0].sku} - RED` : 'e.g. NEW MORLO - BLUE 004'} /></div>
+                      <div><label className="label" htmlFor={`${cz.key}-sku-7`}>SKU <span className="text-red-700">*</span></label><input id={`${cz.key}-sku-7`} className="input" value={cz.sku} maxLength={skuLimit || undefined} onChange={(e) => setColour(d, c, { sku: e.target.value })}
+                        placeholder={c > 0 && dz.colours[0].sku ? `e.g. ${dz.colours[0].sku} - RED` : 'e.g. NEW MORLO - BLUE 004'} /><CharCount value={cz.sku} max={skuLimit} /></div>
                       {colourFields.map((f) => (
                         <div key={f.key}>
                           <PlatformField field={both && f.links.length === 1 ? { ...f, column: { ...f.column, header: `${f.column.header} (${f.links[0].platform} only)` } } : f}
@@ -1001,20 +913,20 @@ export default function NewCatalogue() {
                     )}
                   </div>
                   <div className="mt-3">
-                    <p className="label">Photos <span className="text-red-500">*</span> <span className="font-normal text-slate-400">({cz.images.length}/{imageSlots}, the first is the main photo{fewerPhotos ? `. ${fewerPhotos[0]} takes the first ${fewerPhotos[1]}` : ''}. JPG, PNG or WEBP up to {MAX_PHOTO_MB} MB. Keep the same order for every colour, e.g. front, pallu, blouse, border. Only the SKU and the main photo are checked for duplicates)</span></p>
+                    <p className="label">Photos <span className="text-red-700">*</span> <span className="font-normal text-slate-400">({cz.images.length}/{imageSlots}, the first is the main photo{fewerPhotos ? `. ${fewerPhotos[0]} takes the first ${fewerPhotos[1]}` : ''}. JPG, PNG or WEBP up to {MAX_PHOTO_MB} MB. Keep the same order for every colour, e.g. front, pallu, blouse, border. Only the SKU and the main photo are checked for duplicates)</span></p>
                     <div className="flex flex-wrap items-center gap-2">
                       {cz.images.map((url, k) => (
-                        <div key={url + k} className="relative h-20 w-16 overflow-hidden rounded-lg border border-slate-200 bg-slate-50">
-                          <img src={url} alt="" className="h-full w-full object-cover" onError={(e) => { e.currentTarget.style.opacity = 0.2; e.currentTarget.parentElement.title = 'This photo link does not open. Check it or add the photo again.' }} />
-                          <button className="absolute top-0.5 right-0.5 rounded-full bg-white/90 p-0.5 text-slate-600 shadow hover:text-red-600" onClick={() => setColour(d, c, { images: cz.images.filter((_, j) => j !== k) })} aria-label="Remove photo">
-                            <X className="h-3 w-3" />
+                        <div key={url + k} className="relative h-28 w-21 overflow-hidden rounded-md border border-slate-200 bg-slate-50">
+                          <img src={url} alt={k === 0 ? 'Main photo' : `Photo ${k + 1}`} loading="lazy" className="h-full w-full object-cover" onError={(e) => { e.currentTarget.style.opacity = 0.2; e.currentTarget.parentElement.title = 'This photo link does not open. Check it or add the photo again.' }} />
+                          <button className="absolute top-0.5 right-0.5 cursor-pointer rounded bg-white p-1 text-slate-700 shadow-sm hover:text-red-600" onClick={() => setColour(d, c, { images: cz.images.filter((_, j) => j !== k) })} aria-label="Remove photo">
+                            <X className="h-3.5 w-3.5" />
                           </button>
                           <span className="absolute bottom-0 left-0 rounded-tr bg-black/60 px-1 text-[10px] font-semibold text-white">{k === 0 ? 'Main' : k + 1}</span>
                           {k > 0 && (
                             // Same order for every colour (e.g. 1 front, 2 pallu, 3 blouse, 4 border): move a photo one place earlier.
-                            <button className="absolute right-0.5 bottom-0.5 rounded-full bg-white/90 p-0.5 text-slate-600 shadow hover:text-indigo-600" aria-label={`Move photo ${k + 1} to place ${k}`} title="Move one place earlier"
+                            <button className="absolute right-0.5 bottom-0.5 cursor-pointer rounded bg-white p-1 text-slate-700 shadow-sm hover:text-indigo-600" aria-label={`Move photo ${k + 1} to place ${k}`} title="Move one place earlier"
                               onClick={() => setColour(d, c, { images: cz.images.map((u, j) => (j === k - 1 ? cz.images[k] : j === k ? cz.images[k - 1] : u)) })}>
-                              <ChevronLeft className="h-3 w-3" />
+                              <ChevronLeft className="h-3.5 w-3.5" />
                             </button>
                           )}
                         </div>
@@ -1023,16 +935,16 @@ export default function NewCatalogue() {
                         <>
                           <input type="file" multiple accept="image/jpeg,image/png,image/webp" className="hidden" ref={(el) => { fileInputs.current[cz.key] = el }}
                             onChange={(e) => { addPhotos(d, c, e.target.files); e.target.value = '' }} />
-                          <button className="btn-secondary h-20" disabled={uploadingKey !== null || !photoHosting?.configured} onClick={() => fileInputs.current[cz.key]?.click()}
+                          <button className="btn-secondary h-28 flex-col border-dashed px-4" disabled={uploadingKey !== null || !photoHosting?.configured} onClick={() => fileInputs.current[cz.key]?.click()}
                             title={photoHosting?.configured ? '' : 'Add your Cloudinary keys in Settings first'}>
                             {uploadingKey === cz.key ? <Spinner className="h-4 w-4" /> : <ImagePlus className="h-4 w-4" />} {uploadingKey === cz.key ? 'Uploading…' : 'Add photos'}
                           </button>
-                          <button className="btn-ghost h-20 text-xs" onClick={() => pasteLink(d, c)}><Link2 className="h-4 w-4" /> Paste link</button>
+                          <button className="btn-ghost h-28 flex-col px-4 text-xs" onClick={() => pasteLink(d, c)}><Link2 className="h-4 w-4" /> Paste link</button>
                         </>
                       )}
                     </div>
                     {cz.images.length > 1 && (
-                      <button className="btn-secondary mt-3 px-4 py-2.5 text-indigo-700" onClick={() => makeListingPerPhoto(d, c)}
+                      <button className="btn-secondary mt-3" onClick={() => makeListingPerPhoto(d, c)}
                         title={`Adds ${cz.images.length - 1} more listing${cz.images.length === 2 ? '' : 's'} of this saree, each with another photo first and the next SKU number (… 001 → … 002)`}>
                         <Copy className="h-5 w-5" /> Make photo listings
                       </button>
@@ -1076,7 +988,118 @@ export default function NewCatalogue() {
             <Palette className="h-4 w-4" /> Add another colour of this design
           </button>
         </DesignPart>
-        <div className="border-t border-slate-100 p-4 sm:p-5"><FinalText design={dz} used={used} category={category} /></div>
+
+        {(askName || descriptionField) && (
+          <DesignPart id={`${dz.key}-title`} title="Best seller style" hint="A title in the order of a listing that sells well, and a matching description">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <button type="button" className="btn-primary" onClick={() => setStyling(dz.key)}><TrendingUp className="h-4 w-4" /> Write in best seller style</button>
+              <p className="min-w-0 flex-1 text-sm text-slate-500">Free, without AI. It uses the category's details and the colours you picked, so fill {many ? "every colour's" : 'the'} Color and Blouse Color first. You check the text before it fills this design.</p>
+            </div>
+          </DesignPart>
+        )}
+
+        <DesignPart title="Write with AI" hint="Extra: for search keywords, or fresh ideas from the photos">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            {dz.colours[0].images.length > 0
+              ? <button type="button" className="btn-secondary text-indigo-700" onClick={() => setWriting(dz.key)}><Sparkles className="h-4 w-4" /> Write with AI</button>
+              : <button type="button" className="btn-secondary" disabled={uploadingKey !== null || !photoHosting?.configured} onClick={() => fileInputs.current[dz.colours[0].key]?.click()}
+                title={photoHosting?.configured ? '' : 'Add your Cloudinary keys in Settings first'}><ImagePlus className="h-4 w-4" /> Add photos first</button>}
+            <p className="min-w-0 flex-1 text-sm text-slate-500">{dz.colours[0].images.length > 0 ? `Uses ${many ? "colour 1's" : 'this saree\'s'} photos and a short description you type. You check the text before it fills this design.` : `The AI looks at the photos${many ? ' of colour 1' : ''}. They show above, with ${many ? 'each colour' : 'the colour'}.`}</p>
+          </div>
+        </DesignPart>
+
+        <DesignPart id={`${dz.key}-details`} title="Details" hint={both ? 'Same on Meesho and Flipkart, for every colour' : 'Same for every colour'}>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {askName && <div className="sm:col-span-2 lg:col-span-4"><label className="label" htmlFor={`${dz.key}-product-name-0`}>Product name <span className="text-red-700">*</span> {hasF && hasM && <span className="font-normal text-slate-400">(Meesho uses it; Flipkart writes its own title)</span>}</label><input id={`${dz.key}-product-name-0`} className="input" value={dz.productName} onChange={(e) => setDesign(d, { productName: e.target.value })} placeholder="e.g. Royal Peacock Motif & Floral Border Saree" /><CharCount value={dz.productName} show />
+              {many && <p className="mt-1 text-xs text-slate-500">If it names colour 1's colour, each other colour gets its own colour name here too.</p>}</div>}
+            {designFields(sharedDesignFields, dz).map((f) => (
+              <PlatformField key={f.key} field={f} extra={dz.extra} onExtra={(extra) => setDesign(d, { extra })} price={dz.price} colourName={dz.colours[0].extra.Color?.split('::')[0]} many={many} />
+            ))}
+            {descriptionField?.links.length > 1 && (
+              <label className="inline-flex items-center gap-2 text-sm text-slate-600 sm:col-span-2 lg:col-span-4">
+                <input type="checkbox" className="h-4 w-4" checked={dz.dSame !== false} onChange={(e) => setDesign(d, setSameDescription(descriptionField, dz, e.target.checked))} /> Same description on Meesho and Flipkart
+              </label>
+            )}
+          </div>
+          {shared.length > 0 && (
+            <ul className="mt-3 space-y-1 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+              {shared.map((x, k) => <li key={k}>• {x.message}</li>)}
+            </ul>
+          )}
+          <LiveWordCheck issues={wordIssues[d]} offline={wordRulesOffline} designs={designs} onDesigns={setDesigns} descriptionHeaders={descriptionHeaders} />
+        </DesignPart>
+
+        <DesignPart id={`${dz.key}-price`} title="Price" hint={hasF ? 'With what reaches your bank from Flipkart' : 'Per saree, in rupees'}>
+          {!both && (
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div><label className="label" htmlFor={`${dz.key}-selling-price-1`}>Selling price (₹)</label><input id={`${dz.key}-selling-price-1`} className="input" inputMode="decimal" value={dz.price} onChange={(e) => setDesign(d, { price: e.target.value })} /></div>
+              <div><label className="label" htmlFor={`${dz.key}-mrp-2`}>MRP (₹)</label><input id={`${dz.key}-mrp-2`} className="input" inputMode="decimal" value={dz.mrp} onChange={(e) => setDesign(d, { mrp: e.target.value })} /></div>
+            </div>
+          )}
+          {both && (
+            <div className="grid gap-3 md:grid-cols-2">
+              <div className="rounded-lg border border-fuchsia-100 bg-fuchsia-50/30 p-3">
+                <p className="mb-2"><MarketplaceTag marketplace="Meesho" /></p>
+                <div className="grid grid-cols-2 gap-3">
+                  <div><label className="label" htmlFor={`${dz.key}-selling-price-3`}>Selling price (₹)</label><input id={`${dz.key}-selling-price-3`} className="input" inputMode="decimal" value={dz.price} onChange={(e) => setDesign(d, { price: e.target.value })} /></div>
+                  <div><label className="label" htmlFor={`${dz.key}-mrp-4`}>MRP (₹)</label><input id={`${dz.key}-mrp-4`} className="input" inputMode="decimal" value={dz.mrp} onChange={(e) => setDesign(d, { mrp: e.target.value })} /></div>
+                </div>
+              </div>
+              <div className="rounded-lg border border-blue-100 bg-blue-50/30 p-3">
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                  <MarketplaceTag marketplace="Flipkart" />
+                  <label className="inline-flex items-center gap-2 text-sm text-slate-600">
+                    <input type="checkbox" className="h-4 w-4" checked={dz.fSame !== false}
+                      onChange={(e) => setDesign(d, e.target.checked ? { fSame: true } : { fSame: false, fPrice: dz.fPrice || dz.price, fMrp: dz.fMrp || dz.mrp })} /> Same as Meesho
+                  </label>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div><label className="label" htmlFor={`${dz.key}-selling-price-5`}>Selling price (₹)</label><input id={`${dz.key}-selling-price-5`} className="input disabled:bg-slate-50 disabled:text-slate-500" inputMode="decimal" disabled={dz.fSame !== false} value={flipkartPrice(dz, true).price ?? ''} onChange={(e) => setDesign(d, { fPrice: e.target.value })} /></div>
+                  <div><label className="label" htmlFor={`${dz.key}-mrp-6`}>MRP (₹)</label><input id={`${dz.key}-mrp-6`} className="input disabled:bg-slate-50 disabled:text-slate-500" inputMode="decimal" disabled={dz.fSame !== false} value={flipkartPrice(dz, true).mrp ?? ''} onChange={(e) => setDesign(d, { fMrp: e.target.value })} /></div>
+                </div>
+              </div>
+            </div>
+          )}
+          {hasF && (
+            <SettlementPanel price={flipkartPrice(dz, both).price} fees={fees} onEditFees={() => setFeesOpen(true)}
+              onUsePrice={(p) => setDesign(d, both ? { fSame: false, fPrice: String(p), fMrp: dz.fMrp || dz.mrp } : { price: String(p) })} />
+          )}
+        </DesignPart>
+
+        {((hasM && used.Meesho) || (hasF && used.Flipkart)) && (
+          <DesignPart id={`${dz.key}-check`} title="Listing check" hint="Audited as a new listing on each marketplace: the score, and what to fix">
+            <div className={`grid gap-4 [&>*]:mt-0 ${hasM && used.Meesho && hasF && used.Flipkart ? '2xl:grid-cols-2' : ''}`}>
+              {hasM && used.Meesho && (
+                <MeeshoListingCheck template={used.Meesho} category={category} design={dz} imageSlots={imageSlotsOf(used.Meesho)}
+                  context={{ type: 'new', account: newBy.Meesho.map((a) => a.storeName).join(', ') }}
+                  onName={(name) => { setDesign(d, { productName: name }); toast(`Product name set for design ${d + 1}. Check every word is true for this saree.`) }}
+                  onFill={(values, fromButton) => { fillListing(d, values); if (fromButton) toast(`Filled ${Object.keys(values).join(', ')} for design ${d + 1}. Read it through and correct anything that isn't true for this saree.`) }} />
+              )}
+              {hasF && used.Flipkart && (
+                <FlipkartListingCheck template={used.Flipkart} category={category} design={dz} price={flipkartPrice(dz, both).price} mrp={flipkartPrice(dz, both).mrp}
+                  context={{ type: 'new', account: newBy.Flipkart.map((a) => a.storeName).join(', ') }}
+                  imageSlots={imageSlotsOf(used.Flipkart)} onFill={(values, fromButton) => { fillListing(d, values); if (fromButton) toast(`Filled ${Object.keys(values).join(', ')} for design ${d + 1}. Read it through and correct anything that isn't true for this saree.`) }} />
+              )}
+            </div>
+          </DesignPart>
+        )}
+        {PLATFORMS.some((m) => onlyDesignFields[m].length > 0) && (
+          <DesignPart title="More details" hint={both ? 'Asked by one platform only' : undefined}>
+            <div className={`grid gap-3 ${both ? 'xl:grid-cols-2' : ''}`}>
+              {PLATFORMS.filter((m) => onlyDesignFields[m].length > 0).map((m) => (
+                <div key={m} className={`rounded-md border p-3 ${m === 'Flipkart' ? 'border-blue-100' : 'border-fuchsia-100'}`}>
+                  {both && <p className="mb-2 flex items-center gap-2 text-sm font-semibold text-slate-700"><MarketplaceTag marketplace={m} /> only</p>}
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {onlyDesignFields[m].map((f) => (
+                      <PlatformField key={f.key} field={f} extra={dz.extra} onExtra={(extra) => setDesign(d, { extra })} price={dz.price} colourName={dz.colours[0].extra.Color?.split('::')[0]} many={many} />
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </DesignPart>
+        )}
+        <div id={`${dz.key}-final`} className="scroll-mt-32 border-t border-slate-200 p-4 sm:p-5"><FinalText design={dz} used={used} category={category} /></div>
       </article>
     )
   }
@@ -1116,7 +1139,7 @@ export default function NewCatalogue() {
 
   const renderSarees = () => (
     <>
-      <StepHeading n={4} title="Sarees & photos" hint={platforms.length ? 'Type each design once. Its colours get their own SKU, colour and photos. The listing check audits each design as a new listing while you type.' : 'What the existing catalogue holds, and what you can change and audit here.'} />
+      <StepHeading title="Sarees & photos" hint={platforms.length ? 'Type each design once. Its colours get their own SKU, colour and photos. The listing check audits each design as a new listing while you type.' : 'What the existing catalogue holds, and what you can change and audit here.'} />
       <div className="space-y-5">
         {platforms.length > 0 && (
           <section aria-label="New catalogue sarees">
@@ -1128,7 +1151,7 @@ export default function NewCatalogue() {
                   <p className="mt-0.5 text-sm text-slate-500">These sarees go to <b>{chosenNew.map((a) => a.storeName).join(', ')}</b> with the same SKUs and photos. Each account gets its own file{hasF ? ', and each Flipkart file keeps that account\'s template name' : ''}.</p>
                 )}
               </div>
-              <button className="inline-flex items-center gap-1.5 rounded-lg border border-red-300 bg-white px-3 py-1.5 text-sm font-semibold text-red-700 transition-colors hover:border-red-500 hover:bg-red-50" onClick={() => setClearing(true)}><Eraser className="h-4 w-4" /> Clear form</button>
+              <button className="btn-ghost text-red-700 hover:bg-red-50 hover:text-red-800" onClick={() => setClearing(true)}><Eraser className="h-4 w-4" /> Clear form</button>
             </div>
             {serverBanners}
             <div className="space-y-4">{designs.map(renderDesign)}</div>
@@ -1158,11 +1181,11 @@ export default function NewCatalogue() {
 
   const renderReview = () => (
     <>
-      <StepHeading n={5} title="Review & generate" hint="Check everything once more. Nothing is uploaded to Meesho or Flipkart: you get the file to upload on the seller panel yourself." />
+      <StepHeading title="Review & generate" hint="Check everything once more. Nothing is uploaded to Meesho or Flipkart: you get the file to upload on the seller panel yourself." />
       {finished ? (
         <div className="card p-5">
           <p className="flex items-center gap-2 text-lg font-semibold text-emerald-800"><CheckCircle2 className="h-5 w-5" /> {finished.batches.length + finished.remade.length} file{finished.batches.length + finished.remade.length === 1 ? '' : 's'} ready</p>
-          <p className="mt-1 text-sm text-slate-600">They are downloading now. Upload each one on its own account's seller panel, then record it under <b>Catalogues made here</b> below or on <Link className="text-indigo-700 underline" to="/history">Upload History</Link>.</p>
+          <p className="mt-1 text-sm text-slate-600">They are downloading now. Upload each one on its own account's seller panel, then record it on <Link className="font-semibold text-indigo-700 underline" to="/catalogues">Catalogues</Link>.</p>
           <ul className="mt-3 divide-y divide-slate-100 rounded-lg border border-slate-200">
             {[...finished.batches.map((b) => ['new', b]), ...finished.remade.map((b) => ['existing', b])].map(([t, b]) => (
               <li key={`${t}:${b.id}`} className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm">
@@ -1191,7 +1214,7 @@ export default function NewCatalogue() {
               </ul>
             </div>
           ) : (
-            <p className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"><CheckCircle2 className="h-4 w-4" /> Every required detail is filled in. {canFinish ? `Press ${finalLabel} to check the text and make the file${existingToMake.length + chosenNew.length > 1 ? 's' : ''}.` : ''}</p>
+            <p className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"><CheckCircle2 className="h-4 w-4 shrink-0" /> Every required detail is filled in. {canFinish ? `Press ${finalLabel} to check the text and make the file${existingToMake.length + chosenNew.length > 1 ? 's' : ''}.` : ''}</p>
           )}
           {serverBanners}
           {platforms.length > 0 && allValid && <ComplianceReport request={JSON.stringify(newRequest())} designs={designs} onDesigns={setDesigns} descriptionHeaders={descriptionHeaders} />}
@@ -1237,12 +1260,12 @@ export default function NewCatalogue() {
                 <button type="button" className="text-xs font-semibold text-indigo-700 underline" onClick={() => goTo(STEP.sarees)}>Edit in step 4</button>
               </div>
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[46rem]">
+                <table className="stack-table w-full">
                   <thead><tr><th className="th">Saree</th><th className="th">SKU</th><th className="th">Price</th><th className="th">MRP</th><th className="th">Photos</th>{platforms.map((m) => <th key={m} className="th">{m} check</th>)}</tr></thead>
                   <tbody className="divide-y divide-slate-100">
                     {designs.flatMap((dz, d) => dz.colours.map((cz, c) => (
                       <tr key={cz.key}>
-                        <td className="td">
+                        <td className="td stack-title">
                           <div className="flex items-center gap-3">
                             <span className="h-12 w-9 shrink-0 overflow-hidden rounded border border-slate-200 bg-slate-50">{cz.images[0] && <img src={cz.images[0]} alt="" className="h-full w-full object-cover" />}</span>
                             <span className="min-w-0">
@@ -1251,13 +1274,13 @@ export default function NewCatalogue() {
                             </span>
                           </div>
                         </td>
-                        <td className="td font-medium">{cz.sku || <span className="text-red-600">Missing</span>}</td>
-                        <td className="td whitespace-nowrap">{money(dz.price)}{both && dz.fSame === false ? <span className="block text-xs text-slate-500">Flipkart {money(dz.fPrice)}</span> : null}</td>
-                        <td className="td whitespace-nowrap">{money(dz.mrp)}{both && dz.fSame === false ? <span className="block text-xs text-slate-500">Flipkart {money(dz.fMrp)}</span> : null}</td>
-                        <td className="td">{cz.images.length ? cz.images.length : <span className="text-red-600">None</span>}</td>
+                        <td className="td font-medium" data-label="SKU">{cz.sku || <span className="text-red-600">Missing</span>}</td>
+                        <td className="td whitespace-nowrap" data-label="Price">{money(dz.price)}{both && dz.fSame === false ? <span className="block text-xs text-slate-500">Flipkart {money(dz.fPrice)}</span> : null}</td>
+                        <td className="td whitespace-nowrap" data-label="MRP">{money(dz.mrp)}{both && dz.fSame === false ? <span className="block text-xs text-slate-500">Flipkart {money(dz.fMrp)}</span> : null}</td>
+                        <td className="td" data-label="Photos">{cz.images.length ? cz.images.length : <span className="text-red-600">None</span>}</td>
                         {platforms.map((m) => {
                           const a = reviewAudits[d]?.[m]
-                          return <td key={m} className="td">{a ? <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ring-1 ${a.score >= 85 ? 'bg-emerald-50 text-emerald-800 ring-emerald-200' : a.score >= 60 ? 'bg-amber-50 text-amber-800 ring-amber-200' : 'bg-red-50 text-red-800 ring-red-200'}`} title={`New ${m} listing: ${a.issues.length} thing${a.issues.length === 1 ? '' : 's'} to improve`}>{a.score}/100</span> : '—'}</td>
+                          return <td key={m} className="td" data-label={`${m} check`}>{a ? <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ring-1 ${a.score >= 85 ? 'bg-emerald-50 text-emerald-800 ring-emerald-200' : a.score >= 60 ? 'bg-amber-50 text-amber-800 ring-amber-200' : 'bg-red-50 text-red-800 ring-red-200'}`} title={`New ${m} listing: ${a.issues.length} thing${a.issues.length === 1 ? '' : 's'} to improve`}>{a.score}/100</span> : '—'}</td>
                         })}
                       </tr>
                     )))}
@@ -1333,7 +1356,7 @@ export default function NewCatalogue() {
         template={templates.find((t) => t.id === liveAudit?.templateId) || templateOf(liveAudit?.market || 'Flipkart') || templates.find((t) => t.marketplace === (liveAudit?.market || 'Flipkart'))}
         onCopied={(text) => toast(text, 'info')} />
 
-      <CatalogueStepper steps={STEPS} current={step} status={stepStatus} onSelect={goTo} />
+      <StepBar label="New catalogue steps" steps={STEPS.map((s, i) => ({ ...s, note: (stepStatus(i) === 'complete' && chosenIn[s.id]) || s.description }))} current={step} status={stepStatus} onSelect={goTo} />
 
       <div className="mx-auto max-w-6xl">
         {screens[step]()}
@@ -1347,13 +1370,12 @@ export default function NewCatalogue() {
         )}
       </div>
 
-      <BatchList batches={batches} setBatches={setBatches} loadBatches={loadBatches} remaking={remaking} remake={remakeBatch}
-        ask={remakeAsk} setAsk={setRemakeAsk} warn={remakeWarn} setWarn={setRemakeWarn} />
+      <BatchList batches={batches} setBatches={setBatches} />
 
       {/* Back, Save as draft and Continue stay in the same place on every step. */}
-      <div className="fixed right-0 bottom-0 left-0 z-30 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur lg:left-64">
+      <div className="fixed right-0 bottom-0 left-0 z-30 border-t border-slate-200 bg-white px-4 py-3 lg:left-(--sidebar-w)">
         <div className="mx-auto flex max-w-6xl items-center gap-2 sm:gap-3">
-          <button type="button" className="btn-secondary" onClick={() => goTo(step - 1)} disabled={step === 0}>
+          <button type="button" aria-label="Back" className="btn-secondary" onClick={() => goTo(step - 1)} disabled={step === 0}>
             <ArrowLeft className="h-4 w-4" /> <span className="hidden sm:inline">Back</span>
           </button>
           <p className="hidden min-w-0 flex-1 truncate text-sm text-slate-500 md:block" aria-live="polite">
@@ -1390,6 +1412,8 @@ export default function NewCatalogue() {
           onKeep={(ai) => patchDesign(writingDesign.key, { ai })} onClose={() => setWriting(null)}
           onUse={(patch) => { patchDesign(writingDesign.key, patch); toast('Text added to the design. Read it through, then fill the SKU, prices and other details.') }} />
       )}
+      <PasteLinkModal open={Boolean(pasting)} room={pasting ? imageSlots - (designs[pasting.d]?.colours[pasting.c]?.images.length || 0) : 0} onClose={() => setPasting(null)}
+        onAdd={(links) => { setColour(pasting.d, pasting.c, { images: [...designs[pasting.d].colours[pasting.c].images, ...links].slice(0, imageSlots) }); setPasting(null) }} />
       <DraftsModal open={draftsOpen} onClose={() => setDraftsOpen(false)} drafts={drafts} currentId={w.draftId} onOpen={askOpenDraft} onDelete={deleteDraft} busyId={draftBusy === 'save' ? null : draftBusy}
         onStartOver={hasWork(w) || w.platforms.length > 0 ? () => { setDraftsOpen(false); setRestarting(true) } : null} />
       <ConfirmDialog open={Boolean(openingDraft)} onClose={() => setOpeningDraft(null)} onConfirm={() => loadDraft(openingDraft)} title="Open this draft?" confirmLabel="Open draft"

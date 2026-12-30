@@ -8,7 +8,7 @@ export const MAX_COMPETITORS = 3
 export function Section({ n, title, children }) {
   return (
     <section className="mt-5">
-      <h4 className="text-sm font-bold text-slate-900">{n}. {title}</h4>
+      <h4 className="text-sm font-semibold text-slate-900">{n}. {title}</h4>
       <div className="mt-1.5 text-sm text-slate-700">{children}</div>
     </section>
   )
@@ -73,7 +73,7 @@ export function CompetitorPicker({ rivals, onChange, market = 'Flipkart', hint =
 export function CompetitorReport({ cmp }) {
   return (
     <div className="mt-6 border-t border-slate-200 pt-4">
-      <h4 className="text-base font-bold text-slate-900">Competitor analysis</h4>
+      <h4 className="text-base font-semibold text-slate-900">Competitor analysis</h4>
       <div className="mt-2 overflow-x-auto">
         <table className="w-full text-sm">
           <thead><tr className="text-left text-slate-500">

@@ -15,7 +15,7 @@ export default function AttributeEditor({ attributes, onChange }) {
         <div className="mb-1 flex items-center justify-between gap-2">
           <label className="text-sm font-medium text-slate-700" htmlFor={`ai-detail-${key}`}>{label}</label>
           <label className={`flex items-center gap-1.5 text-xs ${check ? 'font-semibold text-amber-900' : 'text-slate-500'}`}>
-            <input type="checkbox" className="h-4 w-4 accent-indigo-600" checked={filled && a.confirmed} disabled={!filled} aria-label={`${label} is correct`} onChange={(e) => set(key, { confirmed: e.target.checked })} />
+            <input type="checkbox" className="h-4 w-4" checked={filled && a.confirmed} disabled={!filled} aria-label={`${label} is correct`} onChange={(e) => set(key, { confirmed: e.target.checked })} />
             {check ? 'Tick if correct' : filled ? ({ photo: 'Seen in the photo', notes: 'From your description', form: 'From your form' }[a.source] || 'Confirmed') : 'Not filled'}
           </label>
         </div>

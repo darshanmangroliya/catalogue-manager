@@ -142,14 +142,14 @@ export function ExistingCatalogueDetails({ batch, template, category, account, o
           </button>
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[40rem]">
+          <table className="stack-table w-full">
             <thead>
               <tr><th className="th">Saree</th><th className="th">Price</th><th className="th">MRP</th><th className="th">Photos</th><th className="th">Status</th><th className="th text-center">Live</th></tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {batch.rows.map((r) => (
                 <tr key={r.sku}>
-                  <td className="td">
+                  <td className="td stack-title">
                     <div className="flex items-center gap-3">
                       <span className="h-12 w-9 shrink-0 overflow-hidden rounded border border-slate-200 bg-slate-50">
                         {r.images?.[0] && <img src={r.images[0]} alt="" className="h-full w-full object-cover" onError={(e) => { e.currentTarget.style.opacity = 0.2 }} />}
@@ -160,12 +160,12 @@ export function ExistingCatalogueDetails({ batch, template, category, account, o
                       </span>
                     </div>
                   </td>
-                  <td className="td whitespace-nowrap">{money(r.price)}</td>
-                  <td className="td whitespace-nowrap">{money(r.mrp)}</td>
-                  <td className="td">{r.images?.length || 0}</td>
-                  <td className="td">{r.rejected ? <span className="text-rose-700" title={r.rejected}>Refused at QC</span> : r.live ? <span className="text-emerald-700">Live</span> : <span className="text-slate-500">{batch.uploadedAt ? 'Waiting for QC' : 'Not uploaded'}</span>}</td>
-                  <td className="td text-center">
-                    <input type="checkbox" className="h-4 w-4 accent-indigo-600" aria-label={`${r.sku} is live on ${account?.storeName || 'the account'}`} checked={live.has(r.sku)}
+                  <td className="td whitespace-nowrap" data-label="Price">{money(r.price)}</td>
+                  <td className="td whitespace-nowrap" data-label="MRP">{money(r.mrp)}</td>
+                  <td className="td" data-label="Photos">{r.images?.length || 0}</td>
+                  <td className="td" data-label="Status">{r.rejected ? <span className="text-rose-700" title={r.rejected}>Refused at QC</span> : r.live ? <span className="text-emerald-700">Live</span> : <span className="text-slate-500">{batch.uploadedAt ? 'Waiting for QC' : 'Not uploaded'}</span>}</td>
+                  <td className="td text-center" data-label="Live">
+                    <input type="checkbox" className="h-4 w-4" aria-label={`${r.sku} is live on ${account?.storeName || 'the account'}`} checked={live.has(r.sku)}
                       onChange={(e) => setLive((s) => { const n = new Set(s); if (e.target.checked) n.add(r.sku); else n.delete(r.sku); return n })} />
                   </td>
                 </tr>
