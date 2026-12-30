@@ -140,6 +140,9 @@ test('spellings, plurals, Hindi, and words that only look alike', () => {
   assert.deepEqual(has('FIRST-COPY'), ['FIRST-COPY'])
   assert.deepEqual(has('firstcopy and 1st  copy'), ['firstcopy', '1st  copy'])
   assert.deepEqual(has('two replicas'), ['replicas'])
+  // A plural is not another word: "cod" (cash on delivery) must not stop "colour codes".
+  assert.deepEqual(has('Colour codes match the photos.'), [])
+  assert.deepEqual(has('COD available'), ['COD available'])
   assert.deepEqual(has('यह नकली साड़ी है'), ['नकली'])
   assert.deepEqual(has('copyright fakeer nextdoor'), [])
 })

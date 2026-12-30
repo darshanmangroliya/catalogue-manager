@@ -34,8 +34,8 @@ function patternOf(word, { plural = true } = {}) {
   const tokens = tokensOf(word)
   if (!tokens.length) return ''
   const last = tokens[tokens.length - 1]
-  // "replica" also finds "replicas" and "replica's".
-  const ending = plural && /^[a-z]{3,}$/.test(last) && !last.endsWith('s') ? "(?:e?s|['’]s)?" : ''
+  // "replica" also finds "replicas" and "replica's". Only words like "box" take "es", so "cod" doesn't find "codes".
+  const ending = plural && /^[a-z]{3,}$/.test(last) && !last.endsWith('s') ? `(?:${/(?:[xzo]|ch|sh)$/.test(last) ? 'e?s' : 's'}|['’]s)?` : ''
   return tokens.map(escapeRe).join(GAP) + ending
 }
 const regexOf = (words, flags, { whole = true, plural = true } = {}) => {
