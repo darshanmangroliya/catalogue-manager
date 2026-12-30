@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { brandsNamed, wordSwaps } from '../src/utils/meeshoWords.js'
+import { brandsNamed, replaceWords, wordSwaps } from '../src/utils/meeshoWords.js'
 
 const words = [{ word: 'navy blue', instead: 'dark blue' }, { word: 'navy', instead: 'dark blue' }, { word: 'next', instead: 'upcoming' }, { word: 'desi', instead: '' }]
 const design = (productName, extra = {}) => ({ productName, extra, colours: [{ sku: 'A', images: [], extra: { Color: 'Red' } }, { sku: 'B', images: [], extra: { Color: 'Navy Blue' } }] })
@@ -34,4 +34,12 @@ test('the final text: Meesho gets its replaced words and own colour, Flipkart th
     { marketplaces: ['Meesho'], title: 'Rama Blue Saree', description: 'A rama blue saree.' },
     { marketplaces: ['Flipkart'], title: null, description: 'A aqua blue saree.' },
   ])
+})
+
+test('a phrase Meesho writes with an underscore is found as it is typed', () => {
+  for (const word of ['elegant accessories', 'Elegant_Accessories']) {
+    const list = [{ word, instead: 'matching accessories' }]
+    assert.equal(replaceWords('Pair with elegant accessories or Elegant-Accessories.', list), 'Pair with matching accessories or Matching accessories.')
+    assert.deepEqual(wordSwaps([design('Red Saree', { 'Product Description': 'With elegant accessories.' })], list), [{ word: 'elegant accessories', instead: 'matching accessories', sarees: 2 }])
+  }
 })

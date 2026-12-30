@@ -1,4 +1,4 @@
-import { GROUP_HEADERS, MULTI_SEPARATOR, checkRows, findWords, replaceWords } from './catalogueBuilder.service.js'
+import { GROUP_HEADERS, MULTI_SEPARATOR, checkRows, findWords, replaceWords, wordKey } from './catalogueBuilder.service.js'
 import { isDescriptionHeader } from './templateImport.service.js'
 
 // Works out, for each saree QC refused, why it was refused in plain words and what can honestly be done about it:
@@ -35,13 +35,13 @@ const TYPES = [
   ['value', /invalid|not (an? )?(allowed|valid|supported)|allowed values?|incorrect|exceed|at most|max(imum)?\b|too long|too short|characters?/i],
 ]
 
-/** The words a message names: "next(Warning) detected in …" → ["next"]. */
-export const wordsNamed = (message) => [...String(message || '').matchAll(/([\p{L}\p{N}' &-]+?)\s*\((?:warning|error)\)\s*detected/giu)].map((m) => m[1].trim()).filter(Boolean)
+/** The words a message names: "next(Warning) detected in …" → ["next"], "Elegant_Accessories(Warning) …" → ["Elegant Accessories"]. */
+export const wordsNamed = (message) => [...String(message || '').matchAll(/([\p{L}\p{N}_' &-]+?)\s*\((?:warning|error)\)\s*detected/giu)].map((m) => m[1].replace(/_/g, ' ').trim()).filter(Boolean)
 
 /** The words Meesho refused in a result file that are not in Settings → Listing words yet. */
 export function newRefusedWords(reasons, known = []) {
-  const have = new Set(known.map((w) => low(w.word)))
-  return [...new Set(reasons.flatMap((r) => splitReasons(r)).flatMap(wordsNamed).map(low))].filter((w) => w.length <= 60 && !have.has(w))
+  const have = new Set(known.map((w) => wordKey(w.word)))
+  return [...new Set(reasons.flatMap((r) => splitReasons(r)).flatMap(wordsNamed).map(low))].filter((w) => w.length <= 60 && !have.has(wordKey(w)))
 }
 export const reasonType = (message) => TYPES.find(([, re]) => re.test(message))?.[0] || 'other'
 
