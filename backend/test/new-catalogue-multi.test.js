@@ -85,7 +85,7 @@ test('Meesho and Flipkart together make exactly the files the separate flow make
   // Today's flow: Meesho first, then Flipkart, one platform at a time.
   const sepM = await agent.post('/api/catalogue-builder/generate-all').send({ templateId: mt.id, categoryId: cat.id, accountIds: [m1.id, m2.id], rows: meeshoRows() })
   assert.equal(sepM.status, 201, JSON.stringify(sepM.body))
-  const sepF = await agent.post('/api/catalogue-builder/generate-all').send({ templateId: ft.id, categoryId: cat.id, accountIds: [f1.id, f2.id], rows: flipkartRows() })
+  const sepF = await agent.post('/api/catalogue-builder/generate-all').send({ templateId: ft.id, categoryId: cat.id, accountIds: [f1.id, f2.id], rows: flipkartRows(), sameSaree: SKUS })
   assert.equal(sepF.status, 201, JSON.stringify(sepF.body))
   const separate = await filesOf([...sepM.body.batches, ...sepF.body.batches])
   // Deleting them (as if not uploaded) frees the SKUs and photos for the second run.
@@ -159,12 +159,12 @@ test('a problem on either platform blocks everything, and says which platform it
   res = await agent.post('/api/catalogue-builder/check-multi').send({ categoryId: cat.id, groups: [{ templateId: mt.id, accountIds: [m1.id], rows: twice(meeshoRows()) }, { templateId: ft.id, accountIds: [f1.id], rows: twice(flipkartRows()) }] })
   assert.equal(res.body.duplicates.filter((d) => d.kind === 'sku').length, 1)
 
-  // A SKU already imported on a ticked account blocks both platforms.
+  // A SKU already imported on a ticked account blocks both platforms, reported once; confirming doesn't help.
   const AccountCatalogue = (await import('../src/models/AccountCatalogue.js')).default
   await AccountCatalogue.create({ account: f1.id, marketplace: 'Flipkart', sellerSku: SKUS[1], source: 'imported' })
-  res = await agent.post('/api/catalogue-builder/generate-multi').send({ categoryId: cat.id, groups: groups(flipkartRows()) })
+  res = await agent.post('/api/catalogue-builder/generate-multi').send({ categoryId: cat.id, groups: groups(flipkartRows()), sameSaree: SKUS })
   assert.equal(res.status, 409)
-  assert.ok(res.body.duplicates.some((d) => d.row === 1 && d.kind === 'sku'))
+  assert.deepEqual(res.body.duplicates.filter((d) => d.kind === 'sku').map((d) => [d.row, d.confirm]), [[1, false]])
   assert.equal((await agent.get('/api/catalogue-builder/batches')).body.batches.length, 0)
 })
 
@@ -247,13 +247,13 @@ test('Meesho refuses "navy" (a brand name): its file gets "dark blue" instead, F
 
   // The list is in Settings: starts with the defaults, and can be changed.
   const { replaceWords } = await import('../src/services/catalogueBuilder.service.js')
-  assert.deepEqual((await agent.get('/api/settings/meesho-words')).body.words.map((w) => w.word), ['navy blue', 'navy', 'maroon', 'an', 'desi', 'real', 'chocolate brown', 'chocolate', 'honey', 'care', 'next to', 'next', 'aqua'])
+  assert.deepEqual((await agent.get('/api/settings/meesho-words')).body.words.map((w) => w.word), ['navy blue', 'navy', 'maroon', 'an', 'desi', 'real', 'chocolate brown', 'chocolate', 'honey', 'care', 'next to', 'next', 'aqua blue', 'aqua'])
   // "Care(Warning) detected in PRODUCT DESCRIPTION" made every row INVALID.
   assert.equal(replaceWords('Care: cold water wash only.', (await agent.get('/api/settings/meesho-words')).body.words), 'Washing: cold water wash only.')
   // "next(Warning) detected in PRODUCT DESCRIPTION" did too. NEXT is a brand.
   assert.equal(replaceWords('Get ready for your next party. Next to the border.', (await agent.get('/api/settings/meesho-words')).body.words), 'Get ready for your upcoming party. Beside the border.')
   // "Aqua(Warning) detected in PRODUCT NAME": also flagged in the description.
-  assert.equal(replaceWords('Aqua Blue Saree. This aqua blue saree', (await agent.get('/api/settings/meesho-words')).body.words), 'Rama Blue Saree. This rama blue saree')
+  assert.equal(replaceWords('Aqua Blue Saree. This aqua blue saree', (await agent.get('/api/settings/meesho-words')).body.words), 'Rama Saree. This rama saree')
   // As on Meesho's QC report: "maroon" and "an" also made the rows INVALID.
   const real = 'This maroon saree comes with an unstitched navy blue blouse piece. Banarasi weave.'
   assert.equal(replaceWords(real, (await agent.get('/api/settings/meesho-words')).body.words), 'This deep red saree comes with one unstitched dark blue blouse piece. Banarasi weave.')
@@ -264,20 +264,35 @@ test('Meesho refuses "navy" (a brand name): its file gets "dark blue" instead, F
   assert.equal(replaceWords('Kolam design, kolamwork', saved.body.words), 'Rangoli design, kolamwork')
 })
 
+test('titles of listings that sell well are kept for Best seller style', async () => {
+  const url = '/api/settings/best-seller-titles'
+  assert.deepEqual((await agent.get(url)).body.titles, [])
+  const saved = await agent.put(url).send({ titles: [' Soft Silk Saree with Zari Border ', 'Soft Silk Saree with Zari Border'] })
+  assert.deepEqual(saved.body.titles, ['Soft Silk Saree with Zari Border'])
+  assert.deepEqual((await agent.get(url)).body.titles, saved.body.titles)
+  assert.equal((await agent.put(url).send({ titles: [''] })).status, 400)
+})
+
 test('a word added to the defaults later ("care") joins a list saved before, once', async () => {
   const { default: AppSetting } = await import('../src/models/AppSetting.js')
   // A list saved by an older version of the app (no record of later words).
   await AppSetting.create({ _id: 'meeshoWords', data: { words: [{ word: 'navy', instead: 'dark blue' }] } })
-  assert.deepEqual((await agent.get('/api/settings/meesho-words')).body.words.map((w) => w.word), ['navy', 'care', 'next to', 'next', 'aqua'])
+  assert.deepEqual((await agent.get('/api/settings/meesho-words')).body.words.map((w) => w.word), ['navy', 'care', 'next to', 'next', 'aqua blue', 'aqua'])
   // Deleted by the seller afterwards: it stays deleted.
   await agent.put('/api/settings/meesho-words').send({ words: [{ word: 'navy', instead: 'dark blue' }] })
   assert.deepEqual((await agent.get('/api/settings/meesho-words')).body.words.map((w) => w.word), ['navy'])
   // A list saved when only "care" had been added gets the newer words, and a deleted "care" does not come back.
   await AppSetting.updateOne({ _id: 'meeshoWords' }, { $set: { 'data.added': ['care'] } })
-  assert.deepEqual((await agent.get('/api/settings/meesho-words')).body.words.map((w) => w.word), ['navy', 'next to', 'next', 'aqua'])
+  assert.deepEqual((await agent.get('/api/settings/meesho-words')).body.words.map((w) => w.word), ['navy', 'next to', 'next', 'aqua blue', 'aqua'])
+  // A list that got "aqua" first gets "aqua blue" too, and the longer one wins: "Rama", not "Rama Blue".
+  await AppSetting.updateOne({ _id: 'meeshoWords' }, { $set: { 'data.words': [{ word: 'aqua', instead: 'rama' }], 'data.added': ['care', 'next to', 'next', 'aqua'] } })
+  const { words } = (await agent.get('/api/settings/meesho-words')).body
+  assert.deepEqual(words.map((w) => w.word), ['aqua', 'aqua blue'])
+  const { replaceWords } = await import('../src/services/catalogueBuilder.service.js')
+  assert.equal(replaceWords('Aqua Blue Saree in aqua', words), 'Rama Saree in rama')
 })
 
-test('copies and other brands\' names are refused on both platforms; the list is in Settings', async () => {
+test('copies and other brands\' names are refused on both platforms', async () => {
   const { m1, f1, mt, ft, cat } = await setup()
   const withText = (rows, key, t) => rows.map((x) => ({ ...x, extra: { ...x.extra, [key]: t } }))
   const check = async (t) => (await agent.post('/api/catalogue-builder/check-multi').send({ categoryId: cat.id, groups: [
@@ -290,21 +305,13 @@ test('copies and other brands\' names are refused on both platforms; the list is
     assert.ok(res.problems.some((p) => p.message.startsWith('Meesho') && p.message.toLowerCase().includes(word.toLowerCase())), JSON.stringify(res.problems))
   }
   // Flipkart's real file has a Description column (the test template has none): the same check runs there.
-  const { checkRows, DEFAULT_BLOCKED_WORDS } = await import('../src/services/catalogueBuilder.service.js')
+  const { checkRows } = await import('../src/services/catalogueBuilder.service.js')
   const fk = { marketplace: 'Flipkart', columns: [{ header: 'Description', source: 'row', options: [], required: false }] }
-  const fkProblems = checkRows(fk, { blockedWords: DEFAULT_BLOCKED_WORDS }, [{ sku: 'X1', extra: { Description: 'Manish Malhotra style lookalike saree' } }])
-  assert.ok(fkProblems.some((p) => p.message.includes('Flipkart can block') && p.message.includes('Manish Malhotra') && p.message.includes('lookalike')), JSON.stringify(fkProblems))
+  const fkProblems = checkRows(fk, {}, [{ sku: 'X1', extra: { Description: 'Manish Malhotra style lookalike saree' } }])
+  assert.deepEqual(fkProblems.map((p) => [p.field, p.blockedWord]), [['Description', true], ['Description', true]])
+  assert.ok(fkProblems[0].message.includes('Manish Malhotra') && fkProblems[1].message.includes('lookalike'), JSON.stringify(fkProblems))
   // Whole words only: "copyright" and "fakeer" are not "copy of" / "fake".
   assert.equal((await check('Soft silk saree with zari border, fakeer motif.')).ok, true)
-
-  const list = (await agent.get('/api/settings/blocked-words')).body.words
-  assert.ok(list.includes('replica') && list.includes('Sabyasachi'))
-  const saved = await agent.put('/api/settings/blocked-words').send({ words: ['Kolam'] })
-  assert.equal(saved.status, 200, JSON.stringify(saved.body))
-  assert.deepEqual(saved.body.words, ['Kolam'])
-  assert.equal((await check('Replica saree')).ok, true)
-  assert.equal((await check('Kolam saree')).ok, false)
-  assert.equal((await agent.put('/api/settings/blocked-words').send({ words: [''] })).status, 400)
 })
 
 test('contact details and links in a name or description are refused before any file is made', async () => {
@@ -530,7 +537,7 @@ test('a Flipkart account is never filled from another account\'s template', asyn
 
   // Without its own copy, Flipkart Store 2 would get Flipkart Store 1's shared file: stopped, nothing made.
   assert.equal((await agent.delete(`/api/templates/${ft.id}/accounts/${f2.id}/file`)).status, 200)
-  const body = { categoryId: cat.id, groups: [{ templateId: ft.id, accountIds: [f2.id], rows: flipkartRows() }] }
+  const body = { categoryId: cat.id, groups: [{ templateId: ft.id, accountIds: [f2.id], rows: flipkartRows() }], sameSaree: SKUS }
   const blocked = await agent.post('/api/catalogue-builder/generate-multi').send(body)
   assert.equal(blocked.status, 409, JSON.stringify(blocked.body))
   assert.match(blocked.body.accountProblems.find((p) => p.accountId === f2.id).message, /no Flipkart template of its own yet.*downloaded on Flipkart Store 1's Flipkart account \(seller aaaa1111\)/)

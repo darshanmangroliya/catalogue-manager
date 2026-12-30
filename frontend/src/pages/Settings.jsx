@@ -116,7 +116,7 @@ export default function Settings() {
           ))}
         </nav>
 
-        <div className="card p-5">
+        <div className="card min-w-0 p-5">
           {tab === 'profile' && (
             <>
               <h2 className="text-base font-semibold text-slate-900">Profile</h2>

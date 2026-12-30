@@ -20,3 +20,18 @@ test('finds brands of the template list, but not names that only describe a sare
   assert.deepEqual(brandsNamed('A khadi saree', brands), [])
   assert.deepEqual(brandsNamed('Any text', []), [])
 })
+
+test('the final text: Meesho gets its replaced words and own colour, Flipkart the text as typed', async () => {
+  const { finalTexts } = await import('../src/utils/meeshoWords.js')
+  const used = {
+    Meesho: { id: 'm', columns: [{ header: 'Product Name', source: 'row', rowField: 'productName' }, { header: 'Product Description', source: 'row' }] },
+    Flipkart: { id: 'f', columns: [{ header: 'Description', source: 'row' }] },
+  }
+  const d = { productName: 'Red Saree', extra: { 'Product Description': 'A red saree.', Description: 'A red saree.' }, colours: [{ extra: { Color: 'Red' } }, { extra: { Color: 'Aqua Blue' } }] }
+  const [red, aqua] = finalTexts({ design: d, used, words: [{ word: 'aqua', instead: 'rama' }] })
+  assert.deepEqual(red.texts, [{ marketplaces: ['Meesho', 'Flipkart'], title: 'Red Saree', description: 'A red saree.' }])
+  assert.deepEqual(aqua.texts, [
+    { marketplaces: ['Meesho'], title: 'Rama Blue Saree', description: 'A rama blue saree.' },
+    { marketplaces: ['Flipkart'], title: null, description: 'A aqua blue saree.' },
+  ])
+})

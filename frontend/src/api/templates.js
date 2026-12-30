@@ -24,8 +24,12 @@ export const templatesApi = {
 export const builderApi = {
   check: (data) => api.post('/catalogue-builder/check', data).then((r) => r.data),
   checkAll: (data) => api.post('/catalogue-builder/check-all', data).then((r) => r.data),
+  // The blocked words of every file these sarees would make: [{ marketplace, critical, warnings, issues }].
+  checkWords: (data) => api.post('/catalogue-builder/check-words', data, { timeout: 60000 }).then((r) => r.data.wordReports),
   generateAll: (data) => api.post('/catalogue-builder/generate-all', data, { timeout: 180000 }).then((r) => r.data.batches),
   generateMulti: (data) => api.post('/catalogue-builder/generate-multi', data, { timeout: 300000 }).then((r) => r.data.batches),
+  // The SKUs that already exist in any account: [{ sku, accounts, confirm, message }].
+  skuCheck: (skus, accountIds) => api.post('/catalogue-builder/sku-check', { skus, accountIds }).then((r) => r.data.taken),
   zipUrl: (ids) => `/api/catalogue-builder/batches/zip?ids=${ids.join(',')}`,
   generate: (data) => api.post('/catalogue-builder/generate', data, { timeout: 120000 }).then((r) => r.data.batch),
   uploadImages: (files) => {
@@ -78,7 +82,8 @@ export const meeshoWordsApi = {
   },
 }
 
-export const blockedWordsApi = {
-  get: () => api.get('/settings/blocked-words').then((r) => r.data.words),
-  save: (words) => api.put('/settings/blocked-words', { words }).then((r) => r.data.words),
+// Titles of listings that sell well, for "Best seller style" on New Catalogue.
+export const bestSellerTitlesApi = {
+  get: () => api.get('/settings/best-seller-titles').then((r) => r.data.titles),
+  save: (titles) => api.put('/settings/best-seller-titles', { titles }).then((r) => r.data.titles),
 }

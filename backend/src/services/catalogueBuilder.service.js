@@ -3,6 +3,8 @@ import CatalogueBatch from '../models/CatalogueBatch.js'
 import SellerAccount from '../models/SellerAccount.js'
 import { writeCells } from './xlsx.service.js'
 import { emptyValueFor, isDescriptionHeader, isFabricField, isListingTextHeader, isRequired } from './templateImport.service.js'
+import { rowIssues, issueMessage } from './wordCheck.service.js'
+import { isCritical } from '../../../shared/wordCheck.js'
 import { fingerprintsFor, lookalikePhoto, samePhoto } from './photoMatch.service.js'
 
 // Builds the upload-ready file for a "New Catalogue": the platform template, filled with
@@ -88,20 +90,14 @@ export const DEFAULT_MEESHO_WORDS = [
   { word: 'next', instead: 'upcoming' },
   // "Aqua(Warning) detected in PRODUCT NAME" and in the description (Luxaro, December 2026): "Aqua Blue … Saree". The
   // Color column may still say Aqua Blue: Meesho's own list has it, and only the text was flagged.
+  // The seller calls that shade Rama, not Rama Blue.
+  { word: 'aqua blue', instead: 'rama' },
   { word: 'aqua', instead: 'rama' },
 ]
 
 // Words added to the defaults after sellers may have saved their own list: added to a saved list once (a seller who
 // then deletes one keeps it deleted).
-export const LATER_MEESHO_WORDS = ['care', 'next to', 'next', 'aqua']
-
-// Words never allowed in a listing's name or description on either platform: copies and fakes (counterfeit and
-// trademark rules), and well-known saree brands and designers, which only their owners may use.
-export const DEFAULT_BLOCKED_WORDS = [
-  'replica', 'first copy', '1st copy', 'master copy', 'copy of', 'dupe', 'fake', 'inspired by', 'look alike', 'lookalike',
-  'Sabyasachi', 'Manish Malhotra', 'Nalli', 'Pothys', 'Kalki', 'Biba', 'Fabindia', 'Manyavar', 'Mohey', 'Global Desi',
-  'Satya Paul', 'Ritu Kumar', 'Taneira', 'Kalamandir', 'Soch', 'Meena Bazaar',
-]
+export const LATER_MEESHO_WORDS = ['care', 'next to', 'next', 'aqua blue', 'aqua']
 
 /** The listed words found in a text (whole words, any case). */
 export function findWords(text, words = []) {
@@ -135,14 +131,6 @@ export function replaceWords(text, words = []) {
   }
   return first // words that keep bringing each other back: checkRows stops the file
 }
-
-// Contact details and links, which Meesho and Flipkart do not allow in a listing's name or description.
-const CONTACT_PATTERNS = [
-  [/\b[\w.+-]+@[\w-]+\.[\w.]+\b/, 'an email address'],
-  [/(?:https?:\/\/|www\.)\S+|\b[a-z0-9-]+\.(?:com|in|net|org|shop|store)\b/i, 'a web link'],
-  [/(?:\+?91[\s-]?)?\b[6-9]\d{4}[\s-]?\d{5}\b/, 'a phone number'],
-  [/\b(?:whats\s?app|call\s+(?:me|us|now)|contact\s+(?:me|us))\b/i, 'a request to contact you'],
-]
 
 const colourKey = (r) => Object.entries(r.extra || {}).filter(([k]) => /^colou?r$/i.test(k)).map(([, v]) => str(v).toLowerCase()).join('|')
 
@@ -243,16 +231,8 @@ export function checkRows(template, sources, rows) {
     if (typeCol && slaCol && values.get(typeCol.header).toLowerCase() === 'express' && !['1', '2'].includes(values.get(slaCol.header))) {
       problems.push({ row: i, field: slaCol.header, source: slaCol.source, message: 'With Express, Procurement SLA is in hours: use 1 or 2 (hours).' })
     }
-    // Marketplaces refuse contact details and links in the name and description (buyers must order through them),
-    // and copies, fakes and other brands' names.
-    for (const c of template.columns) {
-      if (c.source !== 'row' || !(c.rowField === 'productName' || isDescriptionHeader(c.header))) continue
-      const v = values.get(c.header) || ''
-      const blocked = findWords(v, sources.blockedWords || [])
-      if (blocked.length) problems.push({ row: i, field: c.header, source: 'row', message: `${c.header} has “${blocked.join('”, “')}”. ${template.marketplace} can block listings that name other brands or copies: take it out (Settings → Listing words).` })
-      const found = CONTACT_PATTERNS.find(([re]) => re.test(v))
-      if (found) problems.push({ row: i, field: c.header, source: 'row', message: `${c.header} has ${found[1]}. ${template.marketplace} does not allow contact details or links in listings: take it out.` })
-    }
+    // Copies, other brands, offers, contact details …: a critical one stops the file, wherever the text was typed.
+    for (const x of rowIssues(template, sources, row).filter(isCritical)) problems.push({ row: i, field: x.field, source: x.from, blockedWord: true, message: issueMessage(x) })
     // The last check of a Meesho file: no refused word is left in it, whoever wrote the text.
     if (template.marketplace === 'Meesho') {
       for (const c of template.columns.filter(isBuyerText)) {
@@ -285,29 +265,62 @@ export function sareeColour(row) {
 const otherColour = (a, b) => Boolean(a) && Boolean(b) && a !== b
 
 /**
+ * The SKUs that can't be used yet for a new saree, looked up in EVERY account on both platforms: imported or added
+ * listings, and catalogues made here. Returns Map(SKU key → { sku, accounts, confirm, message }).
+ *   In an account the new catalogue goes to (accountIds; every account when not given): always stopped.
+ *   Only in other accounts: stopped until the seller says it is the same saree (`sameSaree` has its SKU), so one
+ *   saree keeps one SKU everywhere, and another saree can't take that SKU by mistake.
+ */
+export async function takenSkus(skus, { accountIds = null, sameSaree = [], exceptBatchId } = {}) {
+  const typed = new Map()
+  for (const sku of skus) if (skuKey(sku) && !typed.has(skuKey(sku))) typed.set(skuKey(sku), str(sku))
+  if (!typed.size) return new Map()
+  const keys = [...typed.keys()]
+  const [accounts, listings, batches] = await Promise.all([
+    SellerAccount.find().select('label marketplace').lean(),
+    AccountCatalogue.find({ sellerSkuKey: { $in: keys } }).select('account sellerSkuKey').lean(),
+    CatalogueBatch.find({ 'rows.skuKey': { $in: keys }, ...(exceptBatchId ? { _id: { $ne: exceptBatchId } } : {}) }).select('account rows.skuKey').lean(),
+  ])
+  // Stores can have the same name on both platforms, so the platform is said unless the name already has it.
+  const names = new Map(accounts.map((a) => [String(a._id), a.label.toLowerCase().includes(a.marketplace.toLowerCase()) ? a.label : `${a.label} (${a.marketplace})`]))
+  const chosen = accountIds && new Set(accountIds.map(String))
+  const confirmed = new Set(sameSaree.map(skuKey))
+  const found = new Map(keys.map((k) => [k, { chosen: new Set(), other: new Set() }]))
+  const add = (key, account) => found.get(key)?.[!chosen || chosen.has(String(account)) ? 'chosen' : 'other'].add(names.get(String(account)) || 'a deleted account')
+  for (const l of listings) add(l.sellerSkuKey, l.account)
+  for (const b of batches) for (const r of b.rows) add(r.skuKey, b.account)
+
+  const taken = new Map()
+  for (const [key, where] of found) {
+    const sku = typed.get(key)
+    if (where.chosen.size) {
+      const list = [...where.chosen].sort()
+      taken.set(key, { sku, accounts: list, confirm: false, message: `SKU ${sku} already exists in ${list.join(', ')}. Untick ${list.length === 1 ? 'that account' : 'those accounts'} in step 1, or use a new SKU.` })
+    } else if (where.other.size && !confirmed.has(key)) {
+      const list = [...where.other].sort()
+      taken.set(key, { sku, accounts: list, confirm: true, message: `SKU ${sku} already exists in ${list.join(', ')}. Say if it is the same saree, or use a new SKU.` })
+    }
+  }
+  return taken
+}
+
+/**
  * The duplicate check on Save: every SKU, and the main (first) photo of every saree, is checked against what is
  * already recorded and against the other rows. Any clash blocks the whole batch. Photos after the first one are
  * never a clash.
  *
- * SKUs are checked account by account: with `accountIds` (the accounts ticked on the screen), only listings and
- * catalogues of THOSE accounts count, so SR2001 live in Meesho 1 doesn't stop SR2001 going to Meesho 2. Without
- * `accountIds` every account counts (the old, strict behaviour).
+ * SKUs: see takenSkus. `skuAccountIds` are all the accounts of this Save, when `accountIds` has one platform's only.
  *
- * Main photos are still checked in every account: a photo already used by ANOTHER SKU blocks wherever it is.
- * The same saree (same SKU) may reuse its own photos in any account it isn't listed in yet, and a saree made in
- * this app (New Catalogue) for the OTHER platform may be made again with the same SKU and photos.
+ * Main photos are checked in every account: a photo already used by ANOTHER SKU blocks wherever it is. The same
+ * saree (same SKU) may reuse its own photos in any account it isn't listed in yet, and on the other platform.
  */
-export async function findDuplicates(rows, { exceptBatchId, marketplace, accountIds = null } = {}) {
+export async function findDuplicates(rows, { exceptBatchId, marketplace, accountIds = null, skuAccountIds = accountIds, sameSaree = [] } = {}) {
   const duplicates = []
   const keys = rows.map((r) => skuKey(r.sku))
-  const accountDocs = await SellerAccount.find().select('label marketplace')
+  const accountDocs = await SellerAccount.find().select('label')
   const accounts = new Map(accountDocs.map((a) => [String(a._id), a.label]))
-  const accountMarket = new Map(accountDocs.map((a) => [String(a._id), a.marketplace]))
-  // A record made by the New Catalogue screen on the other platform doesn't block.
   const otherPlatform = (m) => Boolean(marketplace) && Boolean(m) && m !== marketplace
-  // Only the ticked accounts count for SKUs (all accounts when none are given).
   const chosen = accountIds ? new Set(accountIds.map(String)) : null
-  const inChosen = (account) => !chosen || chosen.has(String(account))
 
   // Same SKU twice in this catalogue.
   const firstRow = new Map()
@@ -317,33 +330,8 @@ export async function findDuplicates(rows, { exceptBatchId, marketplace, account
     else firstRow.set(k, i)
   })
 
-  const wanted = [...new Set(keys.filter(Boolean))]
-  if (wanted.length) {
-    const [listings, batches] = await Promise.all([
-      AccountCatalogue.find({ sellerSkuKey: { $in: wanted } }).select('account marketplace sellerSku sellerSkuKey source catalogue').lean(),
-      CatalogueBatch.find({ 'rows.skuKey': { $in: wanted }, ...(exceptBatchId ? { _id: { $ne: exceptBatchId } } : {}) }).select('batchCode account marketplace rows.skuKey').lean(),
-    ])
-    // A Product with this SKU is the same saree (Products are made from New Catalogue too), so it never blocks:
-    // only a listing or catalogue in a ticked account does.
-    for (const k of wanted) {
-      const inAccounts = new Set()
-      for (const l of listings) {
-        if (l.sellerSkuKey !== k || !inChosen(l.account)) continue
-        const madeByNewCatalogue = l.source === 'app' && !l.catalogue
-        if (madeByNewCatalogue && otherPlatform(l.marketplace || accountMarket.get(String(l.account)))) continue
-        inAccounts.add(accounts.get(String(l.account)) || 'a deleted account')
-      }
-      for (const b of batches) {
-        if (!b.rows.some((r) => r.skuKey === k) || otherPlatform(b.marketplace) || !inChosen(b.account)) continue
-        inAccounts.add(accounts.get(String(b.account)) || 'a deleted account')
-      }
-      if (!inAccounts.size) continue
-      const i = firstRow.get(k)
-      const where = [...inAccounts]
-      const message = `SKU ${rows[i].sku} already exists in ${where.join(', ')}.`
-      duplicates.push({ row: i, kind: 'sku', sku: rows[i].sku, message, accounts: where })
-    }
-  }
+  const taken = await takenSkus(rows.map((r) => r.sku), { accountIds: skuAccountIds, sameSaree, exceptBatchId })
+  for (const [key, x] of taken) duplicates.push({ row: firstRow.get(key), kind: 'sku', ...x })
 
   // Same MAIN (first) photo as another saree, here or in any account. Only the first photo counts: the
   // other photos may be shared, so one design can be listed several times with its photos in a different
@@ -373,7 +361,7 @@ export async function findDuplicates(rows, { exceptBatchId, marketplace, account
       }
       const reported = new Set()
       for (const old of older) {
-        // The same saree (same SKU) made for the other platform may use the same photos.
+        // The same saree (same SKU) on the other platform may use the same photos.
         if (otherPlatform(old.marketplace) && old.skuKey === keys[i]) continue
         // The same saree (same SKU) listed in an account that isn't ticked may use its own photos here.
         if (chosen && !chosen.has(old.account) && old.skuKey === keys[i]) continue
@@ -492,6 +480,9 @@ export async function buildFile(template, fileBuffer, sources, rows) {
   if (rows.length > template.lastDataRow - template.firstDataRow + 1) {
     throw new Error(`This template takes at most ${template.lastDataRow - template.firstDataRow + 1} sarees at a time.`)
   }
+  // The last gate: whoever calls this, no file is made with a critical blocked word in it.
+  const stop = rows.flatMap((row) => rowIssues(template, sources, row).filter(isCritical).map((x) => `${row.sku}: ${issueMessage(x)}`))
+  if (stop.length) throw new Error(stop[0])
   const cells = new Map()
   variantGroups(rows).forEach((row, i) => {
     const r = template.firstDataRow + i

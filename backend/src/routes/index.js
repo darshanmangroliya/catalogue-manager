@@ -14,6 +14,7 @@ import reportRoutes from './reports.routes.js'
 import draftRoutes from './drafts.routes.js'
 import flipkartApiRoutes from '../flipkartApi/routes.js'
 import qcFixRoutes from './qcFix.routes.js'
+import wordRuleRoutes from './wordRules.routes.js'
 import aiListingRoutes from '../aiListing/routes.js'
 import { builderRouter, settingsRouter } from './catalogueBuilder.routes.js'
 
@@ -38,6 +39,7 @@ router.use('/catalogue-drafts', draftRoutes)
 router.use('/qc-fix', qcFixRoutes)
 router.use('/ai-listing', aiListingRoutes)
 router.use('/settings', settingsRouter)
+router.use('/word-rules', wordRuleRoutes)
 router.use('/flipkart-api', flipkartApiRoutes)
 // Product images from backend/uploads, for signed-in users only. File names are random and never reused,
 // so the browser may cache them for a long time.
