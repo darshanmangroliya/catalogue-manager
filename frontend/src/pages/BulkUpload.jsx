@@ -16,15 +16,17 @@ import { cataloguesApi } from '../api/catalogues.js'
 import { duplicatesApi } from '../api/duplicates.js'
 import { apiError } from '../api/client.js'
 import useDebounced from '../utils/useDebounced.js'
+import useCurrentInView from '../utils/useCurrentInView.js'
 import { formatINR } from '../utils/format.js'
 
 const STEPS = ['Catalogues', 'Marketplace', 'Accounts', 'Duplicate check', 'Make the files']
 
 function Stepper({ step }) {
+  const row = useCurrentInView(step)
   return (
-    <ol className="card mb-6 flex items-center gap-2 overflow-x-auto p-4">
+    <ol ref={row} className="card mb-6 flex items-center gap-2 overflow-x-auto p-4">
       {STEPS.map((s, i) => (
-        <li key={s} className="flex shrink-0 items-center gap-2">
+        <li key={s} aria-current={i === step ? 'step' : undefined} className="flex shrink-0 items-center gap-2">
           <span className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold ${
             i < step ? 'bg-indigo-600 text-white' : i === step ? 'bg-indigo-600 text-white ring-4 ring-indigo-100' : 'bg-slate-100 text-slate-500'
           }`}>

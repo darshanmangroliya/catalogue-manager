@@ -11,6 +11,7 @@ import PageHeader from '../components/ui/PageHeader.jsx'
 import Select from '../components/ui/Select.jsx'
 import Toggle from '../components/ui/Toggle.jsx'
 import Spinner from '../components/ui/Spinner.jsx'
+import useCurrentInView from '../utils/useCurrentInView.js'
 
 const TABS = [
   ['profile', 'Profile & security', User],
@@ -44,6 +45,7 @@ export default function Settings() {
   const [params, setParams] = useSearchParams()
   const [tab, setTab] = useState(TABS.some(([k]) => k === params.get('tab')) ? params.get('tab') : 'profile')
   const openTab = (k) => { setTab(k); setErrors({}); setParams(k === 'profile' ? {} : { tab: k }, { replace: true }) }
+  const tabs = useCurrentInView(tab)
   const [saving, setSaving] = useState(false)
   const [s, setS] = useState({
     name: user?.name || '', email: user?.email || '', current: '', next: '', confirm: '',
@@ -104,7 +106,7 @@ export default function Settings() {
     <>
       <PageHeader title="Settings" subtitle="Your profile, photo hosting, listing words and rules" />
       <div className="grid gap-6 lg:grid-cols-[240px_1fr]">
-        <nav aria-label="Settings" className="card flex h-fit gap-0.5 overflow-x-auto p-1.5 lg:block">
+        <nav ref={tabs} aria-label="Settings" className="card flex h-fit gap-0.5 overflow-x-auto p-1.5 lg:block">
           {TABS.map(([k, label, Icon]) => (
             <button key={k} type="button" aria-current={tab === k ? 'page' : undefined} onClick={() => openTab(k)} className={`flex w-full shrink-0 cursor-pointer items-center gap-2.5 rounded-md px-3 py-2 text-left text-sm font-medium max-lg:w-auto ${tab === k ? 'bg-slate-100 text-slate-900 [&>svg]:text-indigo-600' : 'text-slate-600 hover:bg-slate-50 [&>svg]:text-slate-400'}`}>
               <Icon className="h-4 w-4 shrink-0" /> <span className="whitespace-nowrap">{label}</span>{PLANNED.includes(k) && <span className="ml-auto rounded bg-slate-100 px-1.5 text-xs font-medium text-slate-600">Planned</span>}
