@@ -106,3 +106,14 @@ export const uploadReport = wrap(reportUpload.single('file'), {
   LIMIT_FILE_SIZE: 'The report is larger than 20 MB. Download a shorter date range.',
   LIMIT_FILE_COUNT: 'Choose one report file.',
 })
+
+// The blocked words list as Excel or CSV (Settings → Listing words → Import).
+const wordListUpload = multer({
+  storage: memory,
+  limits: { fileSize: 2 * 1024 * 1024, files: 1, fields: 10 },
+  fileFilter: (_req, file, cb) => (/\.(csv|xlsx)$/i.test(file.originalname) ? cb(null, true) : cb(ApiError.badRequest('Choose a .xlsx or .csv file. Export the list first to get the right columns.'))),
+})
+export const uploadWordList = wrap(wordListUpload.single('file'), {
+  LIMIT_FILE_SIZE: 'The file is larger than 2 MB.',
+  LIMIT_FILE_COUNT: 'Choose one file.',
+})

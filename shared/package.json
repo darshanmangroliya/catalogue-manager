@@ -1,0 +1,5 @@
+{
+  "private": true,
+  "type": "module",
+  "description": "Code the website and the backend both use, so a check on the screen and on the server can't differ"
+}

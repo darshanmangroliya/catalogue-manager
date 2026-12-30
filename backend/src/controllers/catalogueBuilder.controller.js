@@ -14,7 +14,9 @@ import { readQcResult } from '../services/qcResult.service.js'
 import { linkProducts } from '../services/productLink.service.js'
 import { wrongAccountProblem } from '../services/flipkartTemplateOwner.service.js'
 import { newRefusedWords } from '../services/qcPlan.service.js'
-import { loadBlockedWords, loadMeeshoWords } from './meeshoWords.controller.js'
+import { rulesFor } from '../services/wordRules.service.js'
+import { wordReport } from '../services/wordCheck.service.js'
+import { loadMeeshoWords } from './meeshoWords.controller.js'
 
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 
@@ -45,7 +47,9 @@ async function loadContext({ templateId, accountId, categoryId }, { withFile = f
   }
   if (account.status !== 'active') throw ApiError.badRequest(`${account.label} is switched off. Turn it on in Seller Accounts first.`)
   const preset = category.presets.find((p) => String(p.template) === String(template._id))
-  const sources = { accountValues: fromMap(account.listingDefaults), categoryValues: fromMap(preset?.values), meeshoWords: template.marketplace === 'Meesho' ? await loadMeeshoWords() : [], blockedWords: await loadBlockedWords() }
+  const meeshoWords = template.marketplace === 'Meesho' ? await loadMeeshoWords() : []
+  const wordRules = await rulesFor({ marketplace: template.marketplace, category: category.name, meeshoWords })
+  const sources = { accountValues: fromMap(account.listingDefaults), categoryValues: fromMap(preset?.values), meeshoWords, wordRules }
   // The account's own copy of the template (Flipkart: the one with its seller ID in the name), if any.
   const own = await AccountTemplateFile.findOne({ template: template._id, account: account._id }).select(withFile ? '+file' : '')
   const effective = effectiveTemplate(template, own)
@@ -89,6 +93,11 @@ export function eventsOf(b) {
   const events = (b.events || []).map((e) => ({ at: e.at, type: e.type, text: e.text || '' }))
   if (!events.some((e) => e.type === 'made')) events.unshift({ at: b.createdAt, type: 'made', text: `${b.rows.length} saree${b.rows.length === 1 ? '' : 's'}` })
   return events
+}
+// A saved catalogue has no form to mark: the message names every blocked word at once, so none is found one by one.
+const firstProblems = (problems) => {
+  const blocked = [...new Set(problems.filter((p) => p.blockedWord).map((p) => p.message))]
+  return !problems[0].blockedWord ? problems[0].message : `${blocked.slice(0, 5).join(' ')}${blocked.length > 5 ? ` And ${blocked.length - 5} more.` : ''} Correct the text of these sarees (Fix on Upload History), then try again.`
 }
 export const sareeCount = (n) => `${n} saree${n === 1 ? '' : 's'}`
 
@@ -303,7 +312,7 @@ export async function remakeBatch(req, res) {
     // Fields every saree is missing that can be typed once for all of them (the Return Discount).
     const ask = [...new Set(problems.filter((p) => p.source === 'row' && isReturnDiscount(p.field)).map((p) => p.field))]
     const only = ask.length && problems.every((p) => ask.includes(p.field))
-    return res.status(409).json({ error: { message: `Not remade: ${problems[0].message}` }, problems, duplicates: [], ask: only ? ask : [] })
+    return res.status(409).json({ error: { message: `Not remade: ${firstProblems(problems)}` }, problems, duplicates: [], ask: only ? ask : [] })
   }
   const warnings = await findLookalikes(rows, { marketplace: ctx.template.marketplace, accountIds: [ctx.account._id], exceptBatchId: b._id, also: saved.filter((r) => live.has(skuKey(r.sku))) })
   if (warnings.length && !req.body?.acceptWarnings) {
@@ -495,7 +504,8 @@ async function runChecksMulti(body) {
   }
   warnings.sort((a, b) => a.row - b.row)
   const warned = warnings.length > 0 && !body.acceptWarnings
-  return { groups, problems, duplicates, accountProblems, warnings, ok: problems.length === 0 && duplicates.length === 0 && accountProblems.length === 0 && !warned }
+  const wordReports = groups.map((g) => wordReport(g.contexts[0].effective, g.contexts[0].sources, g.body.rows))
+  return { groups, problems, duplicates, accountProblems, warnings, wordReports, ok: problems.length === 0 && duplicates.length === 0 && accountProblems.length === 0 && !warned }
 }
 
 // Flipkart takes each downloaded template file only once ("Feed is already present in our system"): an account
@@ -523,26 +533,38 @@ async function templateFileProblems(contexts) {
 
 // POST /api/catalogue-builder/check-multi
 export async function checkMulti(req, res) {
-  const { problems, duplicates, accountProblems, warnings, ok } = await runChecksMulti(req.body)
-  res.json({ ok, problems, duplicates, accountProblems, warnings })
+  const { problems, duplicates, accountProblems, warnings, wordReports, ok } = await runChecksMulti(req.body)
+  res.json({ ok, problems, duplicates, accountProblems, warnings, wordReports })
+}
+
+// POST /api/catalogue-builder/check-words  (the same body)  — only the blocked words, for the report in step 5.
+// It reads the text as it goes into each file, with what is saved on the category and the template.
+export async function checkWords(req, res) {
+  const wordReports = []
+  for (const g of req.body.groups) {
+    const ctx = await loadContext({ templateId: g.templateId, accountId: g.accountIds[0], categoryId: req.body.categoryId })
+    wordReports.push(wordReport(ctx.effective, ctx.sources, g.rows))
+  }
+  res.json({ wordReports })
 }
 
 // POST /api/catalogue-builder/generate-multi
 export async function generateMulti(req, res) {
-  const { groups, problems, duplicates, accountProblems, warnings, ok } = await runChecksMulti(req.body)
+  const { groups, problems, duplicates, accountProblems, warnings, wordReports, ok } = await runChecksMulti(req.body)
   if (!ok) {
     const onlyWarnings = !problems.length && !duplicates.length && !accountProblems.length
     return res.status(409).json({
       error: {
         message: onlyWarnings
           ? `${warnings.length} photo listing${warnings.length === 1 ? '' : 's'} may be refused as the same product. Leave ${warnings.length === 1 ? 'it' : 'them'} out, or save anyway.`
-          : duplicates.length ? 'Some SKUs or photos already exist. Nothing was made for any account; fix them and save again.' : accountProblems.length && !problems.length ? accountProblems[0].message : 'Some details are missing or not allowed. Nothing was made.',
+          : duplicates.length ? 'Some SKUs or photos already exist. Nothing was made for any account; fix them and save again.' : accountProblems.length && !problems.length ? accountProblems[0].message : problems.every((p) => p.blockedWord) ? 'The listing text has blocked words. Nothing was made; fix them in the blocked words report and try again.' : 'Some details are missing or not allowed. Nothing was made.',
         code: onlyWarnings ? 'LOOKALIKE' : undefined,
       },
       problems,
       duplicates,
       accountProblems,
       warnings,
+      wordReports,
     })
   }
   // Every file of every platform first; only then save any of them.
@@ -783,7 +805,7 @@ export async function retryRejected(req, res) {
   if (problems.length) {
     const ask = [...new Set(problems.filter((p) => p.source === 'row' && isReturnDiscount(p.field)).map((p) => p.field))]
     const only = ask.length && problems.every((p) => ask.includes(p.field))
-    return res.status(409).json({ error: { message: `Not made: ${problems[0].message}` }, problems, duplicates: [], ask: only ? ask : [] })
+    return res.status(409).json({ error: { message: `Not made: ${firstProblems(problems)}` }, problems, duplicates: [], ask: only ? ask : [] })
   }
   const warnings = await findLookalikes(rows, { marketplace: ctx.template.marketplace, accountIds: [ctx.account._id], exceptBatchId: b._id, also: keep.map((r) => ({ sku: r.sku, images: r.images, extra: fromMap(r.extra) })) })
   if (warnings.length && !req.body?.acceptWarnings) {

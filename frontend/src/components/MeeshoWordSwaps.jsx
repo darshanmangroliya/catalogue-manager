@@ -6,11 +6,13 @@ import { wordSwaps } from '../utils/meeshoWords.js'
 // The refused words in these designs, and what the Meesho file says instead. Your own text is not changed.
 export default function MeeshoWordSwaps({ designs, className = '' }) {
   const [words, setWords] = useState([])
+  const [failed, setFailed] = useState(false)
   useEffect(() => {
     let open = true
-    meeshoWordsApi.get().then((w) => open && setWords(w)).catch(() => {}) // only a preview: the file is checked anyway
+    meeshoWordsApi.get().then((w) => open && setWords(w)).catch(() => open && setFailed(true)) // only a preview: the file is checked anyway
     return () => { open = false }
   }, [])
+  if (failed) return <p className={`text-xs text-amber-800 ${className}`}>The words Meesho refuses could not be loaded, so what the Meesho file will say is not shown here. They are still replaced when the file is made.</p>
   const swaps = wordSwaps(designs, words)
   if (!swaps.length) return null
   return (

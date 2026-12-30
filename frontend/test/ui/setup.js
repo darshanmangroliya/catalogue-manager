@@ -9,6 +9,7 @@ import { listingsApi } from '../../src/api/listings.js'
 import { bestSellerTitlesApi, builderApi, flipkartFeesApi, meeshoWordsApi, photoHostingApi, templatesApi } from '../../src/api/templates.js'
 import { sareeCategoriesApi } from '../../src/api/sareeCategories.js'
 import { draftsApi } from '../../src/api/drafts.js'
+import { wordRulesApi } from '../../src/api/wordRules.js'
 
 vi.mock('../../src/api/auth.js')
 vi.mock('../../src/api/accounts.js')
@@ -21,6 +22,7 @@ vi.mock('../../src/api/sareeCategories.js')
 vi.mock('../../src/api/reports.js')
 vi.mock('../../src/api/drafts.js')
 vi.mock('../../src/api/qcFix.js')
+vi.mock('../../src/api/wordRules.js')
 vi.mock('../../src/aiListing/api.js')
 
 // Things a real browser has and jsdom does not.
@@ -49,6 +51,8 @@ beforeEach(() => {
   photoHostingApi.get.mockResolvedValue({ configured: true })
   flipkartFeesApi.get.mockResolvedValue(null)
   draftsApi.list.mockResolvedValue([])
+  wordRulesApi.list.mockResolvedValue([])
+  builderApi.checkWords.mockResolvedValue([])
   meeshoWordsApi.get.mockResolvedValue([])
   bestSellerTitlesApi.get.mockResolvedValue([])
 })

@@ -292,7 +292,7 @@ test('a word added to the defaults later ("care") joins a list saved before, onc
   assert.equal(replaceWords('Aqua Blue Saree in aqua', words), 'Rama Saree in rama')
 })
 
-test('copies and other brands\' names are refused on both platforms; the list is in Settings', async () => {
+test('copies and other brands\' names are refused on both platforms', async () => {
   const { m1, f1, mt, ft, cat } = await setup()
   const withText = (rows, key, t) => rows.map((x) => ({ ...x, extra: { ...x.extra, [key]: t } }))
   const check = async (t) => (await agent.post('/api/catalogue-builder/check-multi').send({ categoryId: cat.id, groups: [
@@ -305,21 +305,13 @@ test('copies and other brands\' names are refused on both platforms; the list is
     assert.ok(res.problems.some((p) => p.message.startsWith('Meesho') && p.message.toLowerCase().includes(word.toLowerCase())), JSON.stringify(res.problems))
   }
   // Flipkart's real file has a Description column (the test template has none): the same check runs there.
-  const { checkRows, DEFAULT_BLOCKED_WORDS } = await import('../src/services/catalogueBuilder.service.js')
+  const { checkRows } = await import('../src/services/catalogueBuilder.service.js')
   const fk = { marketplace: 'Flipkart', columns: [{ header: 'Description', source: 'row', options: [], required: false }] }
-  const fkProblems = checkRows(fk, { blockedWords: DEFAULT_BLOCKED_WORDS }, [{ sku: 'X1', extra: { Description: 'Manish Malhotra style lookalike saree' } }])
-  assert.ok(fkProblems.some((p) => p.message.includes('Flipkart can block') && p.message.includes('Manish Malhotra') && p.message.includes('lookalike')), JSON.stringify(fkProblems))
+  const fkProblems = checkRows(fk, {}, [{ sku: 'X1', extra: { Description: 'Manish Malhotra style lookalike saree' } }])
+  assert.deepEqual(fkProblems.map((p) => [p.field, p.blockedWord]), [['Description', true], ['Description', true]])
+  assert.ok(fkProblems[0].message.includes('Manish Malhotra') && fkProblems[1].message.includes('lookalike'), JSON.stringify(fkProblems))
   // Whole words only: "copyright" and "fakeer" are not "copy of" / "fake".
   assert.equal((await check('Soft silk saree with zari border, fakeer motif.')).ok, true)
-
-  const list = (await agent.get('/api/settings/blocked-words')).body.words
-  assert.ok(list.includes('replica') && list.includes('Sabyasachi'))
-  const saved = await agent.put('/api/settings/blocked-words').send({ words: ['Kolam'] })
-  assert.equal(saved.status, 200, JSON.stringify(saved.body))
-  assert.deepEqual(saved.body.words, ['Kolam'])
-  assert.equal((await check('Replica saree')).ok, true)
-  assert.equal((await check('Kolam saree')).ok, false)
-  assert.equal((await agent.put('/api/settings/blocked-words').send({ words: [''] })).status, 400)
 })
 
 test('contact details and links in a name or description are refused before any file is made', async () => {

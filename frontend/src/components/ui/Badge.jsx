@@ -30,6 +30,11 @@ const tones = {
   'Activation pending': 'bg-yellow-50 text-yellow-800 ring-yellow-200',
   Paused: 'bg-slate-100 text-slate-700 ring-slate-200',
   Blocked: 'bg-red-50 text-red-700 ring-red-200',
+  // blocked words
+  'severity-critical': 'bg-red-50 text-red-700 ring-red-200',
+  'severity-high': 'bg-amber-50 text-amber-800 ring-amber-200',
+  'severity-medium': 'bg-yellow-50 text-yellow-800 ring-yellow-200',
+  'severity-low': 'bg-slate-100 text-slate-700 ring-slate-200',
   // accounts and the Flipkart API pages
   active: 'bg-green-50 text-green-700 ring-green-200',
   inactive: 'bg-slate-100 text-slate-600 ring-slate-200',
