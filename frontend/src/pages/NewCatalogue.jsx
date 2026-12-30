@@ -23,7 +23,7 @@ import LiveWordCheck from '../components/words/LiveWordCheck.jsx'
 import useWordRules from '../components/words/useWordRules.js'
 import MeeshoListingCheck from '../components/MeeshoListingCheck.jsx'
 import LiveListingAudit from '../components/LiveListingAudit.jsx'
-import CatalogueStepper from '../components/wizard/CatalogueStepper.jsx'
+import StepBar from '../components/ui/StepBar.jsx'
 import BatchList, { RemakePrompts } from '../components/wizard/BatchList.jsx'
 import PasteLinkModal from '../components/wizard/PasteLinkModal.jsx'
 import DraftsModal from '../components/wizard/DraftsModal.jsx'
@@ -264,6 +264,14 @@ export default function NewCatalogue() {
     if (i === STEP.review) return finished ? 'complete' : 'upcoming'
     if (!issues[i].length && (i < step || i <= w.furthest)) return 'complete'
     return 'upcoming'
+  }
+  // What was chosen in each finished step, shown in the step bar.
+  const pickedMarkets = PLATFORMS.filter((m) => chosenBy[m].length)
+  const chosenIn = {
+    accounts: pickedMarkets.flatMap((m) => chosenBy[m]).map((a) => a.storeName).join(', '),
+    type: new Set(pickedMarkets.map((m) => w.types[m])).size > 1 ? 'New and existing' : TYPE_LABEL[w.types[pickedMarkets[0]]],
+    details: [platforms.length ? category?.name : '', ...existingPlatforms.map((m) => existingBatch(m)?.batchCode)].filter(Boolean).join(', '),
+    sarees: platforms.length ? sareeCountText(designs) : '',
   }
   const goTo = async (i) => {
     const to = reachableStep(i, issues)
@@ -1348,7 +1356,7 @@ export default function NewCatalogue() {
         template={templates.find((t) => t.id === liveAudit?.templateId) || templateOf(liveAudit?.market || 'Flipkart') || templates.find((t) => t.marketplace === (liveAudit?.market || 'Flipkart'))}
         onCopied={(text) => toast(text, 'info')} />
 
-      <CatalogueStepper steps={STEPS} current={step} status={stepStatus} onSelect={goTo} />
+      <StepBar label="New catalogue steps" steps={STEPS.map((s, i) => ({ ...s, note: (stepStatus(i) === 'complete' && chosenIn[s.id]) || s.description }))} current={step} status={stepStatus} onSelect={goTo} />
 
       <div className="mx-auto max-w-6xl">
         {screens[step]()}

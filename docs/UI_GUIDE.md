@@ -17,7 +17,7 @@ Pages use Tailwind's colour names, and `index.css` gives them the app's values.
 | --- | --- | --- |
 | `indigo` | The app's colour: menu, main button, links, focus, what is picked | `#3f4599` |
 | `slate` | Page (`50`), lines (`200`), quiet text (`500`), text (`700`), headings (`900`) | `#f6f6fa` to `#181a29` |
-| `zari` | Gold. Only the menu's edge and "this is waiting for you" | `#dfae3a` |
+| `zari` | Gold. Only the menu's edge, the sign-in page's border and "this is waiting for you" | `#dfae3a` |
 | `green`, `emerald` | Worked, live | `#067647` |
 | `amber`, `yellow` | Look at this, pending | |
 | `red`, `rose` | Failed, refused, delete | |
@@ -62,6 +62,8 @@ Weights: normal, `font-medium`, `font-semibold`. Sentence case everywhere; no ca
 | Table | `th` and `td` classes, `SkeletonRows` while loading, `Pagination` |
 | A row's or file's other actions | `Menu` (the three dots) |
 | Tabs | `tab` and `tab-active` |
+| The steps of a longer job | `StepBar`. Give each step a `short` name for small screens, and a `note` that shows what was chosen once it is finished |
+| The sign-in page's cloth | `SareeCloth`. Only there |
 | Status | `Badge`. Add a new status to its list |
 | Marketplace name | `MarketplaceTag` |
 | A question or a short form | `Modal`, `ConfirmDialog` |

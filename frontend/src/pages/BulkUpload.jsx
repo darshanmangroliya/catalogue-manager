@@ -16,29 +16,16 @@ import { cataloguesApi } from '../api/catalogues.js'
 import { duplicatesApi } from '../api/duplicates.js'
 import { apiError } from '../api/client.js'
 import useDebounced from '../utils/useDebounced.js'
-import useCurrentInView from '../utils/useCurrentInView.js'
+import StepBar from '../components/ui/StepBar.jsx'
 import { formatINR } from '../utils/format.js'
 
-const STEPS = ['Catalogues', 'Marketplace', 'Accounts', 'Duplicate check', 'Make the files']
-
-function Stepper({ step }) {
-  const row = useCurrentInView(step)
-  return (
-    <ol ref={row} className="card mb-6 flex items-center gap-2 overflow-x-auto p-4">
-      {STEPS.map((s, i) => (
-        <li key={s} aria-current={i === step ? 'step' : undefined} className="flex shrink-0 items-center gap-2">
-          <span className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold ${
-            i < step ? 'bg-indigo-600 text-white' : i === step ? 'bg-indigo-600 text-white ring-4 ring-indigo-100' : 'bg-slate-100 text-slate-500'
-          }`}>
-            {i < step ? <Check className="h-4 w-4" /> : i + 1}
-          </span>
-          <span className={`text-sm font-medium ${i === step ? 'text-slate-900' : 'text-slate-500'}`}>{s}</span>
-          {i < STEPS.length - 1 && <ChevronRight className="mx-1 h-4 w-4 text-slate-300" />}
-        </li>
-      ))}
-    </ol>
-  )
-}
+const STEPS = [
+  { title: 'Catalogues', note: 'Which sarees' },
+  { title: 'Marketplace', short: 'Market', note: 'Flipkart, Meesho or both' },
+  { title: 'Accounts', note: 'Which stores' },
+  { title: 'Duplicate check', short: 'Check', note: 'Already listed or new' },
+  { title: 'Make the files', short: 'Files', note: 'What to do next' },
+]
 
 export default function BulkUpload() {
   const { accounts } = useApp()
@@ -107,7 +94,7 @@ export default function BulkUpload() {
   return (
     <>
       <PageHeader title="Bulk Catalogue Upload" subtitle="Check many saree records against many accounts at once, and see which are safe to upload" />
-      <Stepper step={step} />
+      <StepBar label="Bulk upload steps" steps={STEPS} current={step} status={(i) => (i < step ? 'complete' : i === step ? 'current' : 'upcoming')} />
 
       {step === 0 && (
         <div className="card overflow-hidden">

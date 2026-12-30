@@ -184,6 +184,11 @@ body { font-size: 14px; line-height: 1.5; font-variant-numeric: tabular-nums; }
 @utility tab { @apply relative inline-flex cursor-pointer items-center gap-2 border-b-2 border-transparent px-1 py-2.5 text-sm font-medium whitespace-nowrap text-slate-600 hover:text-slate-900; }
 @utility tab-active { @apply border-indigo-600 text-slate-900; }
 
+/* The pieces of the step ribbon (StepBar): each points at the next one, like the temple points of a saree border. */
+@utility step-first { border-radius: 8px 0 0 8px; clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 0 100%); }
+@utility step-middle { clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 0 100%, 12px 50%); }
+@utility step-last { border-radius: 0 8px 8px 0; clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 12px 50%); }
+
 /* The woven gold edge of the menu: two threads and a row of temple points, as on a saree's border. */
 @utility zari-edge {
   background-color: var(--color-indigo-900);

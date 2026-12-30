@@ -9,9 +9,9 @@ import { PLATFORMS, allowedValue, designFields as fieldsOfDesign, fieldValue, fl
 
 export const STEPS = [
   { id: 'accounts', title: 'Marketplace & accounts', short: 'Accounts', description: 'Where the catalogue goes' },
-  { id: 'type', title: 'Catalogue type', short: 'Type', description: 'New or existing, per marketplace' },
-  { id: 'details', title: 'Catalogue details', short: 'Details', description: 'Category, template or catalogue' },
-  { id: 'sarees', title: 'Sarees & photos', short: 'Sarees', description: 'SKU, price, details, photos' },
+  { id: 'type', title: 'Catalogue type', short: 'Type', description: 'New or existing' },
+  { id: 'details', title: 'Catalogue details', short: 'Details', description: 'Category and template' },
+  { id: 'sarees', title: 'Sarees & photos', short: 'Sarees', description: 'SKU, price and photos' },
   { id: 'review', title: 'Review & generate', short: 'Review', description: 'Check, then make the file' },
 ]
 export const STEP = Object.fromEntries(STEPS.map((s, i) => [s.id, i]))
