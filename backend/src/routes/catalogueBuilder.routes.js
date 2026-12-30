@@ -9,13 +9,14 @@ import * as photoHosting from '../controllers/photoHosting.controller.js'
 import * as flipkartFees from '../controllers/flipkartFees.controller.js'
 import * as meeshoWords from '../controllers/meeshoWords.controller.js'
 import * as bestSellerTitles from '../controllers/bestSellerTitles.controller.js'
-import { builderSchema, builderAllSchema, builderMultiSchema, cloudinarySchema, flipkartFeesSchema, meeshoWordsSchema, bestSellerTitlesSchema, fixRowSchema } from '../validators/builder.schemas.js'
+import { builderSchema, builderAllSchema, builderMultiSchema, cloudinarySchema, flipkartFeesSchema, meeshoWordsSchema, bestSellerTitlesSchema, fixRowSchema, skuCheckSchema } from '../validators/builder.schemas.js'
 
 export const builderRouter = Router()
 builderRouter.use(requireAuth)
 builderRouter.param('id', (_req, _res, next, id) => (mongoose.isValidObjectId(id) ? next() : next(ApiError.notFound('Catalogue not found.'))))
 builderRouter.post('/check', validate({ body: builderSchema }), builder.check)
 builderRouter.post('/generate', validate({ body: builderSchema }), builder.generate)
+builderRouter.post('/sku-check', validate({ body: skuCheckSchema }), builder.skuCheck)
 builderRouter.post('/images', uploadImages, builder.uploadImages)
 builderRouter.post('/check-all', validate({ body: builderAllSchema }), builder.checkAll)
 builderRouter.post('/generate-all', validate({ body: builderAllSchema }), builder.generateAll)

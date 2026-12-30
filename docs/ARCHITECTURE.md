@@ -217,6 +217,7 @@ All responses are JSON. Errors are always `{ "error": { "message": "...", "field
 | POST | `/api/catalogue-builder/batches/:id/uploaded` | ✓ | `{ requestId? }`: you uploaded the file on the seller panel. Its sarees go from Pending to Processing |
 | POST | `/api/catalogue-builder/batches/:id/not-uploaded` | ✓ | Undo: back to Not uploaded, Processing to Pending |
 | POST | `/api/catalogue-builder/batches/:id/qc-result?dryRun=true` | ✓ | multipart `file`: the seller panel's QC result file. Preview, or save: live → Uploaded (+ FSN), refused → Rejected with reason |
+| POST | `/api/catalogue-builder/sku-check` | ✓ | `{ skus, accountIds }` → `{ taken: [{ sku, accounts, confirm, message }] }`: SKUs any account already has. `confirm`: only accounts not in `accountIds`; the generate calls then need the SKU in `sameSaree` |
 | PATCH | `/api/catalogue-builder/batches/:id/rows` | ✓ | `{ sku, productName, price, mrp, images, extra }`: fix one saree (not live; SKU fixed; main photo not another saree's) |
 | POST | `/api/catalogue-builder/batches/:id/retry` | ✓ | `{ acceptWarnings?, fill? }`: refused sarees into a new file (or the same file made again when all were refused) |
 | POST | `/api/qc-fix/analyse` | ✓ | multipart `file`, `accountId?`: any refused result file. Finds its account, the reason for each saree and what can be done. Changes nothing |

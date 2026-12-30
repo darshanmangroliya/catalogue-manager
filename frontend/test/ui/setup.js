@@ -43,6 +43,7 @@ beforeEach(() => {
   listingsApi.list.mockResolvedValue({ listings: [], total: 0, page: 1, limit: 20 })
   builderApi.uploads.mockResolvedValue(noUploads())
   builderApi.batches.mockResolvedValue([])
+  builderApi.skuCheck.mockResolvedValue([])
   builderApi.batchFileUrl.mockImplementation((id) => `/api/catalogue-builder/batches/${id}/file`)
   builderApi.zipUrl.mockImplementation((ids) => `/api/catalogue-builder/batches/zip?ids=${ids.join(',')}`)
   templatesApi.list.mockResolvedValue([])

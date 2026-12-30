@@ -200,7 +200,7 @@ test('Meesho: the account comes from the details in the file; the refused word i
   const rows = [saree(1, { Color: 'Blue' }), saree(2, { Color: 'Red' })]
   const ids = {}
   for (const a of [m1, m2]) {
-    const made = await agent.post('/api/catalogue-builder/generate').send({ templateId: t.id, accountId: a.id, categoryId: cat.id, rows })
+    const made = await agent.post('/api/catalogue-builder/generate').send({ templateId: t.id, accountId: a.id, categoryId: cat.id, rows, sameSaree: rows.map((r) => r.sku) })
     assert.equal(made.status, 201, JSON.stringify(made.body))
     ids[a.id] = made.body.batch
   }

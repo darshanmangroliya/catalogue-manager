@@ -8,7 +8,7 @@ import { nextSequence } from '../models/Counter.js'
 import ApiError from '../utils/ApiError.js'
 import { fromMap, toMap } from '../utils/mapKeys.js'
 import JSZip from 'jszip'
-import { buildFile, checkRows, findDuplicates, findLookalikes, isReturnDiscount, listingsFor, skuKey } from '../services/catalogueBuilder.service.js'
+import { buildFile, checkRows, findDuplicates, findLookalikes, isReturnDiscount, listingsFor, skuKey, takenSkus } from '../services/catalogueBuilder.service.js'
 import { hostImage } from '../services/imageHosting.service.js'
 import { readQcResult } from '../services/qcResult.service.js'
 import { linkProducts } from '../services/productLink.service.js'
@@ -64,7 +64,7 @@ async function loadContext({ templateId, accountId, categoryId }, { withFile = f
 async function runChecks(body) {
   const ctx = await loadContext(body)
   const problems = checkRows(ctx.effective, ctx.sources, body.rows)
-  const duplicates = await findDuplicates(body.rows, { marketplace: ctx.template.marketplace, accountIds: [ctx.account._id] })
+  const duplicates = await findDuplicates(body.rows, { marketplace: ctx.template.marketplace, accountIds: [ctx.account._id], sameSaree: body.sameSaree })
   return { ctx, problems, duplicates, ok: problems.length === 0 && duplicates.length === 0 }
 }
 
@@ -386,7 +386,7 @@ async function runChecksAll(body) {
       problems.push({ ...p, message })
     }
   }
-  const duplicates = await findDuplicates(body.rows, { marketplace: contexts[0].template.marketplace, accountIds: contexts.map((c) => c.account._id) })
+  const duplicates = await findDuplicates(body.rows, { marketplace: contexts[0].template.marketplace, accountIds: contexts.map((c) => c.account._id), skuAccountIds: body.skuAccountIds, sameSaree: body.sameSaree })
   return { contexts, problems, duplicates, ok: problems.length === 0 && duplicates.length === 0 }
 }
 
@@ -454,6 +454,12 @@ async function saveBatches(body, built, user) {
   return batches
 }
 
+// POST /api/catalogue-builder/sku-check  { skus, accountIds }: the SKUs that already exist in any account, on
+// Meesho or Flipkart. New Catalogue asks this while SKUs are typed, and before it opens the review step.
+export async function skuCheck(req, res) {
+  res.json({ taken: [...(await takenSkus(req.body.skus, { accountIds: req.body.accountIds })).values()] })
+}
+
 // ---- Meesho and Flipkart together --------------------------------------------------------------------
 // body: { categoryId, groups: [{ templateId, accountIds, rows }] }, one group per platform. The sarees are
 // typed once on the screen; each group carries them as that platform's rows (its own prices and fields),
@@ -464,7 +470,9 @@ async function saveBatches(body, built, user) {
 
 async function runChecksMulti(body) {
   const groups = []
-  for (const g of body.groups) groups.push({ body: { ...g, categoryId: body.categoryId }, ...(await runChecksAll({ ...g, categoryId: body.categoryId })) })
+  // A SKU is checked against the accounts of both platforms, so every group knows all the accounts of this Save.
+  const skuAccountIds = body.groups.flatMap((g) => g.accountIds)
+  for (const g of body.groups) groups.push({ body: { ...g, categoryId: body.categoryId }, ...(await runChecksAll({ ...g, categoryId: body.categoryId, skuAccountIds, sameSaree: body.sameSaree })) })
   const markets = groups.map((g) => g.contexts[0].template.marketplace)
   if (new Set(markets).size !== markets.length) throw ApiError.badRequest('Choose one template per platform.')
   const many = groups.length > 1
