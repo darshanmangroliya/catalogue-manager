@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { Check, ChevronRight, ChevronLeft, FileSpreadsheet, PlugZap, UploadCloud, Construction } from 'lucide-react'
+import { Check, ChevronRight, ChevronLeft, FilePlus2 } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import { useToast } from '../context/ToastContext.jsx'
 import PageHeader from '../components/ui/PageHeader.jsx'
@@ -18,7 +18,7 @@ import { apiError } from '../api/client.js'
 import useDebounced from '../utils/useDebounced.js'
 import { formatINR } from '../utils/format.js'
 
-const STEPS = ['Catalogues', 'Marketplace', 'Accounts', 'Duplicate check', 'Upload']
+const STEPS = ['Catalogues', 'Marketplace', 'Accounts', 'Duplicate check', 'Make the files']
 
 function Stepper({ step }) {
   return (
@@ -104,7 +104,7 @@ export default function BulkUpload() {
 
   return (
     <>
-      <PageHeader title="Bulk Catalogue Upload" subtitle="Pick catalogues and accounts, check for duplicates, then upload only what is allowed" />
+      <PageHeader title="Bulk Catalogue Upload" subtitle="Check many saree records against many accounts at once, and see which are safe to upload" />
       <Stepper step={step} />
 
       {step === 0 && (
@@ -127,7 +127,7 @@ export default function BulkUpload() {
                 <ProductThumb product={{ hex: c.product.colourHex }} src={c.coverImage?.thumbUrl} size="sm" />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium text-slate-900">{c.product.name}</p>
-                  <p className="font-mono text-xs text-slate-500">{c.catalogueCode} · {c.product.sku} · {formatINR(c.product.price)}</p>
+                  <p className="text-xs text-slate-500">{c.catalogueCode} · {c.product.sku} · {formatINR(c.product.price)}</p>
                 </div>
                 <Badge status={c.status} />
               </label>
@@ -142,7 +142,7 @@ export default function BulkUpload() {
             const on = markets.includes(m)
             const n = accounts.filter((a) => a.marketplace === m && a.status === 'active').length
             return (
-              <button key={m} onClick={() => setMarkets((s) => (on ? s.filter((x) => x !== m) : [...s, m]))} className={`card flex items-start gap-4 p-5 text-left transition ${on ? 'border-indigo-600 ring-1 ring-indigo-600' : 'hover:bg-slate-50'}`}>
+              <button key={m} type="button" aria-pressed={on} onClick={() => setMarkets((s) => (on ? s.filter((x) => x !== m) : [...s, m]))} className={`card flex items-start gap-4 p-5 text-left transition ${on ? 'border-indigo-600 ring-1 ring-indigo-600' : 'hover:bg-slate-50'}`}>
                 <span className={`mt-0.5 flex h-5 w-5 items-center justify-center rounded border ${on ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-300'}`}>{on && <Check className="h-3.5 w-3.5" />}</span>
                 <div>
                   <MarketplaceTag marketplace={m} />
@@ -166,7 +166,7 @@ export default function BulkUpload() {
             {accounts.filter((a) => markets.includes(a.marketplace) && a.status === 'active').map((a) => {
               const on = accIds.includes(a.id)
               return (
-                <button key={a.id} onClick={() => setAccIds((s) => (on ? s.filter((x) => x !== a.id) : [...s, a.id]))} className={`flex items-center gap-3 rounded-xl border p-4 text-left ${on ? 'border-indigo-600 bg-indigo-50/50 ring-1 ring-indigo-600' : 'border-slate-200 shadow-xs hover:bg-slate-50'}`}>
+                <button key={a.id} type="button" aria-pressed={on} onClick={() => setAccIds((s) => (on ? s.filter((x) => x !== a.id) : [...s, a.id]))} className={`flex items-center gap-3 rounded-lg border p-4 text-left ${on ? 'border-indigo-600 bg-indigo-50/50 ring-1 ring-indigo-600' : 'border-slate-200 hover:bg-slate-50'}`}>
                   <span className={`flex h-5 w-5 items-center justify-center rounded border ${on ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-300'}`}>{on && <Check className="h-3.5 w-3.5" />}</span>
                   <div>
                     <div className="flex items-center gap-2"><MarketplaceTag marketplace={a.marketplace} short /><span className="font-medium text-slate-900">{a.label}</span></div>
@@ -202,40 +202,26 @@ export default function BulkUpload() {
 
       {step === 4 && (
         <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
-          <div className="space-y-3">
-            <div className="card flex items-start gap-3 border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-              <Construction className="mt-0.5 h-5 w-5 shrink-0" />
-              <div>
-                <p className="font-medium">Files are made on New Catalogue and tracked on Upload History</p>
-                <p>Flipkart and Meesho don't let apps upload new listings, so every saree goes out as the marketplace's own Excel file, which you upload on the seller panel. Make the files on <Link className="underline" to="/new-catalogue">New Catalogue</Link> (it runs this duplicate check too), then mark each one uploaded and live on <Link className="underline" to="/history">Upload History</Link>.</p>
-              </div>
-            </div>
-            <div className="card flex w-full items-start gap-4 p-5 opacity-70">
-              <FileSpreadsheet className="h-6 w-6 text-green-600" />
-              <div>
-                <p className="font-semibold text-slate-900">Excel file per account <span className="ml-1 rounded bg-green-50 px-1.5 py-0.5 text-xs text-green-700">On New Catalogue</span></p>
-                <p className="text-sm text-slate-500">One file per account. You upload it on the seller panel, then mark it uploaded on Upload History.</p>
-              </div>
-            </div>
-            <div className="card flex w-full items-start gap-4 p-5 opacity-60">
-              <PlugZap className="h-6 w-6 text-slate-400" />
-              <div>
-                <p className="font-semibold text-slate-900">Marketplace API <span className="ml-1 rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-600">Not offered</span></p>
-                <p className="text-sm text-slate-500">Flipkart's Seller API only changes listings that already exist; Meesho has no seller API. Neither can create new sarees.</p>
-              </div>
-            </div>
-          </div>
+          <section className="card p-5">
+            <h2 className="text-base font-semibold text-slate-900">Your check is done. Now make and upload the files</h2>
+            <p className="mt-1 text-sm text-slate-500">Flipkart and Meesho don't let apps upload new listings, so each account gets the marketplace's own Excel file.</p>
+            <ol className="mt-4 list-decimal space-y-2.5 pl-5 text-sm text-slate-700">
+              <li>Make one Excel file per account on <Link className="font-semibold text-indigo-700 hover:underline" to="/new-catalogue">New Catalogue</Link>. It checks for duplicates once more.</li>
+              <li>Upload each file on its own account's seller panel.</li>
+              <li>Mark it uploaded on <Link className="font-semibold text-indigo-700 hover:underline" to="/catalogues">Catalogues</Link>, and follow its QC there until it is live.</li>
+            </ol>
+          </section>
           <div className="card h-fit p-5">
             <p className="text-sm text-slate-500">Allowed to upload</p>
-            <p className="text-3xl font-semibold text-slate-900">{eligible.length}</p>
-            <p className="text-sm text-slate-500">catalogue × account pairs in {new Set(eligible.map((r) => r.accountId)).size} account(s)</p>
+            <p className="text-2xl font-semibold text-slate-900">{eligible.length}</p>
+            <p className="text-sm text-slate-500">saree and account pairs, in {new Set(eligible.map((r) => r.accountId)).size} account(s)</p>
             <ul className="mt-3 space-y-1 text-xs text-slate-600">
               {[...Map.groupBy(eligible, (r) => r.accountLabel)].map(([label, rs]) => (
                 <li key={label} className="flex justify-between"><span>{label}</span><span>{rs.length}</span></li>
               ))}
             </ul>
             <Link to="/new-catalogue" className="btn-primary mt-4 w-full">
-              <UploadCloud className="h-4 w-4" /> Make the files on New Catalogue
+              <FilePlus2 className="h-4 w-4" /> Make the files on New Catalogue
             </Link>
           </div>
         </div>

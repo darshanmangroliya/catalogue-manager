@@ -72,15 +72,15 @@ function ValuesForm({ columns, values, onChange, emptyText, editing }) {
           <div key={c.header}>
             <label className="label">
               {sla ? sla.label : c.header}{' '}
-              {c.required ? <span className="text-red-500">*</span>
-                : c.recommended ? <span className="font-normal text-amber-600" title="Optional, but buyers filter by it">(recommended)</span>
+              {c.required ? <span className="text-red-700">*</span>
+                : c.recommended ? <span className="font-normal text-amber-700" title="Optional, but buyers filter by it">(recommended)</span>
                 : <span className="font-normal text-slate-400">(optional)</span>}
             </label>
             {editing ? (
               <FieldInput column={sla ? sla.column : c} value={values[c.header]} onChange={(x) => change(c, x)}
                 placeholder={c.emptyValue ? `Left empty: ${c.emptyValue}` : c.defaultValue ? `Left empty: ${c.defaultValue} (default)` : undefined} />
             ) : (
-              <p className={`min-h-[38px] rounded-lg border border-transparent bg-slate-50 px-3 py-2 text-sm whitespace-pre-wrap ${v ? 'text-slate-800' : c.defaultValue ? 'text-amber-700' : c.required ? 'text-amber-700' : c.recommended ? 'text-amber-600' : 'text-slate-400'}`}>
+              <p className={`min-h-[38px] rounded-lg border border-transparent bg-slate-50 px-3 py-2 text-sm whitespace-pre-wrap ${v ? 'text-slate-800' : c.defaultValue ? 'text-amber-700' : c.required ? 'text-amber-700' : c.recommended ? 'text-amber-700' : 'text-slate-400'}`}>
                 {(v && sla ? plural(v, sla.unit) : v) ||
                   (c.emptyValue ? `${c.emptyValue} (used when left empty)`
                     : c.defaultValue ? `${c.defaultValue} (default, check it matches this fabric)`

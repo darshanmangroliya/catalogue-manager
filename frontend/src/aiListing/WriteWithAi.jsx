@@ -334,7 +334,7 @@ export default function WriteWithAi({ design, label, platforms: picked, used, ca
                 <div className="flex flex-wrap gap-x-5 gap-y-2">
                   {LANGUAGES.map(([id, name, states]) => (
                     <label key={id} className="inline-flex items-center gap-2 text-sm text-slate-700" title={states}>
-                      <input type="checkbox" className="h-4 w-4 accent-indigo-600" checked={languages.includes(id)} disabled={Boolean(busy)} onChange={() => toggleLanguage(id)} /> {name}
+                      <input type="checkbox" className="h-4 w-4" checked={languages.includes(id)} disabled={Boolean(busy)} onChange={() => toggleLanguage(id)} /> {name}
                     </label>
                   ))}
                 </div>

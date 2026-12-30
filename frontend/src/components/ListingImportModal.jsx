@@ -146,8 +146,8 @@ export default function ListingImportModal({ open, account, onClose, onImported 
                 {preview.rows.slice(0, 500).map((r) => (
                   <tr key={r.row} className="border-t border-slate-100 align-top">
                     <td className="td text-slate-500">{r.row}</td>
-                    <td className="td font-mono text-xs">{r.sellerSku || '—'}</td>
-                    <td className="td font-mono text-xs">{r.listingId || '—'}</td>
+                    <td className="td text-xs">{r.sellerSku || '—'}</td>
+                    <td className="td text-xs">{r.listingId || '—'}</td>
                     <td className="td max-w-xs truncate">{r.title || <span className="text-slate-400">—</span>}</td>
                     <td className="td text-xs">
                       {r.error ? (

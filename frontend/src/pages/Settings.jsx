@@ -6,11 +6,11 @@ import MeeshoWordsSettings from '../components/MeeshoWordsSettings.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
 import { apiError } from '../api/client.js'
 import { useToast } from '../context/ToastContext.jsx'
+import Alert from '../components/ui/Alert.jsx'
 import PageHeader from '../components/ui/PageHeader.jsx'
 import Select from '../components/ui/Select.jsx'
 import Toggle from '../components/ui/Toggle.jsx'
 import Spinner from '../components/ui/Spinner.jsx'
-import { sleep } from '../utils/format.js'
 
 const TABS = [
   ['profile', 'Profile & security', User],
@@ -22,6 +22,9 @@ const TABS = [
   ['notifications', 'Notifications', Bell],
   ['data', 'Data & backup', Database],
 ]
+
+// Screens drawn for a later version. Nothing on them is saved yet, so they are shown but can't be changed.
+const PLANNED = ['images', 'notifications', 'data']
 
 function Row({ title, desc, children }) {
   return (
@@ -38,12 +41,12 @@ function Row({ title, desc, children }) {
 export default function Settings() {
   const { user, updateProfile, changePassword } = useAuth()
   const toast = useToast()
-  const [params] = useSearchParams()
+  const [params, setParams] = useSearchParams()
   const [tab, setTab] = useState(TABS.some(([k]) => k === params.get('tab')) ? params.get('tab') : 'profile')
+  const openTab = (k) => { setTab(k); setErrors({}); setParams(k === 'profile' ? {} : { tab: k }, { replace: true }) }
   const [saving, setSaving] = useState(false)
   const [s, setS] = useState({
     name: user?.name || '', email: user?.email || '', current: '', next: '', confirm: '',
-    sessionHours: '8',
     maxWidth: '1500', quality: 80, format: 'jpeg', minRes: '1000', maxMb: '5',
     notifyFailed: true, notifyPending: true, notifyDuplicate: true, dailySummary: false,
     autoBackup: true, backupPath: 'C:\\CatalogueManager\\backups',
@@ -96,39 +99,33 @@ export default function Settings() {
     }
   }
 
-  // The other tabs are still preview-only; their settings are stored in later phases.
-  const save = async () => {
-    setSaving(true)
-    await sleep(500)
-    setSaving(false)
-    toast('Preview only: this setting is saved for real in a later phase.', 'info')
-  }
 
   return (
     <>
-      <PageHeader title="Settings" subtitle="Preferences for this app. Everything stays on your computer." />
+      <PageHeader title="Settings" subtitle="Your profile, photo hosting, listing words and rules" />
       <div className="grid gap-6 lg:grid-cols-[240px_1fr]">
-        <nav className="card h-fit p-2">
+        <nav aria-label="Settings" className="card flex h-fit gap-0.5 overflow-x-auto p-1.5 lg:block">
           {TABS.map(([k, label, Icon]) => (
-            <button key={k} onClick={() => setTab(k)} className={`flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-sm font-semibold ${tab === k ? 'bg-slate-100 text-slate-900 [&>svg]:text-indigo-600' : 'text-slate-600 hover:bg-slate-50 [&>svg]:text-slate-400'}`}>
-              <Icon className="h-4 w-4" /> {label}
+            <button key={k} type="button" aria-current={tab === k ? 'page' : undefined} onClick={() => openTab(k)} className={`flex w-full shrink-0 cursor-pointer items-center gap-2.5 rounded-md px-3 py-2 text-left text-sm font-medium max-lg:w-auto ${tab === k ? 'bg-slate-100 text-slate-900 [&>svg]:text-indigo-600' : 'text-slate-600 hover:bg-slate-50 [&>svg]:text-slate-400'}`}>
+              <Icon className="h-4 w-4 shrink-0" /> <span className="whitespace-nowrap">{label}</span>{PLANNED.includes(k) && <span className="ml-auto rounded bg-slate-100 px-1.5 text-xs font-medium text-slate-600">Planned</span>}
             </button>
           ))}
         </nav>
 
-        <div className="card min-w-0 p-5">
+        <div className="card min-w-0 p-4 sm:p-6">
+          {PLANNED.includes(tab) && <Alert tone="info" className="mb-5" title="Planned, not working yet">These settings are not connected to the app, so they can't be changed here. {tab === 'data' ? 'Until then, back up by copying the backend\\uploads folder and running mongodump.' : 'The app works with its normal values.'}</Alert>}
           {tab === 'profile' && (
             <>
               <h2 className="text-base font-semibold text-slate-900">Profile</h2>
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="label">Name</label>
-                  <input className={`input ${errors.name ? 'input-error' : ''}`} value={s.name} onChange={set('name')} />
+                  <label className="label" htmlFor="settings-name">Name</label>
+                  <input id="settings-name" className={`input ${errors.name ? 'input-error' : ''}`} value={s.name} onChange={set('name')} />
                   {errors.name && <p className="mt-1 text-xs text-red-600">{errors.name}</p>}
                 </div>
                 <div>
-                  <label className="label">Email (used to sign in)</label>
-                  <input className={`input ${errors.email ? 'input-error' : ''}`} value={s.email} onChange={set('email')} />
+                  <label className="label" htmlFor="settings-email-used-to-sign-in">Email (used to sign in)</label>
+                  <input id="settings-email-used-to-sign-in" className={`input ${errors.email ? 'input-error' : ''}`} value={s.email} onChange={set('email')} />
                   {errors.email && <p className="mt-1 text-xs text-red-600">{errors.email}</p>}
                 </div>
               </div>
@@ -142,8 +139,8 @@ export default function Settings() {
               <div className="mt-4 grid gap-4 sm:grid-cols-3">
                 {[['current', 'Current password', 'current-password'], ['next', 'New password', 'new-password'], ['confirm', 'Confirm new password', 'new-password']].map(([k, l, ac]) => (
                   <div key={k}>
-                    <label className="label">{l}</label>
-                    <input type="password" autoComplete={ac} className={`input ${errors[k] ? 'input-error' : ''}`} value={s[k]} onChange={set(k)} />
+                    <label className="label" htmlFor={`settings-${k}`}>{l}</label>
+                    <input id={`settings-${k}`} type="password" autoComplete={ac} className={`input ${errors[k] ? 'input-error' : ''}`} value={s[k]} onChange={set(k)} />
                     {errors[k] && <p className="mt-1 text-xs text-red-600">{errors[k]}</p>}
                   </div>
                 ))}
@@ -153,14 +150,7 @@ export default function Settings() {
                   {savingPw && <Spinner className="h-4 w-4" />} Change password
                 </button>
               </div>
-              <Row title="Stay signed in for" desc="Preview only for now. Sign-in lasts 8 hours, or 7 days with Remember me.">
-                <Select
-                  className="w-40"
-                  value={s.sessionHours}
-                  onChange={set('sessionHours')}
-                  options={[{ value: '1', label: '1 hour' }, { value: '8', label: '8 hours' }, { value: '24', label: '24 hours' }, { value: '168', label: '7 days' }]}
-                />
-              </Row>
+              <Row title="How long you stay signed in" desc="7 days when you tick Remember me on the sign-in page."><span className="text-sm font-medium text-slate-700">8 hours</span></Row>
             </>
           )}
 
@@ -170,7 +160,7 @@ export default function Settings() {
           {tab === 'integrations' && (
             <>
               <h2 className="text-base font-semibold text-slate-900">Marketplace integrations</h2>
-              <p className="mt-1 text-sm text-slate-500">The app will only connect through official, permitted channels. Neither marketplace lets an app create new listings, so you upload the Excel files yourself and track them on Upload History.</p>
+              <p className="mt-1 text-sm text-slate-500">The app will only connect through official, permitted channels. Neither marketplace lets an app create new listings, so you upload the Excel files yourself and track them on Catalogues.</p>
               <div className="mt-4 space-y-3">
                 {[
                   ['Flipkart', 'Checked: can’t create listings', 'Flipkart’s free Seller API only works on listings that already exist (price, stock, on/off). Every new saree still goes through the Excel template upload in Seller Hub.', 'bg-blue-50 text-blue-700'],
@@ -203,11 +193,11 @@ export default function Settings() {
             <>
               <h2 className="text-base font-semibold text-slate-900">Image processing</h2>
               <p className="mt-1 text-sm text-slate-500">Done on your computer with Sharp (free, open source). Images are stored in a local folder.</p>
-              <Row title="Resize longest side to" desc="Pixels"><input className="input w-32" value={s.maxWidth} onChange={set('maxWidth')} /></Row>
-              <Row title={`Compression quality: ${s.quality}`} desc="Lower means smaller files"><input type="range" min="50" max="100" value={s.quality} onChange={(e) => set('quality')(Number(e.target.value))} className="w-48 accent-indigo-600" /></Row>
-              <Row title="Output format"><Select className="w-32" value={s.format} onChange={set('format')} options={[{ value: 'jpeg', label: 'JPEG' }, { value: 'webp', label: 'WEBP' }, { value: 'png', label: 'PNG' }]} /></Row>
-              <Row title="Minimum resolution" desc="Reject images smaller than this (pixels)"><input className="input w-32" value={s.minRes} onChange={set('minRes')} /></Row>
-              <Row title="Maximum upload size" desc="MB per image"><input className="input w-32" value={s.maxMb} onChange={set('maxMb')} /></Row>
+              <Row title="Resize longest side to" desc="Pixels"><input className="input w-32" value={s.maxWidth} aria-label="Longest side in pixels" disabled /></Row>
+              <Row title={`Compression quality: ${s.quality}`} desc="Lower means smaller files"><input type="range" min="50" max="100" value={s.quality} aria-label="Compression quality" disabled className="w-48" /></Row>
+              <Row title="Output format"><Select className="w-32" value={s.format} aria-label="Output format" isDisabled options={[{ value: 'jpeg', label: 'JPEG' }, { value: 'webp', label: 'WEBP' }, { value: 'png', label: 'PNG' }]} /></Row>
+              <Row title="Minimum resolution" desc="Reject images smaller than this (pixels)"><input className="input w-32" value={s.minRes} aria-label="Minimum resolution in pixels" disabled /></Row>
+              <Row title="Maximum upload size" desc="MB per image"><input className="input w-32" value={s.maxMb} aria-label="Maximum size in MB" disabled /></Row>
             </>
           )}
 
@@ -215,27 +205,21 @@ export default function Settings() {
             <>
               <h2 className="text-base font-semibold text-slate-900">Notifications</h2>
               <p className="mt-1 text-sm text-slate-500">Shown inside the app (no email service needed).</p>
-              <Row title="Failed or rejected uploads"><Toggle checked={s.notifyFailed} onChange={set('notifyFailed')} /></Row>
-              <Row title="Uploads waiting for confirmation"><Toggle checked={s.notifyPending} onChange={set('notifyPending')} /></Row>
-              <Row title="Duplicates found"><Toggle checked={s.notifyDuplicate} onChange={set('notifyDuplicate')} /></Row>
-              <Row title="Daily summary on dashboard"><Toggle checked={s.dailySummary} onChange={set('dailySummary')} /></Row>
+              <Row title="Failed or rejected uploads"><Toggle label="Failed or rejected uploads" checked={s.notifyFailed} disabled /></Row>
+              <Row title="Uploads waiting for confirmation"><Toggle label="Uploads waiting for confirmation" checked={s.notifyPending} disabled /></Row>
+              <Row title="Duplicates found"><Toggle label="Duplicates found" checked={s.notifyDuplicate} disabled /></Row>
+              <Row title="Daily summary on dashboard"><Toggle label="Daily summary on dashboard" checked={s.dailySummary} disabled /></Row>
             </>
           )}
 
           {tab === 'data' && (
             <>
               <h2 className="text-base font-semibold text-slate-900">Data & backup</h2>
-              <Row title="Automatic daily backup" desc="Copies the local database and images to a folder"><Toggle checked={s.autoBackup} onChange={set('autoBackup')} /></Row>
-              <Row title="Backup folder"><input className="input w-72 font-mono text-xs" value={s.backupPath} onChange={set('backupPath')} /></Row>
+              <Row title="Automatic daily backup" desc="Copies the local database and images to a folder"><Toggle label="Automatic daily backup" checked={s.autoBackup} disabled /></Row>
+              <Row title="Backup folder"><input className="input w-72 max-w-full" value={s.backupPath} aria-label="Backup folder" disabled /></Row>
               <Row title="Backup now" desc="Built in a later phase. Until then, copy the backend\\uploads folder and use mongodump."><button className="btn-secondary" disabled><Download className="h-4 w-4" /> Create backup</button></Row>
               <Row title="Restore from backup" desc="Built in a later phase."><button className="btn-secondary" disabled><Upload className="h-4 w-4" /> Choose file</button></Row>
             </>
-          )}
-
-          {!['data', 'integrations', 'profile', 'duplicates', 'photos', 'meesho-words'].includes(tab) && (
-            <div className="mt-6 flex justify-end border-t border-slate-100 pt-4">
-              <button className="btn-primary" onClick={save} disabled={saving}>{saving ? <Spinner className="h-4 w-4 text-white" /> : <Save className="h-4 w-4" />} Save changes</button>
-            </div>
           )}
         </div>
       </div>

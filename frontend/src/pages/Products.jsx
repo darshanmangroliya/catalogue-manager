@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Plus, Download, Trash2, Eye, Package, RefreshCw } from 'lucide-react'
+import { Plus, Download, Trash2, Eye, Package, RefreshCw, RotateCcw } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import { useToast } from '../context/ToastContext.jsx'
 import { productsApi } from '../api/products.js'
@@ -33,15 +33,15 @@ const dash = (v, unit = '') => (v === null || v === undefined || v === '' ? '—
 export default function Products() {
   const { accounts, accountById } = useApp()
   const toast = useToast()
-  const [params] = useSearchParams()
+  const [params, setParams] = useSearchParams()
   const urlQ = params.get('q') || ''
   const [q, setQ] = useState(urlQ)
   // The top search box sends people here with ?q=
   useEffect(() => { setQ(urlQ); setPage(1) }, [urlQ])
-  const [fabric, setFabric] = useState('')
+  const [fabric, setFabric] = useState(params.get('fabric') || '')
   // The Dashboard's "Products not listed yet" card opens this page with ?listed=no
   const [listed, setListed] = useState(() => (['yes', 'no'].includes(params.get('listed')) ? params.get('listed') : ''))
-  const [sort, setSort] = useState('newest')
+  const [sort, setSort] = useState(SORTS.some((x) => x.value === params.get('sort')) ? params.get('sort') : 'newest')
   const [page, setPage] = useState(1)
   const [data, setData] = useState({ products: [], total: 0, fabrics: [] })
   const [loading, setLoading] = useState(true)
@@ -67,6 +67,13 @@ export default function Products() {
   useEffect(() => {
     load()
   }, [load])
+  // The filters stay in the address, so Back, a refresh or a bookmark opens the same list.
+  useEffect(() => {
+    const next = Object.fromEntries(Object.entries({ q: search, fabric, listed, sort: sort === 'newest' ? '' : sort }).filter(([, v]) => v))
+    setParams(next, { replace: true })
+  }, [search, fabric, listed, sort]) // eslint-disable-line react-hooks/exhaustive-deps
+  const filtersOn = Boolean(q || fabric || listed)
+  const clear = () => { setQ(''); setFabric(''); setListed(''); setPage(1) }
   // Any filter change starts again from page 1.
   const reset = (fn) => (v) => {
     fn(v)
@@ -102,27 +109,30 @@ export default function Products() {
       <PageHeader
         title="Products"
         subtitle="One central record per saree. Marketplace listings are kept separately for each account."
-        actions={<Link to="/new-catalogue" className="btn-primary"><Plus className="h-4 w-4" /> New catalogue</Link>}
+        actions={<Link to="/new-catalogue" className="btn-primary lg:hidden"><Plus className="h-4 w-4" /> New catalogue</Link>}
       />
 
-      <div className="card overflow-hidden">
-        <div className="flex flex-col gap-3 border-b border-slate-200 p-4 lg:flex-row lg:flex-wrap lg:items-center">
-          <SearchInput value={q} onChange={reset(setQ)} placeholder="Search by name, SKU, code or colour…" className="lg:w-72" />
-          <Select className="lg:w-44" value={fabric} onChange={reset(setFabric)} options={data.fabrics} placeholder="All fabrics" isClearable />
+      <div className="card overflow-clip">
+        <div className="grid grid-cols-2 gap-2 border-b border-slate-200 p-3 sm:px-4 xl:flex">
+          <SearchInput value={q} onChange={reset(setQ)} placeholder="Search by name, SKU, code or colour…" className="max-xl:col-span-2 xl:w-72" />
+          <Select aria-label="Fabric" className="xl:w-44" value={fabric} onChange={reset(setFabric)} options={data.fabrics} placeholder="All fabrics" isClearable />
           <Select
-            className="lg:w-60"
+            aria-label="Live or not"
+            className="xl:w-60"
             value={listed}
             onChange={reset(setListed)}
             options={[{ value: 'yes', label: 'Live in at least one account' }, { value: 'no', label: 'Not live anywhere' }]}
             placeholder="Listed anywhere or not"
             isClearable
           />
-          <Select className="lg:w-48" value={sort} onChange={reset(setSort)} options={SORTS} />
+          <Select aria-label="Sort by" className="xl:w-48" value={sort} onChange={reset(setSort)} options={SORTS} />
+          {filtersOn && <button type="button" className="btn-ghost" onClick={clear}><RotateCcw className="h-4 w-4" /> Clear filters</button>}
+        </div>
           {selected.length > 0 && (
-            <div className="flex items-center gap-2 lg:ml-auto">
-              <span className="text-sm text-slate-600">{selected.length} selected</span>
+            <div className="sticky top-14 z-10 flex flex-wrap items-center gap-2 border-b border-indigo-200 bg-indigo-50 px-4 py-2" role="region" aria-label="Selected products">
+              <p className="mr-1 text-sm font-semibold text-indigo-900">{selected.length} selected</p>
               <button
-                className="btn-secondary"
+                className="btn-secondary px-3 py-1.5"
                 onClick={() => {
                   downloadCsv('products.csv', selected.map(apiProductToRow))
                   toast(`Exported ${selected.length} products to CSV.`)
@@ -130,22 +140,22 @@ export default function Products() {
               >
                 <Download className="h-4 w-4" /> Export
               </button>
-              <button className="btn-danger" onClick={() => setConfirmDelete(true)}><Trash2 className="h-4 w-4" /> Delete</button>
+              <button className="btn-secondary px-3 py-1.5 text-red-700 hover:text-red-800" onClick={() => setConfirmDelete(true)}><Trash2 className="h-4 w-4" /> Delete</button>
+              <button type="button" className="btn-ghost px-3 py-1.5" onClick={() => setSelected([])}>Clear selection</button>
             </div>
           )}
-        </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[900px]">
+        <div className="md:overflow-x-auto">
+          <table className="stack-table w-full">
             <thead className="bg-slate-50">
               <tr>
-                <th className="th w-10"><input type="checkbox" checked={allChecked} onChange={toggleAll} className="rounded border-slate-300" /></th>
+                <th className="th w-10"><input type="checkbox" aria-label="Select every product on this page" checked={allChecked} onChange={toggleAll} className="rounded border-slate-300" /></th>
                 <th className="th">Product</th>
-                <th className="th">Fabric / Colour</th>
+                <th className="th md:max-[1200px]:hidden">Fabric and colour</th>
                 <th className="th">Price</th>
-                <th className="th">Catalogue</th>
+                <th className="th md:max-[1200px]:hidden">Catalogue</th>
                 <th className="th">Live in accounts</th>
-                <th className="th">Created</th>
+                <th className="th md:max-[1400px]:hidden">Added</th>
                 <th className="th text-right">Actions</th>
               </tr>
             </thead>
@@ -160,48 +170,48 @@ export default function Products() {
                     {data.total === 0 && !search && !fabric && !listed ? (
                       <EmptyState icon={Package} title="No products yet" message="Sarees you make on the New Catalogue page and imported listings show here." action={<Link to="/new-catalogue" className="btn-primary"><Plus className="h-4 w-4" /> New catalogue</Link>} />
                     ) : (
-                      <EmptyState icon={Package} title="No products match" message="Change the search or filters." />
+                      <EmptyState icon={Package} title="No products match" message="Change the search or filters." action={<button type="button" className="btn-secondary" onClick={clear}>Clear filters</button>} />
                     )}
                   </td>
                 </tr>
               ) : (
                 list.map((p) => (
-                  <tr key={p.id} className={`border-t border-slate-100 hover:bg-slate-50 ${selectedIds.includes(p.id) ? 'bg-indigo-50/40' : ''} ${loading ? 'opacity-60' : ''}`}>
-                    <td className="td"><input type="checkbox" checked={selectedIds.includes(p.id)} onChange={() => toggle(p)} className="rounded border-slate-300" /></td>
-                    <td className="td">
+                  <tr key={p.id} className={`border-t border-slate-100 hover:bg-slate-50 ${selectedIds.includes(p.id) ? 'bg-indigo-50' : ''} ${loading ? 'opacity-60' : ''}`}>
+                    <td className="td stack-corner"><input type="checkbox" aria-label={`Select ${p.name}`} checked={selectedIds.includes(p.id)} onChange={() => toggle(p)} className="rounded border-slate-300" /></td>
+                    <td className="td stack-title">
                       <div className="flex items-center gap-3">
                         <ProductThumb product={{ hex: p.colourHex }} src={p.catalogue?.coverThumbUrl || p.mainPhoto} />
                         <div className="min-w-0">
-                          <p className="max-w-xs truncate font-medium text-slate-900">{p.name}</p>
-                          <p className="font-mono text-xs text-slate-500">{p.productCode} · {p.sku}</p>
+                          <button type="button" className="block max-w-full cursor-pointer truncate text-left font-semibold text-slate-900 hover:text-indigo-700 hover:underline md:max-w-xs" onClick={() => setViewing(p)}>{p.name}</button>
+                          <p className="text-xs text-slate-500">{p.sku} <span className="text-slate-400">({p.productCode})</span></p>
                         </div>
                       </div>
                     </td>
-                    <td className="td">
-                      <p>{dash(p.fabric)}</p>
+                    <td className="td md:max-[1200px]:hidden" data-label="Fabric and colour">
+                      <p>{p.fabric || (!p.colour && '—')}</p>
                       {p.colour && (
                         <p className="flex items-center gap-1.5 text-xs text-slate-500">
                           <span className="h-3 w-3 rounded-full ring-1 ring-black/10" style={{ background: p.colourHex || 'var(--color-slate-300)' }} /> {p.colour}
                         </p>
                       )}
                     </td>
-                    <td className="td">
+                    <td className="td" data-label="Price">
                       {p.price ? (
-                        <>
+                        <div>
                           <p className="font-medium text-slate-900">{formatINR(p.price)}</p>
                           {p.mrp && <p className="text-xs whitespace-nowrap text-slate-500"><s>{formatINR(p.mrp)}</s> · {discountPct(p.price, p.mrp)}% off</p>}
-                        </>
+                        </div>
                       ) : <span className="text-xs text-slate-400">Not set</span>}
                     </td>
-                    <td className="td">
+                    <td className="td md:max-[1200px]:hidden" data-label="Catalogue">
                       {p.catalogue ? (
                         <div>
                           <Badge status={p.catalogue.status} />
-                          <p className="mt-0.5 font-mono text-[11px] whitespace-nowrap text-slate-500">{p.catalogue.catalogueCode} · {p.catalogue.imageCount} img</p>
+                          <p className="mt-0.5 text-[11px] whitespace-nowrap text-slate-500">{p.catalogue.catalogueCode} · {p.catalogue.imageCount} img</p>
                         </div>
-                      ) : p.origin === 'newCatalogue' ? <span className="text-xs text-slate-500">From New Catalogue</span> : '—'}
+                      ) : p.origin === 'newCatalogue' ? <span className="text-xs whitespace-nowrap text-slate-500">From New Catalogue</span> : '—'}
                     </td>
-                    <td className="td">
+                    <td className="td" data-label="Live in accounts">
                       <div className="flex flex-wrap gap-1">
                         {live(p).length === 0 && <span className="text-xs text-slate-400">Not live yet</span>}
                         {live(p).map((l) => {
@@ -214,10 +224,10 @@ export default function Products() {
                         })}
                       </div>
                     </td>
-                    <td className="td whitespace-nowrap text-slate-500">{formatDate(p.createdAt)}</td>
-                    <td className="td">
+                    <td className="td whitespace-nowrap text-slate-500 md:max-[1400px]:hidden" data-label="Added">{formatDate(p.createdAt)}</td>
+                    <td className="td stack-actions">
                       <div className="flex justify-end gap-1">
-                        <button className="btn-ghost px-2" title="View" onClick={() => setViewing(p)}><Eye className="h-4 w-4" /></button>
+                        <button className="btn-icon max-md:hidden" title="View" aria-label={`View ${p.name}`} onClick={() => setViewing(p)}><Eye className="h-4 w-4" /></button>
                       </div>
                     </td>
                   </tr>

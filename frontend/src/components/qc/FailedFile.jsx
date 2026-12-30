@@ -217,12 +217,12 @@ function Done({ data, done, panel, full }) {
             <li><a className="btn-secondary px-2.5 py-1.5" href={panel.url} target="_blank" rel="noreferrer"><ExternalLink className="h-4 w-4" /> Open {panel.name}</a>
               <p className="mt-1">Sign in to <b>{data.account.label}</b> and upload the file there.</p></li>
             <li>{done.batch
-              ? <>Mark it uploaded on <Link className="text-indigo-600 underline" to="/history">Upload History</Link>. It is there as {done.batch.batchCode}.</>
-              : "These sarees weren't all made in this app, so Upload History doesn't track this file."}</li>
+              ? <>Mark it uploaded on <Link className="text-indigo-600 underline" to="/catalogues">Catalogues</Link>. It is there as {done.batch.batchCode}.</>
+              : "These sarees weren't all made in this app, so this file is not on the Catalogues page."}</li>
           </ol>
         </>
       ) : (
-        <p className="rounded-lg bg-green-50 px-3 py-2 font-medium text-green-900">Saved. {done.recorded.join(', ')} on <Link className="underline" to="/history">Upload History</Link> now shows these sarees as refused, with the reason.</p>
+        <p className="rounded-lg bg-green-50 px-3 py-2 font-medium text-green-900">Saved. {done.recorded.join(', ')} on <Link className="underline" to="/catalogues">Catalogues</Link> now shows these sarees as refused, with the reason.</p>
       )}
       {duplicates.length > 0 && <p><b>Left out, already listed:</b> {duplicates.map((x) => x.sku).join(', ')}. Update the live listings instead.</p>}
       {others.length > 0 && <p><b>Left out, still to correct:</b> {others.map((x) => x.sku).join(', ')}.</p>}

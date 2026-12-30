@@ -58,7 +58,7 @@ export default function History() {
       <p className="mb-4 text-sm text-slate-500">New values you sent, for every store. Old values are shown only while you review a change, because Flipkart limits saving its data. A change can take about 15 minutes to show on Flipkart.</p>
       <div className="card overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[720px]">
+          <table className="stack-table w-full">
             <thead className="bg-slate-50">
               <tr><th className="th">Time</th><th className="th">Store</th><th className="th">Seller SKU</th><th className="th">New value</th><th className="th">Result</th></tr>
             </thead>
@@ -66,13 +66,13 @@ export default function History() {
               {!data && <SkeletonRows rows={5} cols={5} />}
               {data?.changes.map((c) => (
                 <tr key={c.id} className="border-t border-slate-100 hover:bg-slate-50">
-                  <td className="td whitespace-nowrap">{formatDateTime(c.at)}</td>
-                  <td className="td">{c.account}</td>
-                  <td className="td font-medium break-all text-slate-900">{c.sku}</td>
-                  <td className="td tabular-nums">
+                  <td className="td whitespace-nowrap" data-label="Time">{formatDateTime(c.at)}</td>
+                  <td className="td" data-label="Store">{c.account}</td>
+                  <td className="td font-medium break-all text-slate-900 stack-title">{c.sku}</td>
+                  <td className="td tabular-nums" data-label="New value">
                     {FIELDS.filter(([f]) => c[f] !== undefined).map(([f, name]) => <p key={f}><span className="text-slate-500">{name}</span> <b className="text-slate-900">{showValue(f, c[f])}</b></p>)}
                   </td>
-                  <td className="td">
+                  <td className="td" data-label="Result">
                     <div className="flex flex-wrap items-center gap-2">
                       <ResultBadge result={c.result} />
                       {['accepted', 'unknown'].includes(c.result) && (

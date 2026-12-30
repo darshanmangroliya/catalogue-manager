@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { Plus, Pencil, Eye, Store, Mail, Phone, MapPin, FileText, PlugZap, Info, KeyRound, ShieldCheck, Trash2, RefreshCw } from 'lucide-react'
+import { Link, useNavigate } from 'react-router-dom'
+import { Layers, ListChecks, Plus, Pencil, Store, Mail, Phone, MapPin, FileText, PlugZap, Info, KeyRound, ShieldCheck, Trash2, RefreshCw } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import { useToast } from '../context/ToastContext.jsx'
+import Alert from '../components/ui/Alert.jsx'
+import Menu from '../components/ui/Menu.jsx'
 import PageHeader from '../components/ui/PageHeader.jsx'
 import Badge from '../components/ui/Badge.jsx'
 import MarketplaceTag from '../components/ui/MarketplaceTag.jsx'
@@ -18,10 +20,10 @@ import { accountsApi } from '../api/accounts.js'
 import { listingsApi } from '../api/listings.js'
 
 const connectionInfo = {
-  csv_only: { label: 'CSV / Excel export', cls: 'text-sky-700 bg-sky-50', dot: 'bg-sky-500' },
-  connected: { label: 'API connected', cls: 'text-green-700 bg-green-50', dot: 'bg-green-500' },
-  error: { label: 'Needs attention', cls: 'text-red-700 bg-red-50', dot: 'bg-red-500' },
-  not_configured: { label: 'Not configured', cls: 'text-slate-600 bg-slate-100', dot: 'bg-slate-400' },
+  csv_only: { label: 'Excel files', dot: 'bg-sky-500' },
+  connected: { label: 'API connected', dot: 'bg-green-500' },
+  error: { label: 'Needs attention', dot: 'bg-red-500' },
+  not_configured: { label: 'Not configured', dot: 'bg-slate-400' },
 }
 
 const blank = { marketplace: 'Flipkart', storeName: '', sellerId: '', email: '', phone: '', gstin: '', pickupPincode: '', status: 'active', notes: '', meeshoPhotoListings: false }
@@ -55,8 +57,8 @@ function AccountForm({ initial, onCancel, onSave, saving }) {
 
   const field = (k, label, props = {}) => (
     <div>
-      <label className="label">{label}</label>
-      <input className={`input ${errors[k] ? 'input-error' : ''}`} value={form[k]} onChange={set(k)} {...props} />
+      <label className="label" htmlFor={`account-${k}`}>{label}</label>
+      <input id={`account-${k}`} aria-invalid={errors[k] ? true : undefined} className={`input ${errors[k] ? 'input-error' : ''}`} value={form[k]} onChange={set(k)} {...props} />
       {errors[k] && <p className="mt-1 text-xs text-red-600">{errors[k]}</p>}
     </div>
   )
@@ -65,7 +67,7 @@ function AccountForm({ initial, onCancel, onSave, saving }) {
     <form onSubmit={submit} noValidate>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="sm:col-span-2">
-          <label className="label">Marketplace</label>
+          <p className="label">Marketplace</p>
           <div className="grid grid-cols-2 gap-2">
             {['Flipkart', 'Meesho'].map((m) => (
               <button
@@ -89,8 +91,8 @@ function AccountForm({ initial, onCancel, onSave, saving }) {
         {field('gstin', 'GSTIN', { placeholder: '29ABCDE1234F1Z5' })}
         {field('pickupPincode', 'Pickup pincode')}
         <div className="sm:col-span-2">
-          <label className="label">Notes</label>
-          <textarea className="input" rows={2} value={form.notes} onChange={set('notes')} />
+          <label className="label" htmlFor="selleraccounts-notes">Notes</label>
+          <textarea id="selleraccounts-notes" className="input" rows={2} value={form.notes} onChange={set('notes')} />
         </div>
         {form.marketplace === 'Meesho' && (
           <label className="flex cursor-pointer gap-3 rounded-lg border border-slate-200 p-3 text-sm sm:col-span-2">
@@ -167,7 +169,7 @@ function CredentialsPanel({ account, onSave, onRemove }) {
         </div>
         <div className="flex shrink-0 gap-2">
           {c.configured && (
-            <button type="button" className="btn-secondary px-2.5 text-red-600" onClick={() => setConfirmRemove(true)} title="Remove credentials">
+            <button type="button" className="btn-secondary px-2.5 text-red-600" onClick={() => setConfirmRemove(true)} title="Remove credentials" aria-label="Remove credentials">
               <Trash2 className="h-4 w-4" />
             </button>
           )}
@@ -181,13 +183,13 @@ function CredentialsPanel({ account, onSave, onRemove }) {
       {open && (
         <form onSubmit={submit} noValidate className="mt-4 grid gap-3 sm:grid-cols-2">
           <div>
-            <label className="label">{idLabel}</label>
-            <input className={`input ${errors.clientId ? 'input-error' : ''}`} autoComplete="off" value={form.clientId} onChange={(e) => setForm({ ...form, clientId: e.target.value })} />
+            <label className="label" htmlFor="selleraccounts-id">{idLabel}</label>
+            <input id="selleraccounts-id" className={`input ${errors.clientId ? 'input-error' : ''}`} autoComplete="off" value={form.clientId} onChange={(e) => setForm({ ...form, clientId: e.target.value })} />
             {errors.clientId && <p className="mt-1 text-xs text-red-600">{errors.clientId}</p>}
           </div>
           <div>
-            <label className="label">Secret</label>
-            <input type="password" className={`input ${errors.clientSecret ? 'input-error' : ''}`} autoComplete="new-password" value={form.clientSecret} onChange={(e) => setForm({ ...form, clientSecret: e.target.value })} />
+            <label className="label" htmlFor="selleraccounts-secret">Secret</label>
+            <input id="selleraccounts-secret" type="password" className={`input ${errors.clientSecret ? 'input-error' : ''}`} autoComplete="new-password" value={form.clientSecret} onChange={(e) => setForm({ ...form, clientSecret: e.target.value })} />
             {errors.clientSecret && <p className="mt-1 text-xs text-red-600">{errors.clientSecret}</p>}
           </div>
           <p className="text-xs text-slate-500 sm:col-span-2">
@@ -221,6 +223,7 @@ export default function SellerAccounts() {
     addAccount, updateAccount, setAccountStatus, saveAccountCredentials, removeAccountCredentials, checkAccountConnection, removeAccount,
   } = useApp()
   const toast = useToast()
+  const navigate = useNavigate()
   const [tab, setTab] = useState('All')
   const [q, setQ] = useState('')
   const [editing, setEditing] = useState(null) // account object or blank
@@ -342,69 +345,74 @@ export default function SellerAccounts() {
         actions={<button className="btn-primary" onClick={() => setEditing(blank)}><Plus className="h-4 w-4" /> Add account</button>}
       />
 
-      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="inline-flex w-fit gap-1 rounded-[10px] border border-slate-200 bg-slate-50 p-1">
-          {['All', 'Flipkart', 'Meesho'].map((t) => (
-            <button
-              key={t}
-              onClick={() => setTab(t)}
-              className={`rounded-md px-3 py-1.5 text-sm font-semibold ${tab === t ? 'bg-white text-slate-700 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
-            >
-              {t} <span className="ml-1 opacity-70">{t === 'All' ? accounts.length : accounts.filter((a) => a.marketplace === t).length}</span>
-            </button>
-          ))}
-        </div>
-        <SearchInput value={q} onChange={setQ} placeholder="Search accounts…" className="sm:w-72" />
-      </div>
-
-      {accountsLoading && accounts.length === 0 ? (
-        <div className="card flex justify-center py-16"><Spinner className="h-7 w-7 text-indigo-600" /></div>
-      ) : accountsError ? (
-        <div className="card flex flex-col items-center gap-3 py-14 text-center">
-          <p className="text-sm text-red-700">{apiError(accountsError).message}</p>
-          <button className="btn-secondary" onClick={reloadAccounts}><RefreshCw className="h-4 w-4" /> Try again</button>
-        </div>
-      ) : accounts.length === 0 ? (
-        <div className="card">
-          <EmptyState icon={Store} title="No seller accounts yet" message="Add your first Flipkart or Meesho account to get started." />
-          <div className="-mt-6 flex justify-center pb-10">
-            <button className="btn-primary" onClick={() => setEditing(blank)}><Plus className="h-4 w-4" /> Add account</button>
+      <div className="card overflow-hidden">
+        {accounts.length > 0 && (
+          <div className="flex flex-col gap-x-6 border-b border-slate-200 px-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex gap-5" role="group" aria-label="Marketplace">
+              {['All', 'Flipkart', 'Meesho'].map((t) => (
+                <button key={t} type="button" aria-pressed={tab === t} onClick={() => setTab(t)} className={`tab -mb-px ${tab === t ? 'tab-active' : ''}`}>
+                  {t} <span className="rounded bg-slate-100 px-1.5 text-xs leading-5 text-slate-600">{t === 'All' ? accounts.length : accounts.filter((a) => a.marketplace === t).length}</span>
+                </button>
+              ))}
+            </div>
+            <SearchInput value={q} onChange={setQ} placeholder="Search accounts…" className="py-2 sm:w-72" />
           </div>
-        </div>
-      ) : list.length === 0 ? (
-        <div className="card"><EmptyState icon={Store} title="No accounts found" message="Try another search or add a new account." /></div>
-      ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {list.map((a) => {
-            const c = connectionInfo[a.connection] || connectionInfo.not_configured
-            return (
-              <div key={a.id} className={`card flex flex-col p-5 ${a.status === 'inactive' ? 'opacity-70' : ''}`}>
-                <div className="flex items-start justify-between">
-                  <div>
-                    <MarketplaceTag marketplace={a.marketplace} />
-                    <h3 className="mt-2 font-semibold text-slate-900">{a.storeName}</h3>
-                  </div>
-                  <Toggle checked={a.status === 'active'} onChange={() => toggle(a)} />
-                </div>
-                <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
-                  <div><dt className="text-xs text-slate-500">Seller ID</dt><dd className="font-mono text-xs text-slate-800">{a.sellerId}</dd></div>
-                  <div><dt className="text-xs text-slate-500">Live listings</dt><dd className="font-semibold text-slate-900">{liveCount(a.id)}</dd></div>
-                  <div><dt className="text-xs text-slate-500">Status</dt><dd><Badge status={a.status} /></dd></div>
-                  <div><dt className="text-xs text-slate-500">Last activity</dt><dd className="text-slate-700">{a.lastSync ? formatDate(a.lastSync) : '—'}</dd></div>
-                </dl>
-                <div className={`mt-4 flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium ${c.cls}`}>
-                  <span className={`h-2 w-2 rounded-full ${c.dot}`} /> {c.label}
-                </div>
-                <div className="mt-4 flex gap-2 border-t border-slate-100 pt-4">
-                  <button className="btn-secondary flex-1" onClick={() => setViewing(a)}><Eye className="h-4 w-4" /> Details</button>
-                  <button className="btn-secondary flex-1" onClick={() => setEditing(a)}><Pencil className="h-4 w-4" /> Edit</button>
-                  <button className="btn-ghost px-2 text-red-600 hover:bg-red-50" onClick={() => askDelete(a)} aria-label={`Delete ${a.label}`} title="Delete account"><Trash2 className="h-4 w-4" /></button>
-                </div>
-              </div>
-            )
-          })}
-        </div>
-      )}
+        )}
+        {accountsLoading && accounts.length === 0 ? (
+          <div className="flex justify-center py-16"><Spinner className="h-7 w-7 text-indigo-600" /></div>
+        ) : accountsError ? (
+          <div className="p-4"><Alert title="The accounts could not be loaded" action={<button type="button" className="btn-secondary px-3 py-1.5" onClick={reloadAccounts}><RefreshCw className="h-4 w-4" /> Try again</button>}>{apiError(accountsError).message}</Alert></div>
+        ) : accounts.length === 0 ? (
+          <EmptyState icon={Store} title="No seller accounts yet" message="Add your first Flipkart or Meesho account to get started."
+            action={<button type="button" className="btn-primary" onClick={() => setEditing(blank)}><Plus className="h-4 w-4" /> Add account</button>} />
+        ) : list.length === 0 ? (
+          <EmptyState icon={Store} title="No accounts found" message="Try another search or marketplace." />
+        ) : (
+          <table className="stack-table w-full">
+            <thead>
+              <tr><th className="th">Account</th><th className="th">In use</th><th className="th">Connection</th><th className="th">Live listings</th><th className="th">Pending</th><th className="th">Refused</th><th className="th"><span className="sr-only">Actions</span></th></tr>
+            </thead>
+            <tbody>
+              {list.map((a) => {
+                const c = connectionInfo[a.connection] || connectionInfo.not_configured
+                const bad = countFor(a.id, ['Failed', 'Rejected'])
+                return (
+                  <tr key={a.id} className="border-t border-slate-100 hover:bg-slate-50">
+                    <td className="td stack-title">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <h3 className="font-semibold text-slate-900">{a.storeName}</h3>
+                        <MarketplaceTag marketplace={a.marketplace} />
+                      </div>
+                      <p className="mt-0.5 text-xs text-slate-500">Seller ID {a.sellerId}</p>
+                    </td>
+                    <td className="td" data-label="In use">
+                      <span className="flex items-center gap-2">
+                        <Toggle label={`${a.label} is in use`} checked={a.status === 'active'} onChange={() => toggle(a)} />
+                        <span className={a.status === 'active' ? 'text-slate-800' : 'text-slate-500'}>{a.status === 'active' ? 'Active' : 'Inactive'}</span>
+                      </span>
+                    </td>
+                    <td className="td" data-label="Connection"><span className="inline-flex items-center gap-1.5 whitespace-nowrap"><span className={`h-2 w-2 rounded-full ${c.dot}`} aria-hidden="true" /> {c.label}</span></td>
+                    <td className="td font-semibold text-slate-900" data-label="Live listings">{liveCount(a.id)}</td>
+                    <td className="td" data-label="Pending">{countFor(a.id, ['Pending', 'Processing'])}</td>
+                    <td className="td" data-label="Refused">{bad ? <Link to={`/listings?account=${a.id}`} className="font-semibold text-red-700 hover:underline">{bad}</Link> : 0}</td>
+                    <td className="td stack-actions">
+                      <div className="flex items-center justify-end gap-1">
+                        <button type="button" className="btn-secondary px-3 py-1.5" onClick={() => setViewing(a)}>Details</button>
+                        <Menu label={`More actions for ${a.label}`} items={[
+                          { label: 'Edit', icon: Pencil, onClick: () => setEditing(a) },
+                          { label: 'Its catalogues', icon: Layers, onClick: () => navigate(`/catalogues?account=${a.id}`) },
+                          { label: 'Its listings', icon: ListChecks, onClick: () => navigate(`/listings?account=${a.id}`) },
+                          { label: 'Delete', icon: Trash2, danger: true, onClick: () => askDelete(a) },
+                        ]} />
+                      </div>
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        )}
+      </div>
 
       <Modal open={!!editing} onClose={() => setEditing(null)} title={editing?.id ? `Edit ${editing.label}` : 'Add seller account'} size="lg">
         {editing && <AccountForm key={editing.id || 'new'} initial={editing} onCancel={() => setEditing(null)} onSave={save} saving={saving} />}
@@ -430,7 +438,7 @@ export default function SellerAccounts() {
             <div className="flex flex-wrap items-center gap-2">
               <MarketplaceTag marketplace={viewingLive.marketplace} />
               <Badge status={viewingLive.status} />
-              <span className="font-mono text-xs text-slate-500">Internal ID: {viewingLive.id}</span>
+              <span className="text-xs text-slate-500">Internal ID: {viewingLive.id}</span>
               {viewingLive.credentials?.configured && <span className="inline-flex items-center gap-1 text-xs text-green-700"><ShieldCheck className="h-3.5 w-3.5" /> API keys saved</span>}
             </div>
             <div className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
@@ -447,9 +455,9 @@ export default function SellerAccounts() {
                 ['Pending', countFor(viewingLive.id, ['Pending', 'Processing'])],
                 ['Failed', countFor(viewingLive.id, ['Failed', 'Rejected'])],
               ].map(([k, v]) => (
-                <div key={k} className="rounded-lg bg-slate-50 p-3 text-center">
-                  <p className="text-xl font-semibold text-slate-900">{v}</p>
+                <div key={k} className="border-l-2 border-slate-200 pl-3">
                   <p className="text-xs text-slate-500">{k}</p>
+                  <p className="text-xl font-semibold text-slate-900">{v}</p>
                 </div>
               ))}
             </div>
@@ -468,7 +476,7 @@ export default function SellerAccounts() {
                 )}
                 {viewListings?.map((l) => (
                   <div key={l.id} className="flex items-center justify-between gap-2 border-b border-slate-100 px-3 py-2 text-sm last:border-0">
-                    <span className="truncate font-mono text-xs">{l.catalogue ? `${l.catalogue.catalogueCode} · ` : ''}{l.sellerSku}</span>
+                    <span className="truncate text-xs">{l.catalogue ? `${l.catalogue.catalogueCode} · ` : ''}{l.sellerSku}</span>
                     <Badge status={l.status} />
                   </div>
                 ))}

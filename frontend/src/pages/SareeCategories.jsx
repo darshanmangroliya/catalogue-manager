@@ -81,7 +81,7 @@ function CategoryForm({ open, initial, onClose, onSave, saving }) {
             <p className="text-sm font-medium text-slate-700">Show in new catalogues</p>
             <p className="text-xs text-slate-500">Turn off to hide a category you no longer use, without deleting it.</p>
           </div>
-          <Toggle checked={form.active} onChange={(v) => set('active', v)} />
+          <Toggle label="Category is in use" checked={form.active} onChange={(v) => set('active', v)} />
         </div>
 
         <div>
@@ -215,7 +215,7 @@ export default function SareeCategories() {
                 </div>
                 <div className="flex items-center gap-3">
                   <span className="text-xs text-slate-500">{c.productCount} saree{c.productCount === 1 ? '' : 's'}</span>
-                  <Toggle checked={c.active} onChange={(v) => toggleActive(c, v)} />
+                  <Toggle label={`${c.name} is in use`} checked={c.active} onChange={(v) => toggleActive(c, v)} />
                   <button className="btn-secondary px-2.5" onClick={() => setEditing(c)} aria-label={`Edit ${c.name}`}>
                     <Pencil className="h-4 w-4" /> Edit
                   </button>

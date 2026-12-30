@@ -17,7 +17,7 @@ Catalogue Manager lets one saree seller prepare upload-ready catalogue files for
 
 ### What the app does today, in one paragraph
 
-You upload each marketplace's own bulk-listing Excel template once, fill in the details that never change (per platform, per seller account and per saree category), and import the listings that already exist in each account. Then, on **New Catalogue**, you type only what changes per saree (SKU, colours, photos, prices, name and description). **Save & download** checks every SKU against the accounts you ticked and every main photo against all your accounts, adds each saree to **Products**, and if everything is clear it gives you the filled template file for each chosen account. You upload that file yourself in the Meesho Supplier Panel or Flipkart Seller Hub (neither marketplace lets an app create new listings), then mark it uploaded and live on **Upload History**. Upload History also reads the QC result file the panel gives back, marks each saree live or refused with the reason, and **Retry** makes a new file with only the fixed refused sarees. A single refused saree can also be **released** from its file on its own.
+You upload each marketplace's own bulk-listing Excel template once, fill in the details that never change (per platform, per seller account and per saree category), and import the listings that already exist in each account. Then, on **New Catalogue**, you type only what changes per saree (SKU, colours, photos, prices, name and description). **Save & download** checks every SKU against the accounts you ticked and every main photo against all your accounts, adds each saree to **Products**, and if everything is clear it gives you the filled template file for each chosen account. You upload that file yourself in the Meesho Supplier Panel or Flipkart Seller Hub (neither marketplace lets an app create new listings), then mark it uploaded and live on **Catalogues**. Catalogues also reads the QC result file the panel gives back, marks each saree live or refused with the reason, and **Retry** makes a new file with only the fixed refused sarees. A single refused saree can also be **released** from its file on its own.
 
 ### Your four accounts
 
@@ -40,7 +40,7 @@ The examples use your real setup. Replace the Meesho store names with the names 
 6. Duplicate detection
 7. New Catalogue (creating catalogues)
 8. Bulk Upload
-9. Upload History
+9. Catalogues
 10. Complete workflows and practical examples
 11. Common mistakes, FAQ and troubleshooting
 12. UI/UX design guidelines
@@ -78,7 +78,7 @@ A new user should set up once (about an hour), then use New Catalogue for every 
 
 A regional weave such as Kanjivaram is written as *Kanjivaram-style* unless the fabric is pure silk; change the box if it is the real weave. A good title helps buyers find a saree, but photos, price and reviews matter too.
 
-**Final text for the file.** The purple box at the end of each design in step 4, and again in step 5, shows the title and description each colour gets in the Meesho and Flipkart files, whoever wrote them. Words Meesho refuses are already replaced there. Read it once more before you make the file, above all if you used both Best seller style and Write with AI.
+**Final text for the file.** The indigo box at the end of each design in step 4, and again in step 5, shows the title and description each colour gets in the Meesho and Flipkart files, whoever wrote them. Words Meesho refuses are already replaced there. Read it once more before you make the file, above all if you used both Best seller style and Write with AI.
 
 **Extra: let AI write the text.** Use it when you want search keywords or fresh ideas. In step 4 of New Catalogue, add the photos and press **Write with AI**. It turns the photos, and a short description you type (fabric, border and so on), into a name, description and keywords, with different search words for each colour and simple Hindi and regional words. You can write without any AI, with a small AI on your own computer, or with a free Gemini key. At the free limit, the same step can be done without AI or with any other AI by copy and paste. Check and edit them, then **Approve and insert** fills only the text. SKU, prices and all other details stay yours to type. Setup and use: [AI_LISTING.md](AI_LISTING.md).
 
@@ -95,7 +95,7 @@ flowchart TD
   NC -- files --> MP[Meesho / Flipkart panel<br/>you upload each file]
   MP -- listings export, re-imported --> EL
   EL -- counts --> DB[Dashboard]
-  MP -. results .-> UH[Upload History]
+  MP -. results .-> UH[Catalogues]
 ```
 
 Setup pages (top row) are filled once. New Catalogue compares every saree with Existing Listings, then makes one file per account; after you upload it, the account's listings export comes back in as a re-import. Duplicate Check and Bulk Upload work on catalogues from the older form and are covered in chapters 6 and 8.
@@ -104,42 +104,46 @@ Setup pages (top row) are filled once. New Catalogue compares every saree with E
 
 **Status: Available.** The Dashboard shows real numbers from your database for products, products not listed yet, catalogues, accounts, listings and files made on New Catalogue, with the latest upload activity. Only the breakdown of active, paused, blocked and inactive listings is still planned.
 
-Open it from **Overview → Dashboard** in the sidebar. It is the first page after you sign in. Two buttons at the top right take you to **Bulk upload** and **New catalogue**.
+Open it from **Dashboard** in the menu. It is the first page after you sign in.
 
 ### Filters
 
-The **Filter listing numbers** box has two drop-downs: marketplace (Flipkart or Meesho) and seller account. They change the listing cards and the per-account panels. **Reset** clears them. Total Products, Products not listed yet, Total Catalogues and Seller Accounts are never filtered.
+Two drop-downs at the top right: marketplace and seller account. They change the files, the listing numbers and the activity. Products, Seller accounts and Saree records are never filtered.
 
-### What each card means and where to go next
+### Waiting for you
 
-Every card is clickable and opens the page in the last column.
+The first box lists only what needs you, and each line opens the page where it is done: files with refused sarees, failed or rejected listings, files to upload, files waiting for QC, unfinished drafts, and products not live anywhere. When nothing is left it says *Nothing needs attention*.
 
-| Card | What it counts | Opens |
+### What each number means
+
+Every number is a link.
+
+| Number | What it counts | Opens |
 | --- | --- | --- |
-| Total Products | Product records on the Products page (from the older catalogue form). | Products |
-| Products not listed yet | Products not live (Uploaded) in any seller account. | Products, filtered to **Not live anywhere** |
-| Total Catalogues | Catalogues from the older catalogue form, with Ready and Draft counts. Catalogues made on New Catalogue are listed on that page instead. | Products |
-| Seller Accounts | All accounts, with how many are switched on. | Seller Accounts |
-| Live Listings | Listings with status Uploaded: imported from an account export, added by hand, or confirmed live. | Existing Listings |
-| Failed / Rejected | Listings with status Failed or Rejected. | Existing Listings |
-| Pending | Listings with status Pending or Processing. Every saree in a file made on New Catalogue starts here until a re-import confirms it. | Existing Listings |
-| Marked Duplicate | Listings with status Duplicate. | Duplicate Check |
+| Products | Product records, and how many are not live anywhere. | Products |
+| Catalogue files | Files made on New Catalogue, for Meesho and Flipkart. | Catalogues |
+| Live listings | Listings with status Uploaded: imported from an account export, added by hand, or confirmed live. | Existing Listings |
+| Seller accounts | All accounts, with how many are switched on. | Seller Accounts |
+| Failed or rejected | Listings with status Failed or Rejected. | Existing Listings |
+| Pending | Listings with status Pending or Processing. Every saree in a file made on New Catalogue starts here until a QC result or a re-import confirms it. | Existing Listings |
+| Marked duplicate | Listings with status Duplicate. | Duplicate Check |
+| Saree records | Catalogues from the older catalogue form, with Ready and Draft counts. | Products |
 
-### Side panels
+### The other boxes
 
-- **Live listings by account**: one bar per account (pink for Meesho, blue for Flipkart) with its live count. A missing or short bar usually means that account's listings were never imported.
-- **Needs attention**: accounts with failed or rejected listings. Click the count to open that account on Existing Listings.
-- **Recent upload activity**: how many files are not uploaded, waiting for QC, partly live and live (follows the account or marketplace filter), and the 10 latest events (file made, downloaded, marked uploaded, live sarees updated). **Upload History** opens the full list.
+- **Recent catalogues**: the newest files, with their status.
+- **Recent activity**: the latest events (file made, downloaded, marked uploaded, live sarees updated), of both marketplaces.
+- **Live listings by account**: one bar per account with its live count, and a link when some were refused. A missing or short bar usually means that account's listings were never imported.
 
 ### Numbers from the specification that are not on the Dashboard yet
 
 | Number asked for | Today |
 | --- | --- |
-| Marketplace-wise listing counts | Use the marketplace filter; there is no separate card. |
+| Marketplace-wise listing counts | Use the marketplace filter. |
 | Active, paused, blocked, inactive listings | **Planned.** Imports store all of these as Uploaded (live), because each one still blocks a duplicate. |
-| Products not yet listed | The **Products not listed yet** card. |
-| Pending, successful and failed uploads | In **Recent upload activity**: files not uploaded, waiting for QC, partly live and live. *Needs fixing* counts files with sarees refused at QC. |
-| Recent upload activities | In **Recent upload activity**. |
+| Products not yet listed | Under **Products**, and in **Waiting for you**. |
+| Pending, successful and failed uploads | In **Waiting for you**, and as tabs with counts on **Catalogues**. |
+| Recent upload activities | In **Recent activity**. |
 
 ## 3. First-time setup
 
@@ -147,7 +151,7 @@ Set up four things before your first catalogue: seller accounts, saree categorie
 
 ### 3.1 Seller Accounts
 
-**Status: Available.** Sidebar: **Marketplaces → Seller Accounts**.
+**Status: Available.** Menu: **Marketplaces → Seller Accounts**.
 
 Every account has its own internal ID, its own listing records and its own saved template details, so data from one store is never mixed into another.
 
@@ -158,31 +162,31 @@ Every account has its own internal ID, its own listing records and its own saved
 3. Type the **Store / display name** exactly as you want to see it everywhere, for example *Luxaro*. The app shows accounts by this name with a Meesho or Flipkart badge.
 4. Type the **Flipkart Seller ID** or **Meesho Supplier ID** from your seller panel. It must be unique.
 5. Type the **Registered email**. Phone, GSTIN (15 characters), Pickup pincode (6 digits) and Notes are optional.
-6. Press **Add account**. A green message confirms it, and a card appears.
+6. Press **Add account**. A message confirms it, and the account appears in the list.
 7. Repeat for all four stores.
 
 No password or API key is needed: uploads use the marketplace's own Excel files.
 
-**Identify each account**: each card shows the marketplace badge, store name, Seller ID, live listing count, status and last activity. The tabs **All / Flipkart / Meesho** and the search box (name, Seller ID or email) narrow the list.
+**Identify each account**: each row shows the store name, marketplace, Seller ID, whether it is in use, its connection, and its live, pending and refused listings. The tabs **All / Flipkart / Meesho** and the search box (name, Seller ID or email) narrow the list.
 
-**Edit an account**: press **Edit** on its card, change the fields and press **Save changes**. The marketplace stays fixed.
+**Edit an account**: press the three dots on its row, then **Edit**, change the fields and press **Save changes**. The marketplace stays fixed.
 
 **See details**: press **Details** to see contact data, Live / Pending / Failed counts, its 20 latest listings (with a link to open all of them or import a CSV), and the optional encrypted API credentials. **Check connection** reports whether API keys are saved; it does not upload anything.
 
-**Switch an account off or on**: use the toggle on the card. Switching off asks first. An inactive account is hidden from New Catalogue, Bulk Upload and Duplicate Check, and its records and history are kept.
+**Switch an account off or on**: use the switch under **In use**. Switching off asks first. An inactive account is hidden from New Catalogue, Bulk Upload and Duplicate Check, and its records and history are kept.
 
-**Delete an account**: press the bin icon. The app looks first at what belongs to the account:
+**Delete an account**: press the three dots, then **Delete**. The app looks first at what belongs to the account:
 
 - If catalogues or listings were made for it in this app, it cannot be deleted, because the duplicate check needs them. You are offered **Switch it off instead**.
 - Otherwise it asks before deleting the account, together with its imported listings. This cannot be undone.
 
 **Account-specific settings** live on **Platform Templates → Seller account details** (brand, manufacturer and packer details, and for Flipkart the account's own template file). See 3.3.
 
-**Avoid mixing accounts**: always check the store name before you import a file or press Save. Import each account's export into that account only. Upload each downloaded file only in the account named in its row under *Catalogues made here*.
+**Avoid mixing accounts**: always check the store name before you import a file or press Save. Import each account's export into that account only. Upload each downloaded file only in the account named in its row on **Catalogues**.
 
 ### 3.2 Saree Categories
 
-**Status: Available.** Sidebar: **Catalogue → Saree Categories**.
+**Status: Available.** Menu: **Setup → Saree Categories**.
 
 A category (for example Jamdani, Jacquard or 3D) holds the details that are the same for every saree in it.
 
@@ -194,7 +198,7 @@ The marketplace-specific category values (fabric, pattern, occasion and so on in
 
 ### 3.3 Platform Templates
 
-**Status: Available.** Sidebar: **Catalogue → Platform Templates**.
+**Status: Available.** Menu: **Setup → Platform Templates**.
 
 A platform template is the marketplace's own bulk-listing Excel file. The app keeps the original file and writes your sarees into it, so every sheet, drop-down and hidden marker stays as the marketplace gave it. You fill the fixed details once, and New Catalogue fills them on every row.
 
@@ -224,7 +228,7 @@ Where a value comes from, in the order the file is built (later wins): global de
 
 ### 3.4 Settings
 
-**Status: Partly available.** Sidebar: **System → Settings**.
+**Status: Partly available.** Menu: **Setup → Settings**.
 
 | Tab | Status | What it does |
 | --- | --- | --- |
@@ -232,13 +236,13 @@ Where a value comes from, in the order the file is built (later wins): global de
 | Photo hosting | Available | Connect Cloudinary (Cloud name, API Key, API Secret). Needed to upload photos on New Catalogue; without it you can paste image links. The secret is stored encrypted. |
 | Duplicate rules | Available (read-only) | Shows the fixed rules: same SKU blocks, same main photo blocks, similar names or other photos are ignored. |
 | Integrations | Information only | Uploads use Excel files until an official API is confirmed. |
-| Image processing, Notifications, Data & backup | Planned | Preview only; settings here are not saved yet. |
+| Image processing, Notifications, Data & backup | Planned | Marked *Planned* and switched off: they do nothing yet. |
 
 ## 4. Products
 
 **Status: Partly available.** The Products page is a read-and-manage list of central product records. Every saree you save on New Catalogue is added here automatically. Adding a product by hand on this page, product cost, procurement type and supplier details are **Planned**.
 
-Sidebar: **Catalogue → Products**. The search box at the top of every page also opens Products with your search.
+Menu: **Daily work → Products**. The search box at the top of every page (Ctrl K) finds products, or a catalogue by its SKU or NC- code.
 
 ### Products and listings are different things
 
@@ -259,11 +263,11 @@ Releasing a saree from a catalogue (chapter 9) keeps its Product, so you can fix
 | Column | Meaning |
 | --- | --- |
 | Product | Photo, name, internal Product code and SKU. |
-| Fabric / Colour | From the product record. |
+| Fabric and colour | From the product record. |
 | Price | Selling price, MRP and discount. |
 | Catalogue | Status (Draft or Ready), catalogue code and photo count for older products; *From New Catalogue* for sarees saved there. |
 | Live in accounts | A small tag for each account where it is live. *Not live yet* when none. |
-| Created | Date the record was made. |
+| Added | Date the record was made (on wide screens). |
 
 ### Managing products
 
@@ -304,7 +308,7 @@ Register a saree once, then make a listing for each account from it. Example: th
 
 ## 5. Existing Listings
 
-**Status: Available.** Sidebar: **Marketplaces → Existing Listings**. This page is the record of what is already listed in each seller account. The duplicate check compares every new saree against it, so it must be complete for all four accounts.
+**Status: Available.** Menu: **Marketplaces → Existing Listings**. This page is the record of what is already listed in each seller account. The duplicate check compares every new saree against it, so it must be complete for all four accounts.
 
 - **Products** = your central saree records (chapter 4).
 - **Existing Listings** = what is in each marketplace account, one record per seller SKU per account.
@@ -372,11 +376,11 @@ Inactive, paused and blocked listings still exist in the account, so they count 
 
 1. Choose the account in the drop-down (one account at a time).
 2. Search by Seller SKU, listing ID, FSN or title.
-3. Filter **Linked to a catalogue** or **Not linked**.
+3. Filter by status, or by **Linked to a catalogue** or **Not linked**.
 4. Edit or delete imported and hand-added rows with the pencil and bin icons. Rows made by the app are read-only.
 5. Keep data fresh: re-import each account after every upload and at least once a week. Old data means the duplicate check can miss a listing.
 
-A marketplace-wide view, status filters and import history are **Planned**.
+A marketplace-wide view and import history are **Planned**.
 
 ## 6. Duplicate detection
 
@@ -465,7 +469,7 @@ This page only lists catalogues from the older form. For sarees typed on New Cat
 
 ## 7. New Catalogue (create catalogues)
 
-**Status: Available.** Sidebar: **Catalogue → New Catalogue**. This is the main working page. It turns the sarees you type into the marketplace's own upload file for each chosen account, after a full duplicate and field check.
+**Status: Available.** Menu: the **New catalogue** button at the top. This is the main working page. It turns the sarees you type into the marketplace's own upload file for each chosen account, after a full duplicate and field check.
 
 ### 7.1 Step by step
 
@@ -488,7 +492,7 @@ New Catalogue is a five-step wizard. The steps are shown across the top (on a ph
 
 **Save as draft** (bottom bar) saves the whole wizard in the database, so you can finish it later on this or another computer: open it from **Drafts** at the top of the page. Saving again updates the same draft. A draft is removed once its files are made. The page also keeps a copy in this browser as you type, so a refresh brings you back to the same step, and the browser asks before you leave the page with changes that are not saved as a draft. **Start over** empties every step (drafts and files already made are not touched). **Catalogues made here** stays under the wizard with Download, Upload, Remake, Live and Delete.
 
-Your typing is kept in this browser while you work, so a page refresh does not lose it. **Clear form** (red button) removes every design, colour and photo after asking; the accounts and category stay chosen.
+Your typing is kept in this browser while you work, so a page refresh does not lose it. **Clear form** removes every design, colour and photo after asking; the accounts and category stay chosen.
 
 ### 7.2 What is checked when you press Save
 
@@ -512,7 +516,7 @@ One problem anywhere stops the whole batch for every account, on both platforms.
 Meesho and Flipkart use different field names and lists for the same saree (for example Meesho *Color* and Flipkart *Color* plus *Brand Color*, which gets the real shade when Flipkart's list doesn't have it, such as Rama; Flipkart needs an approved Brand per account and has no product name column). The design, SKU, photos and shared fields are typed once on New Catalogue; each platform's template, account details and category details stay separate on Platform Templates. To list one saree on both platforms, tick the Meesho and Flipkart accounts together: each platform's file is made exactly as it would be on its own.
 
 **Done for you so files pass QC:**
-- *Meesho refused words.* Meesho's QC refuses some words in the product name and description as "Error keywords", for example *navy* (a brand name). The Meesho file gets *dark blue* instead. What you typed, and the Flipkart file, stay as they are. It also changes *maroon* to *deep red*, *an* to *one*, *desi*, *real*, *chocolate* and *honey*, which Meesho flags as brand-like, and *care* to *washing* (Meesho refused “Care: cold water wash only” as the brand *Care*), *next* to *upcoming* (Meesho flagged “your next party”) and *aqua blue* and *aqua* to *rama* (*Aqua Blue* becomes *Rama* in the text; the Color column keeps *Aqua Blue*). A word added to this list by an app update joins your saved list once; if you delete it, it stays deleted. The list is in **Settings → Listing words**. New Catalogue shows each swap under **Listing check** and in step 5 before the file is made. When you add a file Meesho refused on **Failed QC** (or as a **QC result** on Upload History), the app offers to add any new word it names. The file is not made if a listed word would still be in the name or description. Meesho doesn't publish its list, so a new word can still be flagged once.
+- *Meesho refused words.* Meesho's QC refuses some words in the product name and description as "Error keywords", for example *navy* (a brand name). The Meesho file gets *dark blue* instead. What you typed, and the Flipkart file, stay as they are. It also changes *maroon* to *deep red*, *an* to *one*, *desi*, *real*, *chocolate* and *honey*, which Meesho flags as brand-like, and *care* to *washing* (Meesho refused “Care: cold water wash only” as the brand *Care*), *next* to *upcoming* (Meesho flagged “your next party”) and *aqua blue* and *aqua* to *rama* (*Aqua Blue* becomes *Rama* in the text; the Color column keeps *Aqua Blue*). A word added to this list by an app update joins your saved list once; if you delete it, it stays deleted. The list is in **Settings → Listing words**. New Catalogue shows each swap under **Listing check** and in step 5 before the file is made. When you add a file Meesho refused on **Failed QC** (or as a **QC result** on Catalogues), the app offers to add any new word it names. The file is not made if a listed word would still be in the name or description. Meesho doesn't publish its list, so a new word can still be flagged once.
 - *Photo listings go to Flipkart only.* Meesho blocks the same saree listed again with the same photos as a duplicate, and repeated blocks can affect the whole account. So the Meesho file gets only the first listing of each colour of a design; the extra listings made with **Make photo listings** (002, 003 …) go to Flipkart. **Remake** on an older Meesho entry takes them out too.
 - *Photo listings on Meesho (optional).* By default Meesho gets only the first listing of each colour. To send all of them (001 with photo 1 first, 002 with photo 2 first, and so on), edit the Meesho account in **Seller Accounts** and tick **Photo listings in this account's Meesho file**. Try one design first and check QC.
 - *Fresh template.* When you tick an account, a **Fresh template** box shows under it, with a link to Flipkart Seller Hub or the Meesho Supplier Panel. Download the template there and add or drop it in the box: it replaces that account's template (Meesho: the one template for all Meesho accounts) and keeps your saved details. A Flipkart template already used for a catalogue is marked in red, and Save is blocked until a fresh one is added, because Flipkart refuses a template file twice ("Feed is already present").
@@ -541,16 +545,16 @@ Meesho and Flipkart use different field names and lists for the same saree (for 
 
 **Meesho Returns** (left menu): in the Supplier Panel download the **Returns** report for the last 30 to 90 days, and if you can the **Orders** report for the same dates, then pick them here (CSV or Excel). The app groups every return by reason (colour different, wrong saree sent, damaged, missing blouse, fabric or quality, length, not like the photo, changed mind, and courier returns where the buyer refused or wasn't reachable), lists the sarees with the most returns (or the highest return rate, with the orders report) and says what to change for each. Fewer returns raise your quality score, which helps every catalogue rank. The files are read for the screen only and not saved.
 
-### 7.4 After saving: Catalogues made here
+### 7.4 After saving: Made recently
 
-At the bottom of the page, each saved file is listed with its code (for example *NC-3001*), platform, account, category, number of sarees, SKUs and date.
+The files download by themselves. The five newest are also at the bottom of the page under **Made recently**, each with its code (for example *NC-3001*), account and status, and buttons to upload or download it. **All catalogues** opens the full list (chapter 9), where the other actions are.
 
-Each account's file is its own entry. **File** downloads it again. **Remake** makes it again from its saved sarees with the account's current template, without typing anything. Use it when Flipkart says *Feed is already present in our system. Please download a new file*: Flipkart takes each downloaded template only once, so download a new template in Seller Hub, upload it for that account on Platform Templates → Seller account details → **Replace this account's template**, then press **Remake** and upload the new file. The bin deletes only that one entry, for a file that was never uploaded, and frees its SKUs.
-
-- **File** downloads it again. For Flipkart, a note shows the exact name to upload it under; Flipkart refuses a renamed file.
+- Each account's file is its own entry.
+- **Remake the file** (Catalogues, three dots) makes it again from its saved sarees with the account's current template, without typing anything. Use it when Flipkart says *Feed is already present in our system. Please download a new file*: Flipkart takes each downloaded template only once, so download a new template in Seller Hub, upload it for that account on Platform Templates → Seller account details → **Replace this account's template**, then remake the file and upload the new one.
+- For Flipkart, keep the file's exact name; Flipkart refuses a renamed file.
 - Each saree in it is recorded as a **Pending** listing of that account, so it blocks a duplicate straight away.
-- The bin deletes it after asking. Do this only if the file was **not** uploaded (for example the marketplace rejected it); its SKUs become free again.
-- After the marketplace accepts the file, re-import that account on Existing Listings. The Pending records then become live (*uncertain uploads confirmed* in the import preview).
+- **Delete** (Catalogues, three dots) removes the file after asking. Do this only if the file was **not** uploaded (for example the marketplace rejected it); its SKUs become free again.
+- After the marketplace accepts the file, read its QC result on Catalogues or re-import that account on Existing Listings. The Pending records then become live.
 
 ### 7.5 Catalogue states
 
@@ -582,13 +586,13 @@ If you have more sarees than one file holds, split them into several Saves, one 
 
 ### 8.2 The Bulk Upload wizard (older catalogues)
 
-Sidebar: **Marketplaces → Bulk Upload**. A progress bar shows five steps.
+Menu: **Daily work → Bulk Upload**. A progress bar shows five steps.
 
 1. **Catalogues**: tick *Ready* catalogues (search by name or code). Drafts cannot be chosen.
 2. **Marketplace**: choose Flipkart, Meesho or both.
 3. **Accounts**: tick active accounts (**Select all** is available). Press **Next: check for duplicates**.
 4. **Duplicate check**: the account-by-account check of chapter 6 runs. Blocked pairs are shown in red; **Check again** reruns it. Press **Continue with N**.
-5. **Upload**: shows how many catalogue × account pairs are allowed, per account. The **Upload (Phase 5)** button is locked: nothing is uploaded or marked uploaded yet.
+5. **Make the files**: shows how many catalogue × account pairs are allowed, per account, and what to do next. Nothing is uploaded or marked uploaded here.
 
 ### 8.3 Validation
 
@@ -622,7 +626,7 @@ The app fills the marketplace's own template: it keeps the original file, writes
 
 **Meesho**
 
-1. Sign in to the Supplier Panel of the account named in the file's row under *Catalogues made here*.
+1. Sign in to the Supplier Panel of the account named in the file's row on **Catalogues**.
 2. Catalog Uploads → Bulk Upload → Sarees → upload the downloaded .xlsx.
 3. Wait for Meesho's QC result.
 
@@ -638,25 +642,25 @@ The app fills the marketplace's own template: it keeps the original file, writes
 | --- | --- | --- |
 | Generate the file | The app | Available |
 | Submit it to the marketplace | You, in the seller panel | Manual. Direct API upload is **Planned** only if an official API is confirmed for your accounts. |
-| Confirm the result | You, by reading the QC result file on Upload History, or re-importing the account's listings | Available |
+| Confirm the result | You, by reading the QC result file on Catalogues, or re-importing the account's listings | Available |
 
 ### 8.6 Partial uploads
 
 When the marketplace accepts some sarees and rejects others:
 
-1. On **Upload History**, read the panel's QC result file for that file (chapter 9). Accepted sarees become live; each refused saree shows *Refused* with the reason.
+1. On **Catalogues**, read the panel's QC result file for that file (chapter 9). Accepted sarees become live; each refused saree shows *Refused* with the reason.
 2. For each refused saree, either press **Fix** and then **Retry** (a new file with only the refused sarees), or press **Release** to take that one saree out of the file on its own (its SKU is freed on that account and it stays in Products).
-3. The live sarees are never touched by Fix, Retry or Release. Deleting a catalogue under *Catalogues made here* also keeps the SKUs that are live recorded on the account.
+3. The live sarees are never touched by Fix, Retry or Release. Deleting a catalogue on **Catalogues** also keeps the SKUs that are live recorded on the account.
 
-## 9. Upload History
+## 9. Catalogues
 
-**Status: Available (Phase 5).** Sidebar: **Marketplaces → Upload History**.
+**Status: Available (Phase 5).** Menu: **Daily work → Catalogues**.
 
 **Why you still press Upload on the seller panel.** Flipkart's free Seller API only works on listings that already exist (price, stock, on/off): it can't create a new saree, send photos or saree details. Meesho has no API for ordinary sellers. So the app can't upload a new catalogue for you. It makes the file, and this page tracks it from there.
 
 ### What the page shows
 
-Every file made on New Catalogue, one per seller account, newest first. Four boxes at the top count the files in each status; click a box to show only those.
+Every file made on New Catalogue, one per seller account, newest first. The tabs at the top count the files in each status; click one to show only those. (This page was called Upload History; old links still open it.)
 
 | Status | Meaning |
 | --- | --- |
@@ -666,7 +670,11 @@ Every file made on New Catalogue, one per seller account, newest first. Four box
 | **Partly live** | Some of its sarees passed QC and you ticked them live. |
 | **Live** | Every saree in it is live. |
 
-Filter by seller account or status, or search for a SKU, an NC- code or the reference you typed. Click a file to see its sarees (each Live, Waiting for QC or Not uploaded) and its history: made, downloaded, marked uploaded, remade, live sarees updated, sarees left out.
+Filter by marketplace or seller account, or search for a SKU, an NC- code or the reference you typed. Click a file's code to see its sarees (each Live, Waiting for QC or Not uploaded) and its history: made, downloaded, marked uploaded, remade, live sarees updated, sarees left out.
+
+Each row shows the next step as a button (**Upload**, **QC result** or **Retry**), a download button, and three dots with the other actions.
+
+**Several at once.** Tick the files, then **Download as ZIP** or **Delete**. Delete asks first and says which of them were already marked as uploaded.
 
 ### Upload a file, step by step
 
@@ -675,11 +683,11 @@ Filter by seller account or status, or search for a SKU, an NC- code or the refe
 3. Press **Open Flipkart Seller Hub** or **Open Meesho Supplier Panel**, sign in to the account named in the box, and upload the file there.
 4. **Reference** (optional): for Flipkart it is filled in from the file name (the FK_REQ… code). For Meesho, type anything that helps you find the upload on the panel later.
 5. Press **I uploaded it**. The file shows *Waiting for QC*.
-6. When QC is done, press **Live** on the row and tick the sarees that passed (or **All passed QC**). The file shows *Partly live* or *Live*. Live sarees stay taken on that account, and Remake leaves them out of the next file.
+6. When QC is done, press the three dots, then **Mark live sarees**, and tick the sarees that passed (or **All passed QC**). The file shows *Partly live* or *Live*. Live sarees stay taken on that account, and Remake leaves them out of the next file.
 
-The same **Upload** button is on New Catalogue, next to each file under *Catalogues made here*.
+The same **Upload** button is on New Catalogue, next to each file under *Made recently*.
 
-**Undo.** Opened the wrong file? Click the row, then **Not uploaded after all** (only while none of its sarees is live). **Edit reference** changes the reference.
+**Undo.** Opened the wrong file? Press the three dots, then **Not uploaded after all** (only while none of its sarees is live). **Edit the upload reference** changes the reference.
 
 **Remake.** A remade file is a new file, so it goes back to *Not uploaded*: upload it and mark it again.
 
@@ -688,7 +696,7 @@ The same **Upload** button is on New Catalogue, next to each file under *Catalog
 Both marketplaces give back your own file with their result columns filled in: Flipkart's status report has **Catalog QC Status**, **QC Failed Reason**, **Product Data Status** and **Disapproval Reason** (and the **Flipkart Serial Number**, the FSN, once the product exists); Meesho's error file has **ERROR STATUS** and **ERROR MESSAGE**. The app finds these columns by name, so a newer template still reads.
 
 1. On the seller panel, open the upload and download its result file.
-2. On Upload History, press **QC result** on the file's row (on a file not marked uploaded yet: click the row, then **I have its QC result**).
+2. On Catalogues, press **QC result** on the file's row (on a file not marked uploaded yet: the three dots, then **I have its QC result**).
 3. Choose the result file. The app shows what it found: **Live**, **Refused** (with the reason), **No result yet**, and SKUs not in the file. Nothing is saved yet.
 4. Press **Save the result**. Live sarees are ticked live (with the FSN kept on Existing Listings for Flipkart); refused ones show in red with the reason, and the file shows **Needs fixing**. A file with a result counts as uploaded.
 
@@ -696,7 +704,7 @@ Rows are read loosely, because the words differ between files: *failed*, *reject
 
 ### Fix and retry refused sarees
 
-1. Click the row. Next to each refused saree, read the reason and press **Fix**.
+1. Click the file's code. Next to each refused saree, read the reason and press **Fix**.
 2. Change what QC refused: the product name (Meesho), prices, photo links (one per line, the first is the main photo) or the other per-saree details. The SKU stays. A main photo that is already another saree's main photo is refused. Details that are the same for every saree (brand, fabric, HSN…) are changed on Platform Templates and Saree Categories.
 3. Press **Retry**. The refused sarees move into a **new file** (a new NC- code, *Not uploaded*), made with the account's current template. The old file keeps the rest and its record. If every saree of the file was refused, the same file is simply made again.
 4. Upload the new file and mark it uploaded, as above.
@@ -707,7 +715,7 @@ If the seller panel refuses the retry file because the SKU already exists there,
 
 ### Failed QC: find the reason and fix it
 
-Sidebar: **Marketplaces → Failed QC**. Use this page for any refused file, of any Flipkart or Meesho account, also one this app didn't make.
+Menu: **Check and fix → Failed QC**. Use this page for any refused file, of any Flipkart or Meesho account, also one this app didn't make.
 
 1. On the seller panel, download the result file of the upload that failed.
 2. On Failed QC, press **Choose files** (or drop the files). You can add files of several accounts together; each gets its own card.
@@ -729,18 +737,18 @@ Sidebar: **Marketplaces → Failed QC**. Use this page for any refused file, of 
 | No error given ("0 errors found") | Sends the saree again: another saree of its colour group was refused. |
 | Anything else | Shows the marketplace's own words. Correct the detail, or sort it out on the panel and tick the box. |
 
-If the sarees were made in this app, Upload History is updated too: refused sarees keep their reason in the old file, and the corrected ones move to a new NC- file. A saree corrected here still has to pass the marketplace's QC.
+If the sarees were made in this app, Catalogues is updated too: refused sarees keep their reason in the old file, and the corrected ones move to a new NC- file. A saree corrected here still has to pass the marketplace's QC.
 
 ### Release one refused saree
 
 Use this when one saree failed and you want to take it out of the file on its own, for example to fix it later or list it elsewhere, without redoing the rest.
 
-1. Click the row and find the refused saree (it shows *Refused* and the reason).
+1. Click the file's code and find the refused saree (it shows *Refused* and the reason).
 2. Press **Release** next to **Fix**, then **Release** again to confirm.
 3. The saree leaves this file. The other sarees, and the ones already live, stay exactly as they are. Its SKU is freed on that account, and its Product stays on the Products page.
 4. Later, save it again on New Catalogue for that account; the SKU check now allows it.
 
-A live saree cannot be released: it is on the marketplace. The last saree of a file cannot be released either; delete the catalogue on New Catalogue instead. The release shows as *Saree released* in the file's history.
+A live saree cannot be released: it is on the marketplace. The last saree of a file cannot be released either; delete the catalogue instead. The release shows as *Saree released* in the file's history.
 
 ### Not tracked here
 
@@ -810,7 +818,7 @@ Registering it on Products first is **Planned**.
 | --- | --- | --- |
 | Importing one account's export into another account | The duplicate check blocks the wrong account and misses the right one | Check the account drop-down before **Import CSV**. Delete wrong rows, then import into the right account. |
 | Skipping an account's import | That account looks empty; nothing can be compared | Import all four accounts. Watch for the amber *Nothing recorded for this account yet*. |
-| Renaming a Flipkart file | Seller Hub refuses it | Upload it under the name shown under *Catalogues made here*. |
+| Renaming a Flipkart file | Seller Hub refuses it | Upload it under the name shown on **Catalogues**. |
 | Using the main Flipkart template for both accounts | The file carries the other account's seller ID | Upload each Flipkart account's own template on Seller account details. |
 | Brand not approved for the account | Flipkart QC: *You Are Not Approved To Sell In This Vertical/Brand* | Use the brand Flipkart approved for that account, spelled exactly. |
 | Deleting a made catalogue that went live | Its SKUs are freed and could be listed twice | Delete only files that were never uploaded. |
@@ -852,28 +860,28 @@ Registering it on Products first is **Planned**.
 
 ## 12. UI/UX design guidelines
 
-The app should look and behave like a calm, modern SaaS dashboard for daily business work: clean, minimal, consistent on every page, and simple for a non-technical user. At every moment the user should know where they are, what they are doing, what comes next, and whether the last action worked. The look is **Untitled UI** (free Figma kit): white pages, light grey lines, a purple accent and the Inter font. How to build a screen in it is in [UI_GUIDE.md](UI_GUIDE.md).
+The app should look and behave like a calm, modern SaaS dashboard for daily business work: clean, minimal, consistent on every page, and simple for a non-technical user. At every moment the user should know where they are, what they are doing, what comes next, and whether the last action worked. The look is indigo cloth with a zari border: a deep indigo menu with a gold edge, a pale page, white surfaces and thin lines, in the Anek Latin font. How to build a screen in it is in [UI_GUIDE.md](UI_GUIDE.md).
 
 ### 12.1 Layout and navigation
 
-**Sidebar** (white, 256 px, fixed on desktop): grouped sections with short labels and one Lucide icon each; the current page on a light grey tile with a purple icon. Recommended order, following the daily workflow:
+**Menu** (deep indigo, fixed on desktop): grouped pages with short names and one icon each; the current page on a lighter tile. The **New catalogue** button is always on top.
 
-| Group | Pages (icon) |
+| Group | Pages |
 | --- | --- |
-| Overview | Dashboard (LayoutDashboard) |
-| Catalogue | New Catalogue (FilePlus2), Products (Package), Existing Listings (ListChecks) |
-| Checks and uploads | Duplicate Check (ScanSearch), Bulk Upload (UploadCloud), Upload History (History) |
-| Setup | Seller Accounts (Store), Platform Templates (FileSpreadsheet), Saree Categories (Tags), Settings (Settings) |
+| Daily work | Dashboard, Catalogues, Products, Bulk Upload |
+| Check and fix | Duplicate Check, Failed QC, Meesho Returns |
+| Marketplaces | Seller Accounts, Existing Listings, Flipkart API |
+| Setup | Platform Templates, Saree Categories, Settings |
 
-The sidebar should support a collapsed (icons only) mode on laptops and become a slide-in drawer on mobile.
+**Narrow the menu** at the bottom leaves only the icons. On tablets and phones the menu is a drawer.
 
-**Top bar**: page title with breadcrumbs, the product search, notifications, and the account menu (name, Settings, Log out).
+**Top bar**: the search (Ctrl K) and the account menu. There are no breadcrumbs, because every page is one click from the menu.
 
 **Page header** on every page: title, one-line description, one primary action on the right, secondary actions beside it. Example: *Products · One central record per saree · \[Add product\]*.
 
 ### 12.2 Dashboard
 
-Use small summary cards (icon, number, label, one hint line), each clickable to the page where the user acts. Recommended cards: Total Products, Existing Listings, Active Listings, Pending Uploads, Successful Uploads, Failed Uploads. Use a chart only when it answers a question (for example live listings per account as horizontal bars). No decorative charts.
+What is waiting for the user comes first, then a compact row of numbers, then recent files and activity. Every number links to the page where the user acts, and is counted from real data. Use a chart only when it answers a question (for example live listings per account as bars). No decorative charts.
 
 ### 12.3 Tables
 
@@ -882,7 +890,7 @@ Use small summary cards (icon, number, label, one hint line), each clickable to 
 - Row checkboxes for bulk actions; bulk action buttons appear only when rows are selected.
 - Status as a badge with text; row actions as icon buttons with a tooltip on the right.
 - At most 6 to 8 columns. Extra detail goes in a details drawer or modal.
-- Tables scroll horizontally on small screens rather than squeezing text.
+- On a phone each row becomes a card; on a tablet the least needed columns are hidden.
 
 ### 12.4 Status colours
 
@@ -893,7 +901,7 @@ Always colour plus a word, never colour alone.
 | Green | Success, active | Uploaded (Live), Active, New (allowed), Success |
 | Red | Failed, blocked | Failed, Rejected, Blocked (Already exists), Exact Duplicate |
 | Yellow / amber | Pending, warning | Pending, Possible Duplicate, Manual Review, Data Not Available, Partial Success |
-| Blue / purple | Processing, information | Processing, Queued, Ready |
+| Blue / indigo | Processing, information | Processing, Queued, Ready |
 | Grey | Draft, inactive | Draft, Inactive, Cancelled |
 
 ### 12.5 Forms
@@ -914,13 +922,13 @@ A guided stepper with a visible progress indicator: Select account → Category 
 
 Result labels: Exact Duplicate, Possible Duplicate, No Match Found, Manual Review, Data Not Available. For a match show the photo, SKU, name, marketplace, account, the existing listing's status and the reason in one sentence. Actions: View existing listing, Compare, Mark as reviewed, Cancel new catalogue. No technical words (no hash, no IDs without labels).
 
-### 12.8 Upload history
+### 12.8 Catalogues
 
-Table columns: Upload ID, Date, Marketplace, Account, Total, Successful, Failed, Status, View details. Details list each saree with a readable error. Offer **Retry failed items** only when a retry is safe.
+Table columns: Catalogue, Seller account, Sarees (with live and refused), Status, Made, and the next step as a button. Details open beside the list, with each saree and a readable error. Offer **Retry** only when a retry is safe.
 
 ### 12.9 Responsive design
 
-Desktop and laptop first. On tablets the sidebar collapses; on mobile it becomes a drawer, forms become one column, tables scroll sideways, and the primary action stays reachable (sticky bottom bar).
+Desktop and laptop first. On tablets and phones the menu is a drawer; on phones forms become one column, tables become cards, and the primary action stays reachable (sticky bottom bar).
 
 ### 12.10 Empty, loading, success and error states
 
@@ -934,10 +942,10 @@ Desktop and laptop first. On tablets the sidebar collapses; on mobile it becomes
 ### 12.11 Consistency rules
 
 - Spacing on a 4 px grid; cards 16 to 20 px padding; 24 px between page sections.
-- One type scale: page title 30 px semibold (24 px on a phone), section title 16 px semibold, body 14 px, help text 12 px.
-- Four button styles only: primary (purple), secondary (white with border), danger (red), ghost (text). One primary button per screen area.
+- One type scale: page title 24 px semibold (22 px on a phone), section title 16 px semibold, body 14 px, help text 12 px.
+- Four button styles only: primary (indigo), secondary (white with border), danger (red), ghost (text). One primary button per screen area.
 - Same input, select, card, modal, badge and confirmation dialog components everywhere (the app's ui folder).
-- Restrained palette: greys, purple accent, status colours from 12.4. Pink tag for Meesho, blue tag for Flipkart. No heavy shadows or decorative animation.
+- Restrained palette: greys, indigo, gold only for the menu's edge and for what is waiting, status colours from 12.4. Pink tag for Meesho, blue tag for Flipkart. No heavy shadows or decorative animation.
 
 ## 13. Gap list: where the app differs from the specification
 
@@ -952,7 +960,7 @@ All four open decisions were settled and built. None is open.
 | D1 | New Catalogue blocked a SKU found in **any** account. | A SKU in a ticked account is stopped. Since 29 December 2026, a SKU found only in other accounts is stopped too, until you say it is the same saree. The main photo check still covers all accounts, except the same SKU reusing its own photos. | 6.3, 10.1 |
 | D2 | An account with no listings imported could still show *New*. | It shows **No listings imported yet** with an **Import** button, and an amber banner. The upload is not blocked. | 6.5, Rules |
 | D3 | New Catalogue did not create Products. | Each saved saree becomes a Product (one per SKU, linked if it exists), linked to its listings. Adding by hand stays Planned. | 4 |
-| D4 | A made catalogue held all its SKUs; one failed saree could not be taken out alone. | **Release** on Upload History takes one refused saree out of its file, frees its SKU on that account and keeps its Product. | 9 |
+| D4 | A made catalogue held all its SKUs; one failed saree could not be taken out alone. | **Release** on Catalogues takes one refused saree out of its file, frees its SKU on that account and keeps its Product. | 9 |
 
 ### 13.2 Features marked Planned in this guide
 
@@ -960,10 +968,10 @@ All four open decisions were settled and built. None is open.
 | --- | --- |
 | Dashboard | Status breakdown (active, paused, blocked, inactive) |
 | Products | Add by hand, edit, replace images, product cost, procurement type, supplier, notes, active or inactive status |
-| Existing Listings | Category, listing date and marketplace-specific columns; separate paused, blocked and inactive statuses for Flipkart; marketplace-wide view; status filter; import history; linking to Products; creating a product from a listing |
+| Existing Listings | Category, listing date and marketplace-specific columns; separate paused, blocked and inactive statuses for Flipkart; marketplace-wide view; import history; linking to Products; creating a product from a listing |
 | Duplicate detection | Possible Duplicate (similar image) with manual confirmation; Manual Review result |
 | New Catalogue | Saved drafts on the server; separate Validated and Ready for Upload states |
-| Bulk Upload | Upload step for the older catalogues (New Catalogue files are uploaded and tracked on Upload History) |
+| Bulk Upload | Upload step for the older catalogues (New Catalogue files are uploaded and tracked on Catalogues) |
 | Settings | Image processing, notifications, backup and restore |
 | In review | PR 21 Flipkart bank settlement; PR 23 fabric details and recommended fields |
 
@@ -971,20 +979,12 @@ All four open decisions were settled and built. None is open.
 
 | # | Page or area | Today | Guideline |
 | --- | --- | --- | --- |
-| U1 | Sidebar | Order: New Catalogue, Platform Templates, Products, Saree Categories, then Seller Accounts, Existing Listings, Bulk Upload, Duplicate Check, Upload History | Group daily work first and setup pages last (12.1) |
-| U2 | Sidebar | No collapsed mode on desktop | Collapsed icon mode |
-| U3 | Top bar | No page title or breadcrumbs; notifications always empty | Title and breadcrumbs; notifications once uploads exist |
 | U4 | Products page header | Primary action is *New catalogue* (which now adds Products) | *Add product* once adding by hand is built |
-| U5 | Dashboard | 8 cards, mixed catalogue and listing counts | 6 recommended cards (12.2) |
-| U6 | Tables | No sortable headers on Existing Listings; no column visibility; Existing Listings has no bulk selection | 12.3 |
+| U6 | Tables | No sortable headers on Catalogues (newest first) or Existing Listings; Existing Listings has no bulk selection | 12.3 |
 | U7 | Status words | *Uploaded* shown for live listings; Duplicate is amber; Rejected rose | Show *Live*; Duplicate red; one red for failures (12.4) |
 | U8 | Duplicate results | Labels *Blocked*, *New* and *No listings imported yet*; no photo of the existing listing; no actions beyond Import and Continue | Five labels, side-by-side details, actions (12.7) |
 | U9 | New Catalogue errors | Listed after Save, not inline while typing | Inline validation where possible (12.5) |
-| U10 | New Catalogue *Clear form* | Large red outlined button next to the list title | Secondary or ghost danger button; keep one primary per area (12.11) |
-| U11 | Paste link | Uses the browser's own prompt box | An in-app modal like the other dialogs |
-| U12 | Bulk Upload | 5-step wizard built for older catalogues; final step locked | 8-step flow tied to New Catalogue (12.6) |
-| U13 | Settings | Preview-only tabs look editable | Mark them *Coming soon* or hide them |
-| U14 | Mobile | Drawer exists; New Catalogue sticky bar and wide tables are tight on phones | Test and adjust at 375 px (12.9) |
+| U12 | Bulk Upload | 5-step wizard built for older catalogues | 8-step flow tied to New Catalogue (12.6) |
 
 ## 14. System rules
 
@@ -1007,7 +1007,7 @@ All four open decisions were settled and built. None is open.
 
 | Rule | How the app does it |
 | --- | --- |
-| Confirm the account before uploading | Accounts are ticked by store name; files and *Catalogues made here* name the account. An explicit confirm step is Planned. |
+| Confirm the account before uploading | Accounts are ticked by store name; files and the **Catalogues** page name the account. An explicit confirm step is Planned. |
 | Warn when listing data is outdated or missing | Amber note when an account has no listings; last import date on Existing Listings. An age warning is Planned. |
 | Validate mandatory fields before making files | Yes, on every Save. |
 | Prevent repeated submissions | Made sarees are recorded as Pending and block a second file. |

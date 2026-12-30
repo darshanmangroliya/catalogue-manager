@@ -7,7 +7,7 @@ catalogue-manager/
 ├── package.json            Root: npm workspaces + one-command scripts (dev, setup, test, start)
 ├── docs/
 │   ├── WINDOWS_SETUP.md    Install and run on Windows
-│   ├── UI_GUIDE.md         The one look every screen uses (Untitled UI)
+│   ├── UI_GUIDE.md         The one look every screen uses (colours, type, components)
 │   └── ARCHITECTURE.md     This file
 ├── shared/                 Plain code used by both the website and the API: the blocked words check (docs/BLOCKED_WORDS.md)
 ├── mockup/                 Phase 1 clickable prototype (kept for reference, not used by the app)
@@ -31,7 +31,7 @@ catalogue-manager/
     └── src/
         ├── api/            Axios client + one module per resource (auth, accounts)
         ├── context/        AuthContext (session), AppContext (data), ToastContext
-        ├── layouts/        AdminLayout (sidebar + header)
+        ├── layouts/        AdminLayout (menu + top bar)
         ├── pages/          One file per screen
         ├── components/ui/  Shared UI pieces (Select = react-select wrapper, Modal, Badge, …)
         └── utils/
@@ -213,7 +213,7 @@ All responses are JSON. Errors are always `{ "error": { "message": "...", "field
 | PUT | `/api/catalogues/:id/images/order` | ✓ | `{ imageIds }`, first = main image |
 | DELETE | `/api/catalogues/:id/images/:imageId` | ✓ | Delete one image and its files |
 | GET | `/api/uploads/...` | ✓ | Image files |
-| GET | `/api/catalogue-builder/uploads?account=&marketplace=&status=&q=&page=&limit=` | ✓ | Upload History: files made on New Catalogue with `uploadStatus`, count per status, `sareesWaiting` and the 10 latest events |
+| GET | `/api/catalogue-builder/uploads?account=&marketplace=&status=&q=&page=&limit=` | ✓ | Catalogues page: files made on New Catalogue with `uploadStatus`, count per status, `sareesWaiting` and the 10 latest events |
 | POST | `/api/catalogue-builder/batches/:id/uploaded` | ✓ | `{ requestId? }`: you uploaded the file on the seller panel. Its sarees go from Pending to Processing |
 | POST | `/api/catalogue-builder/batches/:id/not-uploaded` | ✓ | Undo: back to Not uploaded, Processing to Pending |
 | POST | `/api/catalogue-builder/batches/:id/qc-result?dryRun=true` | ✓ | multipart `file`: the seller panel's QC result file. Preview, or save: live → Uploaded (+ FSN), refused → Rejected with reason |
@@ -276,14 +276,14 @@ from the first. `npm run setup:shared` updates `MONGODB_URI` / `UPLOADS_DIR` (af
 | Where | What | How |
 |---|---|---|
 | `frontend/test/*.test.js` | Logic used by the screens: designs and colours, platform fields, listing checks, Flipkart fees | Node's own test runner (`npm run test:logic -w frontend`) |
-| `frontend/test/ui/*.test.jsx` | The main screens as a person uses them: Login (first run, sign in, wrong password, backend offline), Dashboard (cards, filters, panels), New Catalogue wizard (steps lock until complete, New/Existing per marketplace, review and generate, Save as draft, browser copy kept, SKU clash), Upload History (upload, QC result, fix, retry, undo), Bulk Upload (all steps, blocked uploads) and Seller Accounts (add, edit, switch off, delete, API keys) | Vitest with jsdom and Testing Library. Every call to the backend is replaced by test data in `test/ui/setup.js`, so no backend or database is needed (`npm run test:screens -w frontend`, or `test:watch` while working) |
+| `frontend/test/ui/*.test.jsx` | The main screens as a person uses them: Login (first run, sign in, wrong password, backend offline), Dashboard (cards, filters, panels), New Catalogue wizard (steps lock until complete, New/Existing per marketplace, review and generate, Save as draft, browser copy kept, SKU clash), Catalogues (filters, several at once, upload, QC result, fix, retry, remake, undo, delete), Bulk Upload (all steps, blocked uploads) and Seller Accounts (add, edit, switch off, delete, API keys) | Vitest with jsdom and Testing Library. Every call to the backend is replaced by test data in `test/ui/setup.js`, so no backend or database is needed (`npm run test:screens -w frontend`, or `test:watch` while working) |
 | `backend/test/*.test.js` | Every API route, the duplicate engine, template reading and writing, QC result files, images, middleware and scripts | Node's test runner with supertest, against a temporary in-memory MongoDB (`npm test -w backend`) |
 
 A new screen gets a file in `frontend/test/ui/` that starts the whole app with `renderApp('/its-path', { accounts })` from `test/ui/render.jsx` and says what each backend call returns.
 
 ## Sample data
 
-The app shows only your own data. The Dashboard numbers come from your database; its recent upload activity comes from the files made on New Catalogue (Upload History).
+The app shows only your own data. The Dashboard numbers come from your database; its recent upload activity comes from the files made on New Catalogue (the Catalogues page).
 
 To try the app with examples, `npm run seed:demo-accounts` adds six sample seller accounts and `npm run seed:demo-catalogues` adds twelve sample sarees with placeholder photos (their data lives in `backend/src/scripts/demo-data/`). `npm run clear:demo-data` lists exactly those records and, after you type `yes`, deletes them with their photos, listing records and duplicate answers. It recognises demo accounts by their made-up seller IDs and demo sarees by their sample SKU plus placeholder photos, so anything you entered yourself stays.
 

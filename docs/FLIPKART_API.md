@@ -118,7 +118,7 @@ Both pages only read. Pack, dispatch and handle returns in Seller Hub as before.
 | --- | --- | --- |
 | Create a new saree | Flipkart's API can only add an offer to a product that is already on Flipkart. It takes no photos, fabric or colour | **New Catalogue** and the Excel file |
 | Change the price of a listing with a settlement price | Flipkart refuses it, and its API has no call for the settlement price | Seller Hub |
-| Show blocked, paused, pending or failed listings | The calls that work give only active, inactive and archived | Seller Hub. QC results are in **Upload History** |
+| Show blocked, paused, pending or failed listings | The calls that work give only active, inactive and archived | Seller Hub. QC results are in **Catalogues** |
 | Show the category, fabric, colour or photo of a listing | Not in Flipkart's docs for the calls that work | Seller Hub |
 | Keep a copy of listings, orders or old prices | Clause 5.4 of the licence limits storing what the API returns. Ask seller-api-queries@flipkart.com first | The pages read live |
 | Labels, invoices, dispatch, cancelling orders, approving returns | Left out on purpose: they act on real customers' orders | Seller Hub |

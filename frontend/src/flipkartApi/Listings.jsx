@@ -35,7 +35,7 @@ function ListingRow({ listing, detail, loading, pick }) {
         <p className="font-medium break-all text-slate-900">{listing.sku}</p>
         {detail?.title && <p className="mt-0.5 max-w-md text-xs text-slate-500">{detail.title}</p>}
       </td>
-      <td className="td font-mono text-xs">{listing.fsn || '—'}</td>
+      <td className="td text-xs">{listing.fsn || '—'}</td>
       <td className="td text-right tabular-nums">{value(detail?.mrp != null ? formatINR(detail.mrp) : null)}</td>
       <td className="td text-right tabular-nums">{value(detail?.sellingPrice != null ? formatINR(detail.sellingPrice) : null)}</td>
       <td className="td text-right tabular-nums">{value(detail?.stock)}</td>

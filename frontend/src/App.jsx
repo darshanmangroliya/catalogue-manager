@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { useAuth } from './context/AuthContext.jsx'
 import FullPageLoader from './components/ui/FullPageLoader.jsx'
 import AdminLayout from './layouts/AdminLayout.jsx'
@@ -9,7 +9,7 @@ import Products from './pages/Products.jsx'
 import BulkUpload from './pages/BulkUpload.jsx'
 import DuplicateDetection from './pages/DuplicateDetection.jsx'
 import ExistingListings from './pages/ExistingListings.jsx'
-import UploadHistory from './pages/UploadHistory.jsx'
+import Catalogues from './pages/Catalogues.jsx'
 import FailedQc from './pages/FailedQc.jsx'
 import Settings from './pages/Settings.jsx'
 import SareeCategories from './pages/SareeCategories.jsx'
@@ -23,6 +23,12 @@ function RequireAuth({ children }) {
   const { user, state } = useAuth()
   if (state === 'loading') return <FullPageLoader />
   return user ? children : <Navigate to="/login" replace />
+}
+
+// Keeps the filters of an old Upload History link.
+function OldHistory() {
+  const { search } = useLocation()
+  return <Navigate to={`/catalogues${search}`} replace />
 }
 
 export default function App() {
@@ -40,8 +46,10 @@ export default function App() {
         <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/accounts" element={<SellerAccounts />} />
         <Route path="/products" element={<Products />} />
-        {/* The old single-saree form and its list were removed. Old links go to New Catalogue. */}
+        <Route path="/catalogues" element={<Catalogues />} />
+        {/* Links from before: the single-saree form, and Upload History (now Catalogues). */}
         <Route path="/catalogues/*" element={<Navigate to="/new-catalogue" replace />} />
+        <Route path="/history" element={<OldHistory />} />
         <Route path="/categories" element={<SareeCategories />} />
         <Route path="/templates" element={<Templates />} />
         <Route path="/new-catalogue" element={<NewCatalogue />} />
@@ -49,7 +57,6 @@ export default function App() {
         <Route path="/duplicates" element={<DuplicateDetection />} />
         <Route path="/listings" element={<ExistingListings />} />
         <Route path="/meesho-returns" element={<MeeshoReturns />} />
-        <Route path="/history" element={<UploadHistory />} />
         <Route path="/failed-qc" element={<FailedQc />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="/flipkart-api/*" element={<FlipkartApi />} />

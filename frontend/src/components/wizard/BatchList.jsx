@@ -1,13 +1,10 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { CheckCircle2, Download, RefreshCw, Trash2, UploadCloud } from 'lucide-react'
+import { Download, UploadCloud } from 'lucide-react'
 import Badge from '../ui/Badge.jsx'
-import ConfirmDialog from '../ui/ConfirmDialog.jsx'
 import MarketplaceTag from '../ui/MarketplaceTag.jsx'
 import Spinner from '../ui/Spinner.jsx'
 import { MarkUploadedModal } from '../upload/UploadDialogs.jsx'
-import { useToast } from '../../context/ToastContext.jsx'
-import { apiError } from '../../api/client.js'
 import { builderApi } from '../../api/templates.js'
 
 /**
@@ -52,124 +49,41 @@ export function RemakePrompts({ batch: b, ask, setAsk, warn, setWarn, remaking, 
   )
 }
 
+const SHOWN = 5
+
 /**
- * "Catalogues made here": every file New Catalogue made, with Download, Upload (record it), Remake, Live and Delete.
- * Unchanged from the one-page screen; it sits under the wizard.
+ * The newest files made on New Catalogue, to download or record as uploaded without leaving the page. All of them, with
+ * every action (QC result, remake, live sarees, delete), are on the Catalogues page.
  */
-export default function BatchList({ batches, setBatches, loadBatches, remaking, remake, ask, setAsk, warn, setWarn }) {
-  const toast = useToast()
-  // Sarees of a catalogue already live on its account: ticked here, Remake leaves them out of the file.
-  const [liveEdit, setLiveEdit] = useState(null) // { id, skus: Set }
-  const [uploadingBatch, setUploadingBatch] = useState(null)
-  const [removing, setRemoving] = useState(null)
-
-  const saveLive = async (b) => {
-    try {
-      const nb = await builderApi.markLive(b.id, [...liveEdit.skus])
-      setLiveEdit(null)
-      const n = nb.rows.filter((r) => r.live).length
-      toast(n ? `${n} saree${n === 1 ? ' is' : 's are'} marked live on ${nb.account.label}. Remake leaves ${n === 1 ? 'it' : 'them'} out of the file.` : 'No sarees are marked live.')
-      loadBatches()
-    } catch (err) {
-      toast(apiError(err).message, 'error', 'Not saved')
-    }
-  }
-
-  // A saree the platform refused for good (e.g. Flipkart: "matches an existing product of yours"): out of the
-  // catalogue, so the next Remake doesn't send it again and fail its colour group.
-  const leaveOutTicked = async (b) => {
-    try {
-      const nb = await builderApi.leaveOut(b.id, [...liveEdit.skus])
-      setLiveEdit(null)
-      toast(`${b.rows.length - nb.rows.length} saree${b.rows.length - nb.rows.length === 1 ? '' : 's'} taken out of ${nb.batchCode}. Its SKU is free on ${nb.account.label}.`)
-      loadBatches()
-    } catch (err) {
-      toast(apiError(err).message, 'error', 'Not changed')
-    }
-  }
-
-  const removeBatch = async () => {
-    try {
-      await builderApi.removeBatch(removing.id)
-      toast(`${removing.batchCode} deleted. Its SKUs can be used again.`)
-      loadBatches()
-    } catch (err) {
-      toast(apiError(err).message, 'error', 'Not deleted')
-    } finally {
-      setRemoving(null)
-    }
-  }
-
+export default function BatchList({ batches, setBatches }) {
+  const [uploading, setUploading] = useState(null)
   if (!batches.length) return null
   return (
-    <div className="mt-12">
-      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-        <div>
-          <h2 className="text-lg font-semibold text-slate-900">Catalogues made here</h2>
-          <p className="text-sm text-slate-500">Every file made on this page. To work on one again, pick <b>Existing catalogue</b> in step 2.</p>
-        </div>
-        <Link to="/history" className="text-sm font-medium text-indigo-700 hover:underline">Track uploads on Upload History</Link>
+    <section className="mx-auto mt-10 max-w-6xl" aria-label="Made recently">
+      <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="text-base font-semibold text-slate-900">Made recently</h2>
+        <Link to="/catalogues" className="text-sm font-semibold text-indigo-700 hover:underline">All {batches.length > SHOWN ? `${batches.length} ` : ''}catalogues</Link>
       </div>
-      <div className="card divide-y divide-slate-100">
-        {batches.map((b) => (
-          <div key={b.id} className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center">
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-medium text-slate-800">{b.batchCode} · <MarketplaceTag marketplace={b.marketplace} short /> {b.account.label} · {b.category.name} {b.uploadStatus && <Badge status={b.uploadStatus} className="ml-1" />}</p>
-              <p className="truncate text-xs text-slate-500">{b.rows.length} saree{b.rows.length === 1 ? '' : 's'}: {b.rows.map((r) => r.sku).join(', ')} · {new Date(b.createdAt).toLocaleString()}</p>
-              {b.rows.some((r) => r.live) && (
-                <p className="truncate text-xs text-emerald-700">Live already ({b.rows.filter((r) => r.live).length}): {b.rows.filter((r) => r.live).map((r) => r.sku).join(', ')}. Remake leaves these out.</p>
-              )}
-              {liveEdit?.id === b.id && (
-                <div className="mt-2 rounded-lg bg-emerald-50 p-2 text-xs text-slate-700">
-                  <p className="mb-1.5 font-medium">Tick sarees, then: <b>Save as live</b> for those already live on {b.account.label} (they passed QC; Remake leaves them out), or <b>Leave ticked out</b> for one the platform refused for good (it leaves this catalogue).</p>
-                  <div className="grid gap-1 sm:grid-cols-2 lg:grid-cols-3">
-                    {b.rows.map((r) => (
-                      <label key={r.sku} className="flex cursor-pointer items-center gap-2">
-                        <input type="checkbox" className="h-4 w-4" checked={liveEdit.skus.has(r.sku)}
-                          onChange={(e) => setLiveEdit((x) => { const skus = new Set(x.skus); if (e.target.checked) skus.add(r.sku); else skus.delete(r.sku); return { ...x, skus } })} />
-                        <span className="truncate">{r.sku}</span>
-                      </label>
-                    ))}
-                  </div>
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    <button type="button" className="btn-primary px-3 py-1.5" onClick={() => saveLive(b)}>Save as live</button>
-                    <button type="button" className="btn-secondary px-3 py-1.5 text-red-700" disabled={!liveEdit.skus.size || liveEdit.skus.size === b.rows.length} onClick={() => leaveOutTicked(b)}
-                      title="For a saree the platform refused (e.g. Flipkart: matches an existing product of yours). It is taken out of this catalogue and its SKU is freed.">
-                      Leave ticked out of this catalogue
-                    </button>
-                    <button type="button" className="btn-ghost px-2 py-1.5" onClick={() => setLiveEdit(null)}>Cancel</button>
-                  </div>
-                </div>
-              )}
-              {b.downloadName && b.downloadName !== b.fileName && (
-                <p className="truncate text-xs text-slate-500">Downloads as <span className="font-medium">{b.downloadName}</span>. Upload it to Flipkart under this exact name.</p>
-              )}
-              <RemakePrompts batch={b} ask={ask} setAsk={setAsk} warn={warn} setWarn={setWarn} remaking={remaking} remake={remake} />
+      <ul className="card divide-y divide-slate-100">
+        {batches.slice(0, SHOWN).map((b) => (
+          <li key={b.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5">
+            <div className="min-w-0 flex-1 basis-60">
+              <p className="flex flex-wrap items-center gap-2 text-sm">
+                <Link to={`/catalogues?q=${b.batchCode}`} className="font-semibold text-slate-900 hover:underline">{b.batchCode}</Link>
+                <MarketplaceTag marketplace={b.marketplace} /> <span className="text-slate-700">{b.account.label}</span>
+              </p>
+              <p className="truncate text-xs text-slate-500">{b.rows.length} saree{b.rows.length === 1 ? '' : 's'}: {b.rows.map((r) => r.sku).join(', ')}</p>
             </div>
-            <div className="flex flex-wrap gap-2">
-              <a className="btn-secondary px-2.5" href={builderApi.batchFileUrl(b.id)}><Download className="h-4 w-4" /> File</a>
-              {b.uploadStatus === 'Not uploaded' && (
-                <button className="btn-secondary px-2.5" onClick={() => setUploadingBatch(b)} title="Upload this file on the seller panel, then record it here">
-                  <UploadCloud className="h-4 w-4" /> Upload
-                </button>
-              )}
-              <button className="btn-secondary px-2.5" onClick={() => remake(b)} disabled={remaking !== null}
-                title="Makes this file again from its saved sarees, with the account's current template (e.g. after Flipkart says “Feed is already present” and you upload a new template)">
-                {remaking === b.id ? <Spinner className="h-4 w-4" /> : <RefreshCw className="h-4 w-4" />} Remake
-              </button>
-              <button className="btn-secondary px-2.5" onClick={() => setLiveEdit(liveEdit?.id === b.id ? null : { id: b.id, skus: new Set(b.rows.filter((r) => r.live).map((r) => r.sku)) })}
-                title="Tick the sarees of this file that are already live on the account">
-                <CheckCircle2 className="h-4 w-4" /> Live
-              </button>
-              <button className="btn-ghost px-2 text-red-600 hover:bg-red-50" onClick={() => setRemoving(b)} aria-label={`Delete ${b.batchCode}`}><Trash2 className="h-4 w-4" /></button>
+            <div className="flex items-center gap-2 max-sm:w-full">
+              {b.uploadStatus && <Badge status={b.uploadStatus} />}
+              <span className="flex-1 sm:hidden" />
+              {b.uploadStatus === 'Not uploaded' && <button type="button" className="btn-secondary px-3 py-1.5" onClick={() => setUploading(b)} title="Upload this file on the seller panel, then record it here"><UploadCloud className="h-4 w-4" /> Upload</button>}
+              <a className="btn-icon" href={builderApi.batchFileUrl(b.id)} aria-label={`Download ${b.batchCode}`} title="Download the file"><Download className="h-4 w-4" /></a>
             </div>
-          </div>
+          </li>
         ))}
-      </div>
-
-      <ConfirmDialog open={Boolean(removing)} onClose={() => setRemoving(null)} onConfirm={removeBatch} danger title="Delete this catalogue?" confirmLabel="Delete"
-        message={`Only do this if ${removing?.batchCode} was NOT uploaded (for example the marketplace rejected the file). Its SKUs become free to use again.`} />
-      <MarkUploadedModal batch={uploadingBatch} onClose={() => setUploadingBatch(null)} onSaved={(nb) => setBatches((bs) => bs.map((x) => (x.id === nb.id ? nb : x)))} />
-    </div>
+      </ul>
+      <MarkUploadedModal batch={uploading} onClose={() => setUploading(null)} onSaved={(nb) => setBatches((bs) => bs.map((x) => (x.id === nb.id ? nb : x)))} />
+    </section>
   )
 }

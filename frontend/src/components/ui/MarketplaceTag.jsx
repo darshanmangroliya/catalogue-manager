@@ -3,7 +3,7 @@ export default function MarketplaceTag({ marketplace, short = false }) {
   const fk = marketplace === 'Flipkart'
   return (
     <span
-      className={`inline-flex shrink-0 items-center gap-1.5 rounded-md ring-1 ring-inset ${short ? 'px-1.5' : 'px-2'} py-0.5 text-xs font-medium ${
+      className={`inline-flex shrink-0 items-center gap-1.5 rounded ring-1 ring-inset ${short ? 'px-1.5' : 'px-2'} py-0.5 text-xs font-medium ${
         fk ? 'bg-blue-50 text-blue-700 ring-blue-200' : 'bg-fuchsia-50 text-fuchsia-700 ring-fuchsia-200'
       }`}
     >

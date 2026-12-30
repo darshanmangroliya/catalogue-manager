@@ -85,10 +85,10 @@ export default function Login() {
           <div className="mt-8 space-y-5">
             {isSetup && (
               <div>
-                <label className="label">Your name</label>
+                <label className="label" htmlFor="login-name">Your name</label>
                 <div className="relative">
                   <User className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                  <input
+                  <input id="login-name"
                     className={`input pl-9 ${errors.name ? 'input-error' : ''}`}
                     placeholder="Store owner"
                     autoComplete="name"
@@ -100,10 +100,10 @@ export default function Login() {
               </div>
             )}
             <div>
-              <label className="label">Email</label>
+              <label className="label" htmlFor="login-email">Email</label>
               <div className="relative">
                 <Mail className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                <input
+                <input id="login-email"
                   type="email"
                   className={`input pl-9 ${errors.email ? 'input-error' : ''}`}
                   placeholder="you@example.com"
@@ -115,10 +115,10 @@ export default function Login() {
               {errors.email && <p className="mt-1 text-xs text-red-600">{errors.email}</p>}
             </div>
             <div>
-              <label className="label">Password</label>
+              <label className="label" htmlFor="login-password">Password</label>
               <div className="relative">
                 <Lock className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                <input
+                <input id="login-password"
                   type={show ? 'text' : 'password'}
                   className={`input px-9 ${errors.password ? 'input-error' : ''}`}
                   placeholder="••••••••"
@@ -126,7 +126,7 @@ export default function Login() {
                   value={form.password}
                   onChange={(e) => setForm({ ...form, password: e.target.value })}
                 />
-                <button type="button" onClick={() => setShow(!show)} className="absolute top-1/2 right-3 -translate-y-1/2 text-slate-400">
+                <button type="button" onClick={() => setShow(!show)} className="absolute top-1/2 right-1.5 -translate-y-1/2 cursor-pointer rounded p-1.5 text-slate-400 hover:text-slate-700" aria-label={show ? 'Hide the password' : 'Show the password'}>
                   {show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
               </div>
@@ -134,10 +134,10 @@ export default function Login() {
             </div>
             {isSetup ? (
               <div>
-                <label className="label">Confirm password</label>
+                <label className="label" htmlFor="login-confirm">Confirm password</label>
                 <div className="relative">
                   <Lock className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                  <input
+                  <input id="login-confirm"
                     type={show ? 'text' : 'password'}
                     className={`input pl-9 ${errors.confirm ? 'input-error' : ''}`}
                     placeholder="••••••••"

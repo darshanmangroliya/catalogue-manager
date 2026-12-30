@@ -1,25 +1,22 @@
-const toneMap = {
-  indigo: 'text-indigo-600',
-  plum: 'text-slate-700',
-  sky: 'text-sky-600',
-  violet: 'text-violet-600',
-  green: 'text-green-600',
-  red: 'text-red-600',
-  yellow: 'text-amber-600',
-  amber: 'text-amber-600',
+import { Link } from 'react-router-dom'
+
+/**
+ * One number in a row of numbers. Put several inside <StatRow>, so they share one surface instead of a box each.
+ *   to: opens the page behind the number. tone: only for a number that needs a look ('red' or 'amber').
+ */
+export default function StatCard({ label, value, hint, tone, to }) {
+  const color = { red: 'text-red-700', amber: 'text-amber-800' }[tone] || 'text-slate-900'
+  const body = (
+    <>
+      <span className="block text-sm font-medium text-slate-600">{label}</span>
+      <span className={`mt-1 block text-2xl leading-8 font-semibold ${color}`}>{value}</span>
+      {hint && <span className="mt-0.5 block text-xs text-slate-500">{hint}</span>}
+    </>
+  )
+  const cls = 'block bg-white px-4 py-3.5'
+  return to ? <Link to={to} className={`${cls} transition-colors hover:bg-slate-50`}>{body}</Link> : <div className={cls}>{body}</div>
 }
 
-export default function StatCard({ icon: Icon, label, value, hint, tone = 'indigo', onClick }) {
-  return (
-    <button onClick={onClick} className="card flex cursor-pointer items-start justify-between gap-3 p-5 text-left transition-colors hover:bg-slate-50">
-      <div className="min-w-0">
-        <p className="truncate text-sm font-medium text-slate-600">{label}</p>
-        <p className="mt-2 text-3xl leading-9 font-semibold tracking-[-0.01em] text-slate-900 tabular-nums">{value}</p>
-        <p className="mt-1 min-h-5 text-sm text-slate-500">{hint}</p>
-      </div>
-      <div className={`rounded-lg border border-slate-200 bg-white p-2.5 shadow-xs ${toneMap[tone]}`}>
-        <Icon className="h-5 w-5" />
-      </div>
-    </button>
-  )
+export function StatRow({ children, className = '' }) {
+  return <div className={`grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-slate-200 bg-slate-200 ${className}`}>{children}</div>
 }

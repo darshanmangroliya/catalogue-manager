@@ -127,7 +127,7 @@ function ConnectionCard({ connection: c, reload }) {
 
       {c.keysSaved && (
         <dl className="mt-4 grid grid-cols-2 gap-4 text-sm">
-          <div><dt className="text-xs text-slate-500">Application ID</dt><dd className="font-mono text-slate-700">{c.applicationIdHint}</dd></div>
+          <div><dt className="text-xs text-slate-500">Application ID</dt><dd className="text-slate-700">{c.applicationIdHint}</dd></div>
           <div><dt className="text-xs text-slate-500">Last tested</dt><dd className="text-slate-700">{formatDateTime(c.lastTestedAt)}</dd></div>
           {c.status === 'connected' && (
             <>
@@ -144,7 +144,7 @@ function ConnectionCard({ connection: c, reload }) {
             <p className="text-sm font-medium text-slate-900">Allow price and stock changes</p>
             <p className="text-xs text-slate-500">{c.changesAllowed ? `On. You can change ${c.label}'s listings from this app.` : 'Off. This app can only read this store.'}</p>
           </div>
-          <Toggle checked={c.changesAllowed} disabled={busy} onChange={(allowed) => run(() => flipkartApi.allowChanges(c.accountId, allowed))} />
+          <Toggle label="Allow changes on this store" checked={c.changesAllowed} disabled={busy} onChange={(allowed) => run(() => flipkartApi.allowChanges(c.accountId, allowed))} />
         </div>
       )}
 

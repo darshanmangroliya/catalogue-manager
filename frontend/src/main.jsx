@@ -5,7 +5,7 @@ import App from './App.jsx'
 import { AuthProvider } from './context/AuthContext.jsx'
 import { AppProvider } from './context/AppContext.jsx'
 import { ToastProvider } from './context/ToastContext.jsx'
-import '@fontsource-variable/inter'
+import '@fontsource-variable/anek-latin'
 import './index.css'
 
 createRoot(document.getElementById('root')).render(
