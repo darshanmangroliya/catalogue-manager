@@ -93,11 +93,14 @@ export const DEFAULT_MEESHO_WORDS = [
   // The seller calls that shade Rama, not Rama Blue.
   { word: 'aqua blue', instead: 'rama' },
   { word: 'aqua', instead: 'rama' },
+  // "Elegant(Warning) detected in PRODUCT NAME" (both stores, December 2026), shown as the brand "Elegant_Accessories".
+  // The same file had "Beautiful" in another name, which was not flagged.
+  { word: 'elegant', instead: 'beautiful' },
 ]
 
 // Words added to the defaults after sellers may have saved their own list: added to a saved list once (a seller who
 // then deletes one keeps it deleted).
-export const LATER_MEESHO_WORDS = ['care', 'next to', 'next', 'aqua blue', 'aqua']
+export const LATER_MEESHO_WORDS = ['care', 'next to', 'next', 'aqua blue', 'aqua', 'elegant']
 
 /** The listed words found in a text (whole words, any case). */
 export function findWords(text, words = []) {
