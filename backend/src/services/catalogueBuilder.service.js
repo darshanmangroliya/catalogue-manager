@@ -93,22 +93,19 @@ export const DEFAULT_MEESHO_WORDS = [
   // The seller calls that shade Rama, not Rama Blue.
   { word: 'aqua blue', instead: 'rama' },
   { word: 'aqua', instead: 'rama' },
-  // "1 unauthorised brands/illegal keyword found! Elegant_Accessories" (December 2026).
-  { word: 'elegant accessories', instead: 'matching accessories' },
+  // "Elegant(Warning) detected in PRODUCT NAME" (both stores, December 2026), shown as the brand "Elegant_Accessories".
+  // The same file had "Beautiful" in another name, which was not flagged.
+  { word: 'elegant', instead: 'beautiful' },
 ]
 
 // Words added to the defaults after sellers may have saved their own list: added to a saved list once (a seller who
 // then deletes one keeps it deleted).
-export const LATER_MEESHO_WORDS = ['care', 'next to', 'next', 'aqua blue', 'aqua', 'elegant accessories']
-
-// Meesho writes a phrase as "Elegant_Accessories": a space, a hyphen and an underscore between words count as the same.
-export const wordKey = (w) => str(w).toLowerCase().replace(/(?<=[\p{L}\p{N}])[\s_-]+(?=[\p{L}\p{N}])/gu, ' ')
-const phraseRe = (w) => wordKey(w).split(' ').map(escapeRe).join('[\\s_-]+')
+export const LATER_MEESHO_WORDS = ['care', 'next to', 'next', 'aqua blue', 'aqua', 'elegant']
 
 /** The listed words found in a text (whole words, any case). */
 export function findWords(text, words = []) {
   const t = String(text || '')
-  return words.filter((w) => str(w) && new RegExp(`(?<![\\p{L}\\p{N}])${phraseRe(w)}(?![\\p{L}\\p{N}])`, 'iu').test(t))
+  return words.filter((w) => str(w) && new RegExp(`(?<![\\p{L}\\p{N}])${escapeRe(str(w))}(?![\\p{L}\\p{N}])`, 'iu').test(t))
 }
 
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -119,12 +116,12 @@ const sameCase = (found, to) => (found === found.toUpperCase() && found !== foun
  * is itself refused is replaced too. The same rule is in frontend/src/utils/meeshoWords.js, which shows it beforehand.
  */
 export function replaceWords(text, words = []) {
-  const list = words.filter((w) => str(w?.word)).map((w) => ({ word: wordKey(w.word), instead: str(w.instead) }))
+  const list = words.filter((w) => str(w?.word)).map((w) => ({ word: str(w.word).toLowerCase(), instead: str(w.instead) }))
   if (!text || !list.length) return text
   const map = new Map(list.map((w) => [w.word, w.instead]))
-  const re = new RegExp(`(?<![\\p{L}\\p{N}])(${[...map.keys()].sort((a, b) => b.length - a.length).map(phraseRe).join('|')})(?![\\p{L}\\p{N}])`, 'giu')
+  const re = new RegExp(`(?<![\\p{L}\\p{N}])(${[...map.keys()].sort((a, b) => b.length - a.length).map(escapeRe).join('|')})(?![\\p{L}\\p{N}])`, 'giu')
   const once = (t) => {
-    let out = t.replace(re, (found) => sameCase(found, map.get(wordKey(found))))
+    let out = t.replace(re, (found) => sameCase(found, map.get(found.toLowerCase())))
     if (out !== t && list.some((w) => !w.instead)) out = out.replace(/ {2,}/g, ' ').replace(/ +([.,;!?])/g, '$1').trim()
     return out
   }

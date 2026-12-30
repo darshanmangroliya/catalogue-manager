@@ -247,7 +247,7 @@ test('Meesho refuses "navy" (a brand name): its file gets "dark blue" instead, F
 
   // The list is in Settings: starts with the defaults, and can be changed.
   const { replaceWords } = await import('../src/services/catalogueBuilder.service.js')
-  assert.deepEqual((await agent.get('/api/settings/meesho-words')).body.words.map((w) => w.word), ['navy blue', 'navy', 'maroon', 'an', 'desi', 'real', 'chocolate brown', 'chocolate', 'honey', 'care', 'next to', 'next', 'aqua blue', 'aqua', 'elegant accessories'])
+  assert.deepEqual((await agent.get('/api/settings/meesho-words')).body.words.map((w) => w.word), ['navy blue', 'navy', 'maroon', 'an', 'desi', 'real', 'chocolate brown', 'chocolate', 'honey', 'care', 'next to', 'next', 'aqua blue', 'aqua', 'elegant'])
   // "Care(Warning) detected in PRODUCT DESCRIPTION" made every row INVALID.
   assert.equal(replaceWords('Care: cold water wash only.', (await agent.get('/api/settings/meesho-words')).body.words), 'Washing: cold water wash only.')
   // "next(Warning) detected in PRODUCT DESCRIPTION" did too. NEXT is a brand.
@@ -277,19 +277,20 @@ test('a word added to the defaults later ("care") joins a list saved before, onc
   const { default: AppSetting } = await import('../src/models/AppSetting.js')
   // A list saved by an older version of the app (no record of later words).
   await AppSetting.create({ _id: 'meeshoWords', data: { words: [{ word: 'navy', instead: 'dark blue' }] } })
-  assert.deepEqual((await agent.get('/api/settings/meesho-words')).body.words.map((w) => w.word), ['navy', 'care', 'next to', 'next', 'aqua blue', 'aqua', 'elegant accessories'])
+  assert.deepEqual((await agent.get('/api/settings/meesho-words')).body.words.map((w) => w.word), ['navy', 'care', 'next to', 'next', 'aqua blue', 'aqua', 'elegant'])
   // Deleted by the seller afterwards: it stays deleted.
   await agent.put('/api/settings/meesho-words').send({ words: [{ word: 'navy', instead: 'dark blue' }] })
   assert.deepEqual((await agent.get('/api/settings/meesho-words')).body.words.map((w) => w.word), ['navy'])
   // A list saved when only "care" had been added gets the newer words, and a deleted "care" does not come back.
   await AppSetting.updateOne({ _id: 'meeshoWords' }, { $set: { 'data.added': ['care'] } })
-  assert.deepEqual((await agent.get('/api/settings/meesho-words')).body.words.map((w) => w.word), ['navy', 'next to', 'next', 'aqua blue', 'aqua', 'elegant accessories'])
+  assert.deepEqual((await agent.get('/api/settings/meesho-words')).body.words.map((w) => w.word), ['navy', 'next to', 'next', 'aqua blue', 'aqua', 'elegant'])
   // A list that got "aqua" first gets "aqua blue" too, and the longer one wins: "Rama", not "Rama Blue".
   await AppSetting.updateOne({ _id: 'meeshoWords' }, { $set: { 'data.words': [{ word: 'aqua', instead: 'rama' }], 'data.added': ['care', 'next to', 'next', 'aqua'] } })
   const { words } = (await agent.get('/api/settings/meesho-words')).body
-  assert.deepEqual(words.map((w) => w.word), ['aqua', 'aqua blue', 'elegant accessories'])
+  assert.deepEqual(words.map((w) => w.word), ['aqua', 'aqua blue', 'elegant'])
   const { replaceWords } = await import('../src/services/catalogueBuilder.service.js')
   assert.equal(replaceWords('Aqua Blue Saree in aqua', words), 'Rama Saree in rama')
+  assert.equal(replaceWords('Elegant Blue Banarasi Silk Saree, so elegant', words), 'Beautiful Blue Banarasi Silk Saree, so beautiful')
 })
 
 test('copies and other brands\' names are refused on both platforms', async () => {
@@ -572,19 +573,4 @@ test('a refused word never reaches the Meesho file, wherever the text was typed'
   const loop = [{ word: 'next', instead: 'real' }, { word: 'real', instead: 'next' }]
   assert.match(checkRows(template, { meeshoWords: loop }, [{ productName: 'Next saree' }])[0].message, /Product Name would still have “real”, which Meesho refuses/)
   assert.equal(replaceWords('nothing  to  change', meeshoWords), 'nothing  to  change')
-})
-
-test('"Elegant_Accessories", as Meesho writes it, is found however the phrase is typed', async () => {
-  const { DEFAULT_MEESHO_WORDS, findWords, replaceWords } = await import('../src/services/catalogueBuilder.service.js')
-  const { newRefusedWords } = await import('../src/services/qcPlan.service.js')
-  const typed = 'Pair with elegant accessories. Elegant-Accessories, elegant_accessories, elegant\naccessories. An elegant saree; accessories not included.'
-  const want = 'Pair with matching accessories. Matching accessories, matching accessories, matching accessories. An elegant saree; accessories not included.'
-  for (const words of [DEFAULT_MEESHO_WORDS.filter((w) => w.word === 'elegant accessories'), [{ word: 'Elegant_Accessories', instead: 'matching accessories' }]]) {
-    assert.equal(replaceWords(typed, words), want)
-    assert.deepEqual(findWords(want, words.map((w) => w.word)), [])
-    assert.equal(findWords(typed, words.map((w) => w.word)).length, 1)
-  }
-  const said = ['Elegant_Accessories(Warning) detected in PRODUCT DESCRIPTION']
-  assert.deepEqual(newRefusedWords(said), ['elegant accessories'])
-  assert.deepEqual(newRefusedWords(said, DEFAULT_MEESHO_WORDS), [])
 })
